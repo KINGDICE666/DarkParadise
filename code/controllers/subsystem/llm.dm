@@ -1,0 +1,63 @@
+SUBSYSTEM_DEF(llm)
+	name = "LLM"
+	ss_flags = SS_NO_INIT | SS_NO_FIRE
+	var/requests_this_round = 0
+	var/pending_requests = 0
+
+/datum/controller/subsystem/llm/get_stat_details()
+	return "P: [pending_requests] | T: [requests_this_round]/[CONFIG_GET(number/llm_round_request_limit)]"
+
+/datum/controller/subsystem/llm/proc/can_request()
+	if(!CONFIG_GET(flag/llm_enabled) || !CONFIG_GET(string/llm_api_key))
+		return FALSE
+	if(pending_requests >= CONFIG_GET(number/llm_max_pending_requests))
+		return FALSE
+	return requests_this_round < CONFIG_GET(number/llm_round_request_limit)
+
+/datum/controller/subsystem/llm/proc/request_reply(list/messages, datum/component/llm_npc/requester)
+	if(!can_request())
+		return FALSE
+
+	var/list/body = list(
+		"model" = CONFIG_GET(string/llm_model),
+		"messages" = messages,
+		"max_tokens" = CONFIG_GET(number/llm_max_tokens),
+		"reasoning" = list("enabled" = FALSE),
+	)
+	var/list/headers = list(
+		"Authorization" = "Bearer [CONFIG_GET(string/llm_api_key)]",
+		"Content-Type" = "application/json",
+	)
+
+	requests_this_round++
+	pending_requests++
+	SShttp.create_async_request(RUSTG_HTTP_METHOD_POST, CONFIG_GET(string/llm_api_url), json_encode(body), headers, CALLBACK(src, PROC_REF(on_response), WEAKREF(requester)), sensitive = TRUE)
+	return TRUE
+
+/datum/controller/subsystem/llm/proc/on_response(datum/weakref/requester_ref, datum/http_response/response)
+	pending_requests--
+	var/datum/component/llm_npc/requester = requester_ref.resolve()
+	if(!requester)
+		return
+	requester.on_reply(extract_reply(response))
+
+/datum/controller/subsystem/llm/proc/extract_reply(datum/http_response/response)
+	if(response.errored)
+		log_debug("LLM request failed: [response.error]")
+		return
+	if(response.status_code != 200)
+		log_debug("LLM request failed with HTTP [response.status_code]: [copytext(response.body, 1, 500)]")
+		return
+
+	var/list/data
+	try
+		data = json_decode(response.body)
+	catch
+		log_debug("LLM returned malformed JSON: [copytext(response.body, 1, 500)]")
+		return
+
+	var/list/choices = data["choices"]
+	if(!length(choices))
+		return
+	var/list/message = choices[1]["message"]
+	return message?["content"]

@@ -15,6 +15,7 @@
 	VV_DROPDOWN_OPTION(VV_HK_GODMODE, "Toggle Godmode")
 	VV_DROPDOWN_OPTION(VV_HK_REGEN_ICONS, "Regenerate Icons")
 	VV_DROPDOWN_OPTION(VV_HK_GIB, "Gib")
+	VV_DROPDOWN_OPTION(VV_HK_LLM_BRAIN, "Toggle LLM Brain")
 
 /mob/vv_do_topic(list/href_list)
 	. = ..()
@@ -115,6 +116,24 @@
 
 	if(href_list[VV_HK_GIB])
 		return SSadmin_verbs.dynamic_invoke_verb(usr, /datum/admin_verb/gib_them, src)
+
+	if(href_list[VV_HK_LLM_BRAIN])
+		if(!check_rights(R_EVENT))
+			return
+
+		var/datum/component/llm_npc/brain = GetComponent(/datum/component/llm_npc)
+		if(brain)
+			qdel(brain)
+			log_and_message_admins("has removed the LLM brain from [key_name(src)]")
+			return
+
+		var/persona = tgui_input_text(usr, "Who is this character? Job, personality, manner of speech.", "LLM Brain", max_length = MAX_MESSAGE_LEN, multiline = TRUE)
+		if(!persona || QDELETED(src))
+			return
+		if(!AddComponent(/datum/component/llm_npc, persona))
+			to_chat(usr, "This mob can't have an LLM brain.", confidential = TRUE)
+			return
+		log_and_message_admins("has given [key_name(src)] an LLM brain: [persona]")
 
 	if(href_list[VV_HK_BUILDMODE])
 		if(!check_rights(R_BUILDMODE))

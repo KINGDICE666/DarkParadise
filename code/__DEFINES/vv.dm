@@ -131,6 +131,7 @@
 
 // MARK: /mob
 #define VV_HK_GIB "gib"
+#define VV_HK_LLM_BRAIN "llm_brain"
 #define VV_HK_GIVE_MOB_ACTION "give_mob_action"
 #define VV_HK_REMOVE_MOB_ACTION "remove_mob_action"
 #define VV_HK_GIVE_SPELL "give_spell"
