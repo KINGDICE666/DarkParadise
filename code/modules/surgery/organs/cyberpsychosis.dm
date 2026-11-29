@@ -53,7 +53,8 @@
 			continue
 		var/list/limb_icon = limb.get_icon_state()
 		var/icon_path = "[limb_icon[1]]"
-		var/key = "[copytext(icon_path, findlasttext(icon_path, "/") + 1, findlasttext(icon_path, "."))]-[limb_icon[2]]"
+		var/sheet = replacetext(copytext(icon_path, findlasttext(icon_path, "/") + 1, findlasttext(icon_path, ".")), "r_def_", "r_")
+		var/key = "[sheet]-[limb_icon[2]]"
 		for(var/level in 1 to tier)
 			var/state = "[key]-[level]"
 			if(skin_states[state])

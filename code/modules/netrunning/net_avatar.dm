@@ -177,6 +177,9 @@
 	return
 
 /mob/living/basic/net_avatar/emp_act(severity)
+	. = ..()
+	if(. & EMP_PROTECT_SELF)
+		return
 	adjustFireLoss(NET_EMP_DAMAGE / severity)
 	to_chat(src, span_userdanger("Электромагнитный импульс рвёт поток данных!"))
 
@@ -222,6 +225,8 @@
 
 /obj/effect/temp_visual/net_dissolve/Initialize(mapload, mob/living/basic/net_avatar/avatar)
 	. = ..()
+	if(!avatar)
+		return INITIALIZE_HINT_QDEL
 	appearance = avatar.appearance
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	animate(src, alpha = 0, transform = matrix(1.4, 0, 0, 0, 0.1, -12), time = duration, easing = QUAD_EASING|EASE_IN)

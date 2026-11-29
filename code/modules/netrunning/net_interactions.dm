@@ -293,6 +293,8 @@
 
 /obj/effect/overlay/net_hologram/Initialize(mapload, mob/living/basic/net_avatar/avatar, obj/machinery/hologram/holopad/pad)
 	. = ..()
+	if(!avatar)
+		return INITIALIZE_HINT_QDEL
 	src.pad = pad
 	name = avatar.name
 	add_overlay(avatar.body_overlays)

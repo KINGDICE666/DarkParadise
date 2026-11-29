@@ -80,7 +80,8 @@
 	start_surge()
 
 /obj/item/organ/internal/cyberimp/chest/adrenaline/emp_act(severity)
-	if(!owner || emp_proof || emp_shielded(severity))
+	. = ..()
+	if(. & EMP_PROTECT_SELF || !owner)
 		return
 	if(surge_pending)
 		deltimer(surge_timer)
@@ -176,7 +177,8 @@
 	owner.balloon_alert(owner, plating_active ? "броня развёрнута" : "броня сложена")
 
 /obj/item/organ/internal/cyberimp/chest/subdermal_plating/emp_act(severity)
-	if(!owner || !plating_active || emp_proof || emp_shielded(severity))
+	. = ..()
+	if(. & EMP_PROTECT_SELF || !owner || !plating_active)
 		return
 	owner.Immobilize(PLATING_EMP_LOCK_TIME, TRUE)
 	to_chat(owner, span_userdanger("Пластины под кожей заклинивает, и вы не можете пошевелиться!"))
@@ -421,7 +423,8 @@
 	return ..()
 
 /obj/item/organ/internal/cyberimp/fingerprint_synth/emp_act(severity)
-	if(!owner || emp_proof || emp_shielded(severity))
+	. = ..()
+	if(. & EMP_PROTECT_SELF || !owner)
 		return
 	set_print(null)
 	to_chat(owner, span_warning("Кончики пальцев покалывает: узор возвращается к настоящему."))
@@ -467,6 +470,8 @@
 /obj/effect/temp_visual/magnet_pull/Initialize(mapload, obj/item/pulled_item, atom/destination, flight_time)
 	duration = flight_time
 	. = ..()
+	if(!pulled_item || !destination)
+		return INITIALIZE_HINT_QDEL
 	appearance = pulled_item.appearance
 	mouse_opacity = MOUSE_OPACITY_TRANSPARENT
 	layer = ABOVE_MOB_LAYER
@@ -520,7 +525,8 @@
 	owner.balloon_alert(owner, palm_active ? "магнит включён" : "магнит выключен")
 
 /obj/item/organ/internal/cyberimp/arm/magnetic_palm/emp_act(severity)
-	if(!owner || emp_proof || emp_shielded(severity))
+	. = ..()
+	if(. & EMP_PROTECT_SELF || !owner)
 		return
 	set_palm(FALSE)
 	to_chat(owner, span_warning("[DECLENT_RU_CAP(src, NOMINATIVE)] отключается от электромагнитного импульса!"))

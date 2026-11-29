@@ -30,6 +30,7 @@
 	lock_all()
 
 /obj/item/organ/internal/cyberimp/brain/cyberlock/emp_act(severity)
+	. = ..(severity, EMP_PROTECT_SELF)
 	if(!owner)
 		return
 	var/mob/living/carbon/host = owner

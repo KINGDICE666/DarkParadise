@@ -49,6 +49,8 @@ GLOBAL_LIST_EMPTY(net_tamper_log)
 
 /obj/effect/temp_visual/net_tamper/Initialize(mapload, atom/movable/machine)
 	. = ..()
+	if(!machine)
+		return INITIALIZE_HINT_QDEL
 	pixel_x = machine.pixel_x
 	pixel_y = machine.pixel_y
 	update_appearance(UPDATE_OVERLAYS)

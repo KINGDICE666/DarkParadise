@@ -1267,8 +1267,9 @@
 	deltimer(reload_timer)
 	return ..()
 
-/obj/item/gun/energy/hand_cannon/emp_act(severity)
-	return
+/obj/item/gun/energy/hand_cannon/Initialize(mapload)
+	. = ..()
+	AddElement(/datum/element/empprotection, EMP_PROTECT_ALL)
 
 /obj/item/gun/energy/hand_cannon/on_windup_check()
 	if(volley_shots)

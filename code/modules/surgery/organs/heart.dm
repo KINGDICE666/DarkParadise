@@ -385,7 +385,9 @@
 	return ..()
 
 /obj/item/organ/internal/heart/cybernetic/quantum/emp_act(severity)
-	if(!owner || emp_proof || emp_shielded(severity))
+	var/protection = SEND_SIGNAL(src, COMSIG_ATOM_PRE_EMP_ACT, severity)
+	. = ..(severity, protection | EMP_PROTECT_SELF)
+	if(protection & EMP_PROTECT_SELF || !owner || emp_shielded(severity))
 		return
 	start_hemorrhage()
 
