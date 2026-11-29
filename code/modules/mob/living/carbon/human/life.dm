@@ -337,7 +337,7 @@
 		switch(gas_id)
 			if(TLV_ANTINOBLIUM) // Antinoblium - irradiates the target.
 				if(gas_amount >= MOLES_GAS_VISIBLE && prob(min(gas_amount, 100)))
-					SSradiation.irradiate(human)
+					SSradiation.irradiate(human, 5)
 
 ///FIRE CODE
 /mob/living/carbon/human/handle_fire()
@@ -860,7 +860,7 @@
 	if(HAS_TRAIT(src, TRAIT_NO_DECAY))
 		return
 
-	if(reagents?.has_reagent("formaldehyde")) //embalming fluid stops decay
+	if(reagents?.has_reagent(/datum/reagent/formaldehyde)) //embalming fluid stops decay
 		return
 
 	if(decaytime <= 6000) //10 minutes for decaylevel1 -- stinky
@@ -976,7 +976,7 @@
 	return TRUE
 
 /mob/living/carbon/human/handle_heartattack()
-	if(!can_heartattack() || !undergoing_cardiac_arrest() || reagents.has_reagent("corazone"))
+	if(!can_heartattack() || !undergoing_cardiac_arrest() || reagents.has_reagent(/datum/reagent/medicine/corazone))
 		return
 	if(getOxyLoss())
 		adjustBrainLoss(3)

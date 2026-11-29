@@ -891,6 +891,14 @@
 /obj/structure/falsewall,
 /turf/simulated/floor/plating,
 /area/station/maintenance/asmaint4)
+"ajk" = (
+/obj/structure/chair/office/light,
+/obj/effect/landmark/start/geneticist,
+/turf/simulated/floor/plasteel{
+	dir = 4;
+	icon_state = "whitebluecorner"
+	},
+/area/station/medical/genetics)
 "ajm" = (
 /obj/machinery/computer/mech_bay_power_console,
 /obj/effect/turf_decal/delivery/hollow,
@@ -2204,32 +2212,6 @@
 /obj/effect/spawner/lootdrop/maintenance/double,
 /turf/simulated/floor/plating,
 /area/station/maintenance/asmaint)
-"awN" = (
-/obj/structure/table/reinforced,
-/obj/item/paper_bin,
-/obj/item/pen,
-/obj/machinery/door/poddoor/preopen{
-	id_tag = "Biohazard_medi";
-	name = "Quarantine Lockdown"
-	},
-/obj/machinery/door/poddoor/shutters/preopen{
-	dir = 8;
-	id_tag = "Genetics";
-	name = "Genetics Privacy Shutters"
-	},
-/obj/machinery/door/window/eastleft{
-	name = "Genetics Desk";
-	req_access = list(9)
-	},
-/obj/machinery/door/firedoor,
-/obj/machinery/door/window/eastleft{
-	dir = 8;
-	name = "Genetics Desk"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "awR" = (
 /obj/structure/window/reinforced{
 	dir = 8
@@ -2564,6 +2546,25 @@
 "aAg" = (
 /turf/simulated/wall/r_wall,
 /area/station/security/prison/cell_block/secondary)
+"aAx" = (
+/obj/effect/spawner/window/reinforced,
+/obj/machinery/door/poddoor/preopen{
+	id_tag = "Biohazard_medi";
+	name = "Quarantine Lockdown"
+	},
+/obj/machinery/door/poddoor/shutters/preopen{
+	dir = 8;
+	id_tag = "Genetics";
+	name = "Genetics Privacy Shutters"
+	},
+/obj/structure/cable{
+	icon_state = "0-4"
+	},
+/obj/structure/disposalpipe/segment{
+	dir = 4
+	},
+/turf/simulated/floor/plating,
+/area/station/medical/genetics)
 "aAB" = (
 /obj/structure/cable{
 	icon_state = "2-8"
@@ -3374,14 +3375,6 @@
 /obj/machinery/vending/snack,
 /turf/simulated/floor/plasteel,
 /area/station/hallway/secondary/entry/eastarrival)
-"aGU" = (
-/obj/structure/chair/office/light,
-/obj/effect/landmark/start/geneticist,
-/turf/simulated/floor/plasteel{
-	dir = 4;
-	icon_state = "whitebluecorner"
-	},
-/area/station/science/genetics)
 "aGW" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -3421,14 +3414,6 @@
 /obj/effect/spawner/window/reinforced,
 /turf/simulated/floor/plating,
 /area/station/medical/ward)
-"aHu" = (
-/obj/structure/cable{
-	icon_state = "4-8"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "aHx" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -3614,17 +3599,6 @@
 	icon_state = "dark"
 	},
 /area/station/commons/fitness)
-"aJp" = (
-/obj/structure/table/glass,
-/obj/item/storage/box/beakers{
-	pixel_x = 4;
-	pixel_y = 4
-	},
-/obj/item/storage/box/syringes,
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "aJu" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/supply,
 /turf/simulated/floor/carpet/arcade,
@@ -4657,6 +4631,11 @@
 	icon_state = "dark"
 	},
 /area/station/ai/satellite/hallway)
+"aUl" = (
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "aUn" = (
 /obj/structure/sign/directions/engineering{
 	dir = 1;
@@ -6910,12 +6889,6 @@
 /obj/structure/closet/walllocker/emerglocker/directional/south,
 /turf/simulated/floor/plasteel,
 /area/station/science/toxins/launch)
-"boC" = (
-/obj/effect/landmark/spawner/captain,
-/turf/simulated/floor/engine{
-	name = "Holodeck Projector Floor"
-	},
-/area/holodeck/alphadeck)
 "boG" = (
 /obj/machinery/status_display,
 /turf/simulated/wall/shuttle,
@@ -9000,18 +8973,6 @@
 	icon_state = "dark"
 	},
 /area/station/command/eva)
-"bJJ" = (
-/obj/structure/table/glass,
-/obj/item/storage/box/disks{
-	pixel_x = 4;
-	pixel_y = 4
-	},
-/obj/item/storage/box/syringes,
-/turf/simulated/floor/plasteel{
-	dir = 6;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "bJN" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
 	dir = 10
@@ -10978,6 +10939,18 @@
 /obj/machinery/atmospherics/binary/valve/digital,
 /turf/simulated/floor/engine,
 /area/station/engineering/supermatter/engine)
+"ceX" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/supply{
+	dir = 4
+	},
+/obj/structure/cable{
+	icon_state = "4-8"
+	},
+/obj/structure/closet/loot_crate/blue,
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "cfh" = (
 /obj/structure/sign/poster/official/random{
 	pixel_y = -32
@@ -11033,12 +11006,6 @@
 	icon_state = "neutralfull"
 	},
 /area/station/cargo/storage)
-"cfP" = (
-/turf/simulated/floor/plasteel{
-	dir = 8;
-	icon_state = "whitebluecorner"
-	},
-/area/station/science/genetics)
 "cfS" = (
 /obj/structure/table/wood,
 /obj/item/storage/fancy/candle_box/full,
@@ -11125,24 +11092,6 @@
 /obj/structure/window/reinforced,
 /turf/space,
 /area/space)
-"cgJ" = (
-/obj/structure/table,
-/obj/item/reagent_containers/food/snacks/grown/banana{
-	pixel_x = 7;
-	pixel_y = 3
-	},
-/obj/item/reagent_containers/food/snacks/grown/banana,
-/obj/item/reagent_containers/food/snacks/grown/banana{
-	pixel_x = -6;
-	pixel_y = 3
-	},
-/obj/structure/window/reinforced{
-	dir = 1
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "cgK" = (
 /obj/structure/cable{
 	icon_state = "2-4"
@@ -12407,6 +12356,18 @@
 /obj/effect/turf_decal/delivery,
 /turf/simulated/floor/plasteel,
 /area/station/hallway/primary/central/nw)
+"csZ" = (
+/obj/structure/table/glass,
+/obj/item/storage/box/disks{
+	pixel_x = 4;
+	pixel_y = 4
+	},
+/obj/item/storage/box/syringes,
+/turf/simulated/floor/plasteel{
+	dir = 6;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "ctb" = (
 /obj/machinery/access_button{
 	command = "cycle_interior";
@@ -12519,6 +12480,14 @@
 /obj/item/radio/intercom/directional/north,
 /turf/simulated/floor/plating,
 /area/station/maintenance/detectives_office)
+"ctI" = (
+/obj/machinery/disposal,
+/obj/structure/disposalpipe/trunk,
+/turf/simulated/floor/plasteel{
+	dir = 9;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "ctO" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 6
@@ -14230,22 +14199,6 @@
 	icon_state = "neutralfull"
 	},
 /area/station/hallway/primary/central/east)
-"cKe" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
-	dir = 4
-	},
-/obj/machinery/atmospherics/pipe/simple/hidden/supply{
-	dir = 4
-	},
-/obj/structure/cable{
-	icon_state = "4-8"
-	},
-/obj/effect/landmark/spawner/armory,
-/turf/simulated/floor/plasteel{
-	dir = 8;
-	icon_state = "whitebluecorner"
-	},
-/area/station/science/genetics)
 "cKi" = (
 /obj/structure/table/reinforced,
 /obj/machinery/light{
@@ -15858,6 +15811,12 @@
 /obj/item/deck/cards,
 /turf/simulated/floor/carpet/royalblack,
 /area/station/maintenance/asmaint3)
+"dcl" = (
+/turf/simulated/floor/plasteel{
+	dir = 8;
+	icon_state = "whitebluecorner"
+	},
+/area/station/medical/genetics)
 "dcm" = (
 /obj/structure/cable{
 	icon_state = "0-4"
@@ -17546,6 +17505,24 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/security/prison/cell_block/secondary)
+"dsN" = (
+/obj/structure/table,
+/obj/item/reagent_containers/food/snacks/grown/banana{
+	pixel_x = 7;
+	pixel_y = 3
+	},
+/obj/item/reagent_containers/food/snacks/grown/banana,
+/obj/item/reagent_containers/food/snacks/grown/banana{
+	pixel_x = -6;
+	pixel_y = 3
+	},
+/obj/structure/window/reinforced{
+	dir = 1
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "dsR" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
 	dir = 4
@@ -20853,6 +20830,17 @@
 	icon_state = "neutralfull"
 	},
 /area/station/hallway/secondary/exit)
+"eaY" = (
+/obj/structure/window/reinforced{
+	dir = 8
+	},
+/obj/machinery/power/apc/directional/south,
+/obj/structure/cable,
+/mob/living/carbon/human/lesser/monkey,
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "ebb" = (
 /obj/structure/reagent_dispensers/virusfood{
 	pixel_x = -32
@@ -21286,24 +21274,6 @@
 	icon_state = "whitepurple"
 	},
 /area/station/science/research)
-"efP" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
-	dir = 9
-	},
-/obj/machinery/atmospherics/pipe/simple/hidden/supply{
-	dir = 9
-	},
-/obj/structure/cable{
-	icon_state = "1-8"
-	},
-/obj/structure/cable{
-	icon_state = "1-2"
-	},
-/turf/simulated/floor/plasteel{
-	dir = 8;
-	icon_state = "whitebluecorner"
-	},
-/area/station/science/genetics)
 "efS" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/machinery/alarm/directional/north,
@@ -21772,16 +21742,6 @@
 	icon_state = "darkblue"
 	},
 /area/station/ai/satellite/exterior)
-"ejL" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/supply,
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
-/obj/structure/cable{
-	icon_state = "1-2"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "ejQ" = (
 /obj/structure/table/reinforced,
 /obj/item/storage/toolbox/mechanical,
@@ -21977,6 +21937,15 @@
 	icon_state = "neutralcorner"
 	},
 /area/station/hallway/primary/port)
+"elw" = (
+/obj/structure/chair/office/light{
+	dir = 1
+	},
+/obj/effect/landmark/start/geneticist,
+/turf/simulated/floor/plasteel{
+	icon_state = "whitebluecorner"
+	},
+/area/station/medical/genetics)
 "elC" = (
 /obj/structure/plasticflaps,
 /obj/effect/turf_decal/delivery,
@@ -22006,6 +21975,17 @@
 	},
 /turf/simulated/floor/carpet/royalblack,
 /area/station/maintenance/asmaint3)
+"elS" = (
+/obj/machinery/atmospherics/unary/vent_pump/on{
+	dir = 4
+	},
+/obj/structure/cable{
+	icon_state = "4-8"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "elY" = (
 /obj/machinery/atmospherics/pipe/manifold/visible,
 /obj/structure/closet/loot_crate/ammo,
@@ -23345,6 +23325,20 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/engineering/supermatter/room)
+"eAE" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
+	dir = 4
+	},
+/obj/machinery/atmospherics/pipe/simple/hidden/supply{
+	dir = 4
+	},
+/obj/structure/cable{
+	icon_state = "4-8"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "eAJ" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -25345,6 +25339,25 @@
 	icon_state = "white"
 	},
 /area/station/science/toxins/mixing)
+"eSo" = (
+/obj/machinery/atmospherics/pipe/manifold/hidden/scrubbers{
+	dir = 8
+	},
+/obj/machinery/atmospherics/pipe/manifold/hidden/supply{
+	dir = 4
+	},
+/obj/machinery/hologram/holopad,
+/obj/effect/landmark/start/geneticist,
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/obj/structure/cable{
+	icon_state = "1-8"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurplecorner"
+	},
+/area/station/medical/genetics)
 "eSp" = (
 /obj/effect/spawner/lootdrop/maintenance,
 /turf/simulated/floor/plating,
@@ -27002,19 +27015,6 @@
 /obj/effect/decal/cleanable/dirt,
 /turf/simulated/floor/plating,
 /area/station/maintenance/fpmaint)
-"fjw" = (
-/obj/structure/table/glass,
-/obj/machinery/camera{
-	c_tag = "Medbay Genetics Office";
-	network = list("Medical","SS13")
-	},
-/obj/structure/extinguisher_cabinet/directional/north,
-/obj/item/storage/box/disks,
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "fjH" = (
 /obj/structure/disposalpipe/segment{
 	dir = 9
@@ -27307,6 +27307,18 @@
 	icon_state = "bar"
 	},
 /area/station/maintenance/tourist)
+"fmy" = (
+/obj/structure/cable{
+	icon_state = "2-8"
+	},
+/obj/structure/disposalpipe/segment{
+	dir = 9
+	},
+/turf/simulated/floor/plasteel{
+	dir = 8;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "fmA" = (
 /obj/structure/fans/tiny,
 /obj/machinery/door/poddoor{
@@ -28926,9 +28938,6 @@
 	icon_state = "whiteblue"
 	},
 /area/station/medical/secondary)
-"fBC" = (
-/turf/simulated/wall,
-/area/station/science/genetics)
 "fBE" = (
 /obj/structure/disposalpipe/segment{
 	dir = 4
@@ -29505,16 +29514,6 @@
 /obj/item/twohanded/required/kirbyplants,
 /turf/simulated/floor/carpet,
 /area/station/security/detectives_office)
-"fGT" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/supply,
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
-/obj/structure/cable{
-	icon_state = "1-2"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurplecorner"
-	},
-/area/station/science/genetics)
 "fHe" = (
 /obj/effect/landmark/start/mechanic,
 /turf/simulated/floor/plasteel,
@@ -29580,14 +29579,6 @@
 	},
 /turf/space/black,
 /area/space)
-"fHN" = (
-/obj/item/twohanded/required/kirbyplants,
-/obj/machinery/light_switch/directional/west,
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "fHO" = (
 /obj/effect/spawner/window/reinforced,
 /obj/structure/cable{
@@ -30380,13 +30371,6 @@
 /obj/effect/spawner/random_spawners/rodent,
 /turf/simulated/floor/plating,
 /area/station/maintenance/library)
-"fPO" = (
-/obj/machinery/light,
-/mob/living/carbon/human/lesser/monkey,
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "fPX" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -32146,20 +32130,6 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/security/detectives_office)
-"giJ" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
-	dir = 6
-	},
-/obj/machinery/atmospherics/pipe/simple/hidden/supply{
-	dir = 6
-	},
-/obj/structure/cable{
-	icon_state = "2-4"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "giM" = (
 /obj/machinery/light{
 	dir = 1
@@ -33140,11 +33110,6 @@
 	},
 /turf/simulated/floor/engine,
 /area/station/science/explab)
-"gqT" = (
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "grc" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -33432,6 +33397,16 @@
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
 /turf/simulated/floor/plasteel,
 /area/station/security/lobby)
+"gtH" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/supply,
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "gtK" = (
 /obj/structure/table/reinforced,
 /obj/item/wrench,
@@ -33561,22 +33536,6 @@
 /obj/structure/closet/loot_crate/blue,
 /turf/simulated/floor/plating,
 /area/station/maintenance/fpmaint)
-"gvK" = (
-/obj/machinery/door/window/southright{
-	dir = 1;
-	name = "Primate Pen";
-	req_access = list(9)
-	},
-/obj/item/grown/bananapeel{
-	layer = 2.5
-	},
-/obj/structure/cable{
-	icon_state = "1-8"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "gvO" = (
 /obj/machinery/computer/aifixer,
 /turf/simulated/floor/plasteel{
@@ -34457,6 +34416,24 @@
 /obj/item/folder,
 /turf/simulated/floor/wood,
 /area/station/service/library)
+"gEi" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
+	dir = 9
+	},
+/obj/machinery/atmospherics/pipe/simple/hidden/supply{
+	dir = 9
+	},
+/obj/structure/cable{
+	icon_state = "1-8"
+	},
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/turf/simulated/floor/plasteel{
+	dir = 8;
+	icon_state = "whitebluecorner"
+	},
+/area/station/medical/genetics)
 "gEj" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -34510,6 +34487,32 @@
 	icon_state = "dark"
 	},
 /area/station/security/prisoner_shuttle)
+"gEF" = (
+/obj/structure/table/reinforced,
+/obj/item/paper_bin,
+/obj/item/pen,
+/obj/machinery/door/poddoor/preopen{
+	id_tag = "Biohazard_medi";
+	name = "Quarantine Lockdown"
+	},
+/obj/machinery/door/poddoor/shutters/preopen{
+	dir = 8;
+	id_tag = "Genetics";
+	name = "Genetics Privacy Shutters"
+	},
+/obj/machinery/door/window/eastleft{
+	name = "Genetics Desk";
+	req_access = list(9)
+	},
+/obj/machinery/door/firedoor,
+/obj/machinery/door/window/eastleft{
+	dir = 8;
+	name = "Genetics Desk"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "gEM" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -34905,17 +34908,6 @@
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
 /turf/simulated/floor/plating,
 /area/station/maintenance/asmaint3)
-"gIo" = (
-/obj/structure/window/reinforced{
-	dir = 8
-	},
-/obj/machinery/power/apc/directional/south,
-/obj/structure/cable,
-/mob/living/carbon/human/lesser/monkey,
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "gIr" = (
 /obj/machinery/door/window/brigdoor{
 	dir = 1;
@@ -36902,16 +36894,6 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/cargo/storage)
-"hcc" = (
-/obj/item/hand_labeler,
-/obj/item/reagent_containers/spray/cleaner/medical,
-/obj/structure/table/glass,
-/obj/machinery/newscaster/directional/east,
-/turf/simulated/floor/plasteel{
-	dir = 5;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "hch" = (
 /obj/structure/disposalpipe/segment,
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
@@ -41243,6 +41225,17 @@
 	icon_state = "neutralfull"
 	},
 /area/station/cargo/office)
+"hOv" = (
+/obj/machinery/disposal,
+/obj/machinery/firealarm/directional/south,
+/obj/structure/disposalpipe/trunk{
+	dir = 1
+	},
+/turf/simulated/floor/plasteel{
+	dir = 10;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "hOw" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -43353,16 +43346,6 @@
 	icon_state = "dark"
 	},
 /area/station/security/warden)
-"iit" = (
-/obj/effect/decal/cleanable/dirt,
-/obj/machinery/door/airlock/maintenance{
-	emagged = 1
-	},
-/obj/structure/barricade/wooden{
-	layer = 3.5
-	},
-/turf/simulated/floor/plating,
-/area/station/maintenance/asmaint4)
 "iix" = (
 /obj/machinery/atmospherics/air_sensor/n2o{
 	id_tag = "n2o_sensor"
@@ -45125,17 +45108,17 @@
 /obj/machinery/firealarm/directional/west,
 /turf/simulated/floor/plasteel,
 /area/station/security/hallway/reception)
-"iyQ" = (
-/obj/item/paper_bin,
-/obj/item/pen,
-/obj/structure/table/glass,
-/obj/item/radio/intercom/directional/east,
-/obj/item/toy/figure/geneticist,
-/turf/simulated/floor/plasteel{
-	dir = 4;
-	icon_state = "whitepurple"
+"iyO" = (
+/obj/machinery/door/poddoor/shutters/preopen{
+	dir = 1;
+	id_tag = "Genetics";
+	name = "Genetics Privacy Shutters"
 	},
-/area/station/science/genetics)
+/obj/effect/spawner/window/reinforced/polarized{
+	id = "cloninglab"
+	},
+/turf/simulated/floor/plating,
+/area/station/medical/genetics)
 "iyR" = (
 /obj/machinery/door/airlock/external{
 	frequency = 1379;
@@ -48021,18 +48004,6 @@
 	icon_state = "darkblue"
 	},
 /area/station/medical/morgue)
-"jco" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/supply{
-	dir = 4
-	},
-/obj/structure/cable{
-	icon_state = "4-8"
-	},
-/obj/structure/closet/loot_crate/blue,
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "jct" = (
 /obj/structure/lattice/catwalk,
 /obj/structure/cable{
@@ -53365,6 +53336,22 @@
 	icon_state = "dark"
 	},
 /area/station/engineering/atmos)
+"kfl" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
+	dir = 4
+	},
+/obj/machinery/atmospherics/pipe/simple/hidden/supply{
+	dir = 4
+	},
+/obj/structure/cable{
+	icon_state = "4-8"
+	},
+/obj/effect/landmark/spawner/armory,
+/turf/simulated/floor/plasteel{
+	dir = 8;
+	icon_state = "whitebluecorner"
+	},
+/area/station/medical/genetics)
 "kfm" = (
 /obj/machinery/atmospherics/pipe/manifold/hidden/scrubbers{
 	dir = 1
@@ -54764,22 +54751,6 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/security/prison/visit)
-"krC" = (
-/obj/effect/landmark/start/geneticist,
-/obj/structure/chair/office/light{
-	dir = 8
-	},
-/obj/structure/cable{
-	icon_state = "1-4"
-	},
-/obj/structure/cable{
-	icon_state = "2-4"
-	},
-/turf/simulated/floor/plasteel{
-	dir = 8;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "krJ" = (
 /obj/structure/cable{
 	icon_state = "2-4"
@@ -55178,6 +55149,17 @@
 	icon_state = "darkred"
 	},
 /area/station/security/hallway/armory)
+"kwc" = (
+/obj/structure/table/glass,
+/obj/item/storage/box/beakers{
+	pixel_x = 4;
+	pixel_y = 4
+	},
+/obj/item/storage/box/syringes,
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "kwe" = (
 /obj/machinery/door/airlock/public/glass{
 	name = "Vacant Office"
@@ -55477,6 +55459,16 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/maintenance/disposal)
+"kyW" = (
+/obj/item/hand_labeler,
+/obj/item/reagent_containers/spray/cleaner/medical,
+/obj/structure/table/glass,
+/obj/machinery/newscaster/directional/east,
+/turf/simulated/floor/plasteel{
+	dir = 5;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "kza" = (
 /obj/structure/window/reinforced{
 	dir = 8
@@ -58492,12 +58484,6 @@
 	icon_state = "dark"
 	},
 /area/station/science/rnd)
-"lan" = (
-/obj/machinery/dna_scannernew,
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "lao" = (
 /obj/structure/table,
 /obj/item/paper_bin{
@@ -59448,6 +59434,18 @@
 	icon_state = "neutral"
 	},
 /area/station/commons/fitness)
+"lkV" = (
+/obj/structure/cable{
+	icon_state = "1-8"
+	},
+/obj/structure/disposalpipe/segment{
+	dir = 10
+	},
+/turf/simulated/floor/plasteel{
+	dir = 8;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "lkZ" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/supply,
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
@@ -62345,14 +62343,6 @@
 	icon_state = "darkblue"
 	},
 /area/station/ai/satellite/exterior)
-"lLN" = (
-/obj/structure/cable{
-	icon_state = "1-2"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "lLP" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/supply,
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
@@ -63380,15 +63370,6 @@
 /obj/effect/spawner/window/reinforced,
 /turf/simulated/floor/plating,
 /area/station/commons/mrchangs)
-"lWW" = (
-/obj/machinery/computer/scan_consolenew{
-	dir = 1
-	},
-/obj/machinery/light,
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "lWZ" = (
 /obj/structure/table/reinforced,
 /obj/item/clothing/gloves/color/white,
@@ -63397,6 +63378,22 @@
 /obj/item/clothing/glasses/science,
 /turf/simulated/floor/plasteel,
 /area/station/science/explab)
+"lXg" = (
+/obj/machinery/door/window/southright{
+	dir = 1;
+	name = "Primate Pen";
+	req_access = list(9)
+	},
+/obj/item/grown/bananapeel{
+	layer = 2.5
+	},
+/obj/structure/cable{
+	icon_state = "1-8"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "lXi" = (
 /obj/structure/extinguisher_cabinet/directional/east,
 /turf/simulated/floor/plasteel{
@@ -63577,17 +63574,6 @@
 	icon_state = "neutralcorner"
 	},
 /area/station/commons/locker)
-"lYI" = (
-/obj/machinery/door/poddoor/shutters/preopen{
-	dir = 1;
-	id_tag = "Genetics";
-	name = "Genetics Privacy Shutters"
-	},
-/obj/effect/spawner/window/reinforced/polarized{
-	id = "cloninglab"
-	},
-/turf/simulated/floor/plating,
-/area/station/science/genetics)
 "lYL" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/supply{
 	dir = 10
@@ -63823,6 +63809,26 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/engineering/supermatter/room)
+"maL" = (
+/obj/machinery/light{
+	dir = 1
+	},
+/obj/structure/table/glass,
+/obj/machinery/door_control{
+	id = "Genetics";
+	name = "Genetic Privacy Shutters Control";
+	pixel_x = -4;
+	pixel_y = 26
+	},
+/obj/item/storage/box/beakers{
+	pixel_x = 4;
+	pixel_y = 4
+	},
+/turf/simulated/floor/plasteel{
+	dir = 1;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "maM" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -64460,14 +64466,6 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/security/brig)
-"mgN" = (
-/obj/machinery/disposal,
-/obj/structure/disposalpipe/trunk,
-/turf/simulated/floor/plasteel{
-	dir = 9;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "mgY" = (
 /obj/structure/disposalpipe/segment{
 	dir = 9
@@ -65174,25 +65172,6 @@
 	},
 /turf/simulated/floor/carpet,
 /area/station/service/bar/atrium)
-"mpi" = (
-/obj/machinery/atmospherics/pipe/manifold/hidden/scrubbers{
-	dir = 8
-	},
-/obj/machinery/atmospherics/pipe/manifold/hidden/supply{
-	dir = 4
-	},
-/obj/machinery/hologram/holopad,
-/obj/effect/landmark/start/geneticist,
-/obj/structure/cable{
-	icon_state = "1-2"
-	},
-/obj/structure/cable{
-	icon_state = "1-8"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurplecorner"
-	},
-/area/station/science/genetics)
 "mps" = (
 /obj/structure/cable{
 	icon_state = "0-2"
@@ -66157,6 +66136,14 @@
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
 /turf/simulated/floor/plating,
 /area/station/hallway/secondary/exit/maint)
+"mwW" = (
+/obj/structure/cable{
+	icon_state = "4-8"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "mxj" = (
 /obj/machinery/teleport/station,
 /turf/simulated/floor/plasteel,
@@ -69459,6 +69446,21 @@
 /obj/effect/spawner/random_spawners/grille_13,
 /turf/simulated/floor/plating,
 /area/station/maintenance/fpmaint)
+"ndY" = (
+/obj/structure/window/reinforced{
+	dir = 8
+	},
+/obj/structure/window/reinforced{
+	dir = 1
+	},
+/obj/structure/cable{
+	icon_state = "2-4"
+	},
+/mob/living/carbon/human/lesser/monkey,
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "nek" = (
 /obj/structure/chair/office/dark,
 /obj/effect/decal/cleanable/dirt,
@@ -75670,18 +75672,6 @@
 /obj/structure/disposalpipe/segment,
 /turf/simulated/floor/wood/fancy/light,
 /area/station/command/meeting_room)
-"oms" = (
-/obj/structure/cable{
-	icon_state = "1-8"
-	},
-/obj/structure/disposalpipe/segment{
-	dir = 10
-	},
-/turf/simulated/floor/plasteel{
-	dir = 8;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "omt" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -76599,6 +76589,20 @@
 	icon_state = "red"
 	},
 /area/station/security/courtroom)
+"ovn" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
+	dir = 6
+	},
+/obj/machinery/atmospherics/pipe/simple/hidden/supply{
+	dir = 6
+	},
+/obj/structure/cable{
+	icon_state = "2-4"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "ovF" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/supply{
 	dir = 4
@@ -78086,6 +78090,13 @@
 /obj/structure/falsewall,
 /turf/simulated/floor/plating,
 /area/station/maintenance/brig)
+"oLA" = (
+/obj/machinery/dna_scannernew,
+/turf/simulated/floor/plasteel{
+	dir = 1;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "oLB" = (
 /obj/effect/turf_decal/delivery,
 /turf/simulated/floor/plasteel{
@@ -78205,20 +78216,6 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/medical/virology/lab)
-"oMv" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
-	dir = 4
-	},
-/obj/machinery/atmospherics/pipe/simple/hidden/supply{
-	dir = 4
-	},
-/obj/structure/cable{
-	icon_state = "4-8"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "oMx" = (
 /obj/structure/sign/securearea{
 	desc = "A warning sign which reads 'KEEP CLEAR OF DOCKING AREA'.";
@@ -81115,6 +81112,22 @@
 /obj/machinery/power/apc/directional/west,
 /turf/simulated/floor/plasteel,
 /area/station/hallway/secondary/entry/eastarrival)
+"ppL" = (
+/obj/machinery/door/airlock/medical/glass{
+	id = "cloninglab";
+	name = "Genetics Lab";
+	req_access = list(9)
+	},
+/obj/machinery/door/firedoor,
+/obj/machinery/atmospherics/pipe/simple/hidden/supply,
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "white"
+	},
+/area/station/medical/genetics)
 "ppR" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 6
@@ -82455,6 +82468,9 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/maintenance/starboard)
+"pAR" = (
+/turf/simulated/wall,
+/area/station/medical/genetics)
 "pAS" = (
 /obj/item/radio/intercom/directional/south,
 /obj/effect/turf_decal/stripes/line{
@@ -83064,6 +83080,13 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/maintenance/electrical)
+"pHQ" = (
+/obj/structure/sink/directional/south,
+/turf/simulated/floor/plasteel{
+	dir = 4;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "pHR" = (
 /obj/machinery/atmospherics/unary/vent_scrubber/on,
 /obj/effect/landmark/spawner/armory,
@@ -83352,6 +83375,14 @@
 	icon_state = "freezerfloor"
 	},
 /area/station/service/kitchen)
+"pKT" = (
+/obj/effect/decal/cleanable/dirt,
+/obj/machinery/door/airlock/maintenance,
+/obj/structure/barricade/wooden{
+	layer = 3.5
+	},
+/turf/simulated/floor/plating,
+/area/station/maintenance/asmaint4)
 "pKV" = (
 /obj/machinery/light/small{
 	dir = 8
@@ -85001,6 +85032,22 @@
 	icon_state = "chapel"
 	},
 /area/station/service/chapel)
+"qcW" = (
+/obj/effect/landmark/start/geneticist,
+/obj/structure/chair/office/light{
+	dir = 8
+	},
+/obj/structure/cable{
+	icon_state = "1-4"
+	},
+/obj/structure/cable{
+	icon_state = "2-4"
+	},
+/turf/simulated/floor/plasteel{
+	dir = 8;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "qcX" = (
 /obj/structure/cable/yellow{
 	icon_state = "1-2"
@@ -85130,6 +85177,12 @@
 	icon_state = "neutralfull"
 	},
 /area/station/hallway/secondary/entry/additional)
+"qfh" = (
+/obj/machinery/dna_scannernew,
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "qfp" = (
 /obj/machinery/atmospherics/pipe/simple/visible/yellow{
 	desc = "Подаёт азот из атмосферки в систему охлаждения реактора, таким образом запитывая её хладагентом";
@@ -85366,6 +85419,12 @@
 	icon_state = "darkblue"
 	},
 /area/station/ai/satellite/exterior)
+"qhv" = (
+/turf/simulated/floor/plasteel{
+	dir = 1;
+	icon_state = "whitebluecorner"
+	},
+/area/station/medical/genetics)
 "qhw" = (
 /obj/item/stack/sheet/cardboard,
 /turf/simulated/floor/plating,
@@ -86004,22 +86063,6 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/engineering/supermatter/room)
-"qod" = (
-/obj/machinery/door/airlock/medical/glass{
-	id = "cloninglab";
-	name = "Genetics Lab";
-	req_access = list(9)
-	},
-/obj/machinery/door/firedoor,
-/obj/machinery/atmospherics/pipe/simple/hidden/supply,
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
-/obj/structure/cable{
-	icon_state = "1-2"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "qoe" = (
 /turf/simulated/floor/plasteel{
 	dir = 4;
@@ -86463,6 +86506,12 @@
 	icon_state = "vault"
 	},
 /area/station/command/vault)
+"qsl" = (
+/obj/effect/landmark/spawner/captain,
+/turf/simulated/floor/engine{
+	name = "Holodeck Projector Floor"
+	},
+/area/holodeck/alphadeck)
 "qso" = (
 /obj/structure/cable{
 	icon_state = "4-8"
@@ -86877,6 +86926,14 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/maintenance/starboard)
+"qwJ" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
+	dir = 4
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurplecorner"
+	},
+/area/station/medical/genetics)
 "qwP" = (
 /turf/simulated/floor/plasteel{
 	dir = 8;
@@ -87129,6 +87186,17 @@
 	icon_state = "purplecorner"
 	},
 /area/station/science/sm_chamber)
+"qzx" = (
+/obj/machinery/computer/scan_consolenew,
+/obj/machinery/light{
+	dir = 1
+	},
+/obj/machinery/alarm/directional/north,
+/turf/simulated/floor/plasteel{
+	dir = 1;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "qzy" = (
 /obj/structure/extinguisher_cabinet/directional/north,
 /obj/machinery/camera{
@@ -88431,12 +88499,6 @@
 	icon_state = "purple"
 	},
 /area/station/cargo/miningdock)
-"qKP" = (
-/turf/simulated/floor/plasteel{
-	dir = 4;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "qKU" = (
 /obj/machinery/camera/motion{
 	c_tag = "Minisat AI Core North";
@@ -92752,15 +92814,6 @@
 	icon_state = "dark"
 	},
 /area/station/ai/upload/chamber)
-"rAb" = (
-/obj/structure/chair/office/light{
-	dir = 1
-	},
-/obj/effect/landmark/start/geneticist,
-/turf/simulated/floor/plasteel{
-	icon_state = "whitebluecorner"
-	},
-/area/station/science/genetics)
 "rAe" = (
 /obj/structure/chair/sofa/right{
 	dir = 1
@@ -94584,6 +94637,19 @@
 "rSI" = (
 /turf/simulated/wall,
 /area/station/service/bar/atrium)
+"rTa" = (
+/obj/structure/table/glass,
+/obj/machinery/camera{
+	c_tag = "Medbay Genetics Office";
+	network = list("Medical","SS13")
+	},
+/obj/structure/extinguisher_cabinet/directional/north,
+/obj/item/storage/box/disks,
+/turf/simulated/floor/plasteel{
+	dir = 1;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "rTd" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/structure/table/wood,
@@ -95343,14 +95409,6 @@
 	icon_state = "yellow"
 	},
 /area/station/engineering/storage)
-"sbx" = (
-/obj/machinery/atmospherics/unary/vent_scrubber/on{
-	dir = 8
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "sbA" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -95488,6 +95546,17 @@
 	},
 /turf/simulated/wall,
 /area/station/engineering/mechanic_workshop)
+"scP" = (
+/obj/item/paper_bin,
+/obj/item/pen,
+/obj/structure/table/glass,
+/obj/item/radio/intercom/directional/east,
+/obj/item/toy/figure/geneticist,
+/turf/simulated/floor/plasteel{
+	dir = 4;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "sda" = (
 /obj/machinery/navbeacon{
 	codes_txt = "patrol;next_patrol=A5";
@@ -95919,25 +95988,6 @@
 	icon_state = "dark"
 	},
 /area/station/security/prison/visit)
-"shj" = (
-/obj/effect/spawner/window/reinforced,
-/obj/machinery/door/poddoor/preopen{
-	id_tag = "Biohazard_medi";
-	name = "Quarantine Lockdown"
-	},
-/obj/machinery/door/poddoor/shutters/preopen{
-	dir = 8;
-	id_tag = "Genetics";
-	name = "Genetics Privacy Shutters"
-	},
-/obj/structure/cable{
-	icon_state = "0-4"
-	},
-/obj/structure/disposalpipe/segment{
-	dir = 4
-	},
-/turf/simulated/floor/plating,
-/area/station/science/genetics)
 "sht" = (
 /obj/machinery/light{
 	dir = 1
@@ -97439,6 +97489,22 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/maintenance/starboard)
+"sws" = (
+/obj/structure/table/glass,
+/obj/item/reagent_containers/applicator/burn,
+/obj/item/reagent_containers/cup/bottle/charcoal,
+/obj/machinery/requests_console{
+	department = "Genetics";
+	departmentType = 1;
+	name = "Genetics Requests Console";
+	pixel_x = -2;
+	pixel_y = 25
+	},
+/turf/simulated/floor/plasteel{
+	dir = 1;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "swN" = (
 /obj/machinery/newscaster/directional/north,
 /obj/structure/cable{
@@ -97819,17 +97885,6 @@
 	icon_state = "darkred"
 	},
 /area/station/security/hallway/armory)
-"sAc" = (
-/obj/item/storage/box/monkeycubes,
-/obj/item/storage/box/monkeycubes/stokcubes,
-/obj/item/storage/box/monkeycubes/neaeracubes,
-/obj/item/storage/box/monkeycubes/wolpincubes,
-/obj/item/storage/box/monkeycubes/farwacubes,
-/obj/structure/table,
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "sAe" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
 	dir = 4
@@ -98624,17 +98679,14 @@
 /obj/effect/spawner/lootdrop/maintenance,
 /turf/simulated/floor/plating,
 /area/station/maintenance/brig)
-"sFZ" = (
-/obj/machinery/disposal,
-/obj/machinery/firealarm/directional/south,
-/obj/structure/disposalpipe/trunk{
-	dir = 1
-	},
+"sFY" = (
+/obj/item/twohanded/required/kirbyplants,
+/obj/machinery/light_switch/directional/west,
 /turf/simulated/floor/plasteel{
-	dir = 10;
+	dir = 1;
 	icon_state = "whitepurple"
 	},
-/area/station/science/genetics)
+/area/station/medical/genetics)
 "sGd" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
 	dir = 4
@@ -100638,18 +100690,6 @@
 /obj/item/radio/intercom/directional/north,
 /turf/simulated/floor/plasteel,
 /area/station/engineering/supermatter/room)
-"sXI" = (
-/obj/structure/cable{
-	icon_state = "2-8"
-	},
-/obj/structure/disposalpipe/segment{
-	dir = 9
-	},
-/turf/simulated/floor/plasteel{
-	dir = 8;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "sXS" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -105892,14 +105932,6 @@
 "tUr" = (
 /turf/simulated/wall/r_wall,
 /area/station/science/storage)
-"tUu" = (
-/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers{
-	dir = 4
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "whitepurplecorner"
-	},
-/area/station/science/genetics)
 "tUw" = (
 /obj/machinery/door/firedoor,
 /obj/effect/turf_decal/delivery,
@@ -107605,6 +107637,12 @@
 	icon_state = "whitepurple"
 	},
 /area/station/science/robotics)
+"ulv" = (
+/turf/simulated/floor/plasteel{
+	dir = 4;
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "ulz" = (
 /obj/machinery/vending/autodrobe,
 /turf/simulated/floor/plasteel{
@@ -107757,17 +107795,6 @@
 	icon_state = "green"
 	},
 /area/station/hallway/secondary/exit)
-"umP" = (
-/obj/machinery/computer/scan_consolenew,
-/obj/machinery/light{
-	dir = 1
-	},
-/obj/machinery/alarm/directional/north,
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "umR" = (
 /obj/machinery/door/firedoor,
 /obj/machinery/atmospherics/pipe/simple/hidden/supply,
@@ -109139,17 +109166,6 @@
 	icon_state = "dark"
 	},
 /area/station/ai/satellite/chamber)
-"uAK" = (
-/obj/machinery/atmospherics/unary/vent_pump/on{
-	dir = 4
-	},
-/obj/structure/cable{
-	icon_state = "4-8"
-	},
-/turf/simulated/floor/plasteel{
-	icon_state = "white"
-	},
-/area/station/science/genetics)
 "uAU" = (
 /obj/structure/window/reinforced{
 	dir = 4
@@ -112505,6 +112521,16 @@
 	icon_state = "tranquillite"
 	},
 /area/station/service/mime)
+"vhJ" = (
+/obj/machinery/atmospherics/pipe/simple/hidden/supply,
+/obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurplecorner"
+	},
+/area/station/medical/genetics)
 "vhK" = (
 /obj/structure/cable{
 	icon_state = "0-8"
@@ -113576,13 +113602,6 @@
 	icon_state = "whitebluecorner"
 	},
 /area/station/medical/surgery/north)
-"vrJ" = (
-/obj/structure/sink/directional/south,
-/turf/simulated/floor/plasteel{
-	dir = 4;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "vrK" = (
 /obj/machinery/status_display/supply_display,
 /turf/simulated/wall,
@@ -113892,6 +113911,14 @@
 	icon_state = "dark"
 	},
 /area/station/engineering/mechanic_workshop/hangar)
+"vvK" = (
+/obj/structure/cable{
+	icon_state = "1-2"
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "vvL" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 8
@@ -117990,12 +118017,6 @@
 	icon_state = "bar"
 	},
 /area/station/security/prison/perma)
-"wjs" = (
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitebluecorner"
-	},
-/area/station/science/genetics)
 "wjt" = (
 /obj/effect/turf_decal/stripes/line{
 	dir = 4
@@ -119728,26 +119749,6 @@
 	icon_state = "white"
 	},
 /area/station/medical/chemistry)
-"wAF" = (
-/obj/machinery/light{
-	dir = 1
-	},
-/obj/structure/table/glass,
-/obj/machinery/door_control{
-	id = "Genetics";
-	name = "Genetic Privacy Shutters Control";
-	pixel_x = -4;
-	pixel_y = 26
-	},
-/obj/item/storage/box/beakers{
-	pixel_x = 4;
-	pixel_y = 4
-	},
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "wAS" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/structure/cable{
@@ -121302,13 +121303,6 @@
 	},
 /turf/simulated/floor/plasteel,
 /area/station/hallway/secondary/exit)
-"wPN" = (
-/obj/machinery/dna_scannernew,
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "wPP" = (
 /obj/structure/barricade/sandbags,
 /turf/simulated/floor/plasteel,
@@ -122374,22 +122368,6 @@
 	icon_state = "neutralfull"
 	},
 /area/station/engineering/storage)
-"wYX" = (
-/obj/structure/table/glass,
-/obj/item/reagent_containers/applicator/burn,
-/obj/item/reagent_containers/cup/bottle/charcoal,
-/obj/machinery/requests_console{
-	department = "Genetics";
-	departmentType = 1;
-	name = "Genetics Requests Console";
-	pixel_x = -2;
-	pixel_y = 25
-	},
-/turf/simulated/floor/plasteel{
-	dir = 1;
-	icon_state = "whitepurple"
-	},
-/area/station/science/genetics)
 "wZn" = (
 /obj/effect/decal/remains/human,
 /obj/effect/landmark/spawner/xeno,
@@ -123117,6 +123095,15 @@
 	icon_state = "neutral"
 	},
 /area/station/hallway/secondary/entry/lounge)
+"xgb" = (
+/obj/machinery/computer/scan_consolenew{
+	dir = 1
+	},
+/obj/machinery/light,
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "xge" = (
 /turf/simulated/floor/plasteel{
 	dir = 8;
@@ -124551,22 +124538,6 @@
 	icon_state = "whitegreen"
 	},
 /area/station/medical/virology/lab)
-"xsX" = (
-/obj/machinery/light{
-	dir = 4
-	},
-/obj/machinery/atmospherics/unary/vent_scrubber/on{
-	dir = 8
-	},
-/mob/living/simple_animal/hostile/retaliate/goat{
-	name = "Pete";
-	real_name = "Pete"
-	},
-/obj/structure/extinguisher_cabinet/directional/east,
-/turf/simulated/floor/plasteel{
-	icon_state = "freezerfloor"
-	},
-/area/station/service/kitchen)
 "xte" = (
 /obj/structure/cable{
 	icon_state = "1-2"
@@ -124623,21 +124594,6 @@
 	},
 /turf/simulated/floor/plating,
 /area/station/maintenance/asmaint2)
-"xtI" = (
-/obj/structure/window/reinforced{
-	dir = 8
-	},
-/obj/structure/window/reinforced{
-	dir = 1
-	},
-/obj/structure/cable{
-	icon_state = "2-4"
-	},
-/mob/living/carbon/human/lesser/monkey,
-/turf/simulated/floor/plasteel{
-	icon_state = "dark"
-	},
-/area/station/science/genetics)
 "xtT" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/supply{
 	dir = 10
@@ -124854,6 +124810,13 @@
 /obj/effect/spawner/lootdrop/maintenance,
 /turf/simulated/floor/plating,
 /area/station/maintenance/starboard)
+"xvy" = (
+/obj/machinery/light,
+/mob/living/carbon/human/lesser/monkey,
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "xvK" = (
 /obj/structure/cable{
 	icon_state = "2-8"
@@ -125642,6 +125605,19 @@
 /obj/effect/turf_decal/delivery,
 /turf/simulated/floor/plasteel,
 /area/station/engineering/atmos/control)
+"xEk" = (
+/obj/machinery/light{
+	dir = 4
+	},
+/obj/machinery/atmospherics/unary/vent_scrubber/on{
+	dir = 8
+	},
+/mob/living/simple_animal/hostile/retaliate/goat/piti,
+/obj/structure/extinguisher_cabinet/directional/east,
+/turf/simulated/floor/plasteel{
+	icon_state = "freezerfloor"
+	},
+/area/station/service/kitchen)
 "xEl" = (
 /obj/structure/closet/secure_closet/brig/evidence,
 /obj/effect/decal/cleanable/dirt,
@@ -128053,6 +128029,14 @@
 	icon_state = "whitepurplecorner"
 	},
 /area/station/command/office/rd)
+"xXP" = (
+/obj/machinery/atmospherics/unary/vent_scrubber/on{
+	dir = 8
+	},
+/turf/simulated/floor/plasteel{
+	icon_state = "whitepurple"
+	},
+/area/station/medical/genetics)
 "xXX" = (
 /obj/effect/decal/cleanable/dirt,
 /obj/machinery/light/small{
@@ -129132,6 +129116,17 @@
 /obj/structure/disposalpipe/segment,
 /turf/simulated/floor/plasteel,
 /area/station/command/vip)
+"yhL" = (
+/obj/item/storage/box/monkeycubes,
+/obj/item/storage/box/monkeycubes/stokcubes,
+/obj/item/storage/box/monkeycubes/neaeracubes,
+/obj/item/storage/box/monkeycubes/wolpincubes,
+/obj/item/storage/box/monkeycubes/farwacubes,
+/obj/structure/table,
+/turf/simulated/floor/plasteel{
+	icon_state = "dark"
+	},
+/area/station/medical/genetics)
 "yhW" = (
 /obj/machinery/atmospherics/pipe/simple/hidden/scrubbers,
 /obj/machinery/atmospherics/pipe/simple/hidden/supply,
@@ -161732,7 +161727,7 @@ avs
 wfY
 cHN
 cHI
-xsX
+xEk
 rKz
 cHN
 boo
@@ -167208,11 +167203,11 @@ wKg
 ouj
 ebw
 ebw
-fBC
-shj
-awN
-shj
-fBC
+pAR
+aAx
+gEF
+aAx
+pAR
 jLu
 jLu
 olX
@@ -167465,11 +167460,11 @@ sWu
 pcu
 pcY
 ebw
-mgN
-sXI
-krC
-oms
-sFZ
+ctI
+fmy
+qcW
+lkV
+hOv
 jLu
 czr
 kkT
@@ -167722,11 +167717,11 @@ vNA
 kcZ
 bcP
 ebw
-umP
-rAb
-aHu
-aGU
-lWW
+qzx
+elw
+mwW
+ajk
+xgb
 jLu
 iFE
 rXC
@@ -167979,11 +167974,11 @@ dWG
 anH
 aol
 ebw
-wPN
-gqT
-uAK
-gqT
-lan
+oLA
+aUl
+elS
+aUl
+qfh
 jLu
 wvX
 lVc
@@ -168236,11 +168231,11 @@ dxK
 lpq
 aVv
 ebw
-wYX
-cfP
-jco
-wjs
-aJp
+sws
+dcl
+ceX
+qhv
+kwc
 jLu
 rCG
 dgl
@@ -168493,11 +168488,11 @@ ppi
 uWL
 dOX
 ebw
-fjw
-giJ
-mpi
-fGT
-fGT
+rTa
+ovn
+eSo
+vhJ
+vhJ
 awz
 sTV
 vVe
@@ -168750,11 +168745,11 @@ ebw
 ebw
 ebw
 ebw
-wAF
-cKe
-tUu
-qKP
-vrJ
+maL
+kfl
+qwJ
+ulv
+pHQ
 jLu
 xaR
 uxq
@@ -169006,12 +169001,12 @@ frc
 xJP
 gGo
 gxK
-lYI
-fHN
-oMv
-sbx
-xtI
-gIo
+iyO
+sFY
+eAE
+xXP
+ndY
+eaY
 jLu
 rmh
 lDl
@@ -169263,12 +169258,12 @@ kWw
 rqV
 rjq
 iPh
-qod
-ejL
-efP
-lLN
-gvK
-fPO
+ppL
+gtH
+gEi
+vvK
+lXg
+xvy
 jLu
 iFE
 tZt
@@ -169520,12 +169515,12 @@ kWw
 bki
 luf
 vWR
-lYI
-hcc
-iyQ
-bJJ
-cgJ
-sAc
+iyO
+kyW
+scP
+csZ
+dsN
+yhL
 jLu
 dUj
 lDl
@@ -181889,7 +181884,7 @@ kKS
 lTI
 lTI
 lTI
-iit
+pKT
 coS
 ajh
 lTI
@@ -184661,7 +184656,7 @@ foh
 lER
 lER
 lER
-boC
+qsl
 lER
 lER
 lER

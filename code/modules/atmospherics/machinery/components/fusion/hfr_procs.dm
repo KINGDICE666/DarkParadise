@@ -367,8 +367,8 @@
 
 /obj/machinery/atmospherics/unary/hypertorus/core/emp_act(severity)
 	. = ..()
-	//if(. & EMP_PROTECT_SELF)
-		//return
+	if(. & EMP_PROTECT_SELF)
+		return
 	warning_damage_flags |= HYPERTORUS_FLAG_EMPED
 
 
@@ -580,11 +580,7 @@
 		)
 
 	if(rad_pulse)
-		radiation_pulse(
-			source = loc,
-			max_range = rad_pulse_size,
-			threshold = 0.05,
-		)
+		radiation_pulse(src, rad_pulse_size * 30)
 
 	if(em_pulse)
 		empulse(

@@ -12,6 +12,7 @@
 	armor = list(MELEE = 50, BULLET = 100, LASER = 100, ENERGY = 100, BOMB = 50, BIO = 100, FIRE = 100, ACID = 70)
 	resistance_flags = FIRE_PROOF
 	damage_deflection = 70
+	closed_rad_insulation = RAD_HEAVY_INSULATION
 	can_open_with_hands = FALSE
 	var/id_tag
 	var/protected = 1
@@ -25,7 +26,7 @@
 	name = "reinforced blast door"
 	desc = "A heavy duty blast door that opens mechanically. Looks even tougher than usual."
 	resistance_flags = INDESTRUCTIBLE|LAVA_PROOF|FIRE_PROOF|UNACIDABLE|ACID_PROOF
-	hackable = FALSE
+	obj_flags = parent_type::obj_flags|NO_EMAG
 
 /obj/machinery/door/poddoor/impassable/unhittable
 	obj_flags = IGNORE_HITS
@@ -71,6 +72,11 @@
 			to_chat(user, span_warning("[src] resists your efforts to force it!"))
 	else
 		to_chat(user, span_warning("[src] resists your efforts to force it!"))
+
+/obj/machinery/door/poddoor/emag_act(mob/user, obj/item/card/emag/emag_card)
+	. = ..()
+	INVOKE_ASYNC(src, PROC_REF(open))
+	return TRUE
 
 // Whoever wrote the old code for multi-tile spesspod doors needs to burn in hell. - Unknown
 // Wise words. - Bxil

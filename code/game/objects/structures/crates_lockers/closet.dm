@@ -3,6 +3,7 @@ GLOBAL_LIST_EMPTY(closets)
 // MARK: Basic Closet
 /obj/structure/closet
 	name = "closet"
+	rad_insulation = RAD_LIGHT_INSULATION
 	desc = "It's a basic storage unit."
 	gender = MALE
 	icon = 'icons/obj/closet.dmi'
@@ -51,8 +52,6 @@ GLOBAL_LIST_EMPTY(closets)
 	var/breakout_time = 2 MINUTES
 	/// Whether the closet is considered 'large' (affects passing through certain openings).
 	var/large = TRUE
-	/// Can this closet be emagged?
-	var/can_be_emaged = FALSE
 	/// Can this closet be welded shut?
 	var/can_weld_shut = TRUE
 	/// If TRUE, this closet is wall-mounted and never blocks movement.
@@ -276,6 +275,7 @@ GLOBAL_LIST_EMPTY(closets)
 	else
 		playsound(loc, 'sound/machines/click.ogg', open_sound_volume, TRUE, -3)
 	opened = TRUE
+	rad_insulation = RAD_NO_INSULATION
 	if(!dense_when_open)
 		set_density(FALSE)
 	dump_contents()
@@ -351,6 +351,7 @@ GLOBAL_LIST_EMPTY(closets)
 		mobcount++
 
 	opened = FALSE
+	rad_insulation = initial(rad_insulation)
 	set_density(ignore_density_closed ? FALSE : TRUE)
 	update_appearance()
 	after_close(user)
@@ -408,7 +409,7 @@ GLOBAL_LIST_EMPTY(closets)
 	var/is_emag = istype(used, /obj/item/card/emag)
 	if(is_emag || istype(used, /obj/item/melee/energy/blade))
 		add_fingerprint(user)
-		if(!can_be_emaged || broken)
+		if(broken)
 			var/add_flags = NONE
 			if(is_emag)
 				add_flags |= ATTACK_CHAIN_NO_AFTERATTACK
@@ -429,7 +430,7 @@ GLOBAL_LIST_EMPTY(closets)
 /obj/structure/closet/proc/togglelock(mob/living/user)
 	if(!istype(user))
 		return FALSE
-	if(user.incapacitated() || HAS_TRAIT(user, TRAIT_HANDS_BLOCKED))
+	if(user.incapacitated || HAS_TRAIT(user, TRAIT_HANDS_BLOCKED))
 		balloon_alert(user, "невозможно!")
 		return FALSE
 	if(opened)

@@ -35,9 +35,8 @@
 	var/power_amp_mod = 1
 	/// Holds the current power mod after durability loss
 	var/current_power_mod
-	var/radiation_range = 0
-	var/radiation_treshhold = 0
-	var/radiation_chance = 0
+	/// Рад за импульс вне камеры и бассейна
+	var/radiation_rads = 0
 	/// How much Gamma Rad is emitted by this rod
 	var/gamma_rad = 0
 	/// What items need to be adjacent to this rod for it to function properly
@@ -99,7 +98,7 @@
 	current_heat_mod = (heat_amp_mod * durability_stat) + (1 - durability_stat)
 
 /obj/item/nuclear_rod/proc/start_rads(power_modifier = 1)
-	rad_component = AddComponent(/datum/component/radioactive_emitter, range = radiation_range * power_modifier, threshold = radiation_treshhold * power_modifier, chance = radiation_chance * power_modifier)
+	rad_component = AddComponent(/datum/component/radioactive_emitter, rads = radiation_rads * power_modifier)
 
 /obj/item/nuclear_rod/proc/stop_rads()
 	if(!rad_component)
@@ -128,8 +127,7 @@
 
 /obj/item/nuclear_rod/fuel
 	name = "any fuel rod"
-	radiation_range = 1
-	radiation_chance = 40
+	radiation_rads = 3
 	abstract_type = /obj/item/nuclear_rod/fuel
 
 	/// the amount of cycles needed to complete enrichment. 30 = ~1 minute
@@ -183,8 +181,7 @@
 	power_amount = 20 KILO WATTS
 	heat_amp_mod = 1.8
 	power_amp_mod = 1.1
-	radiation_range = 4
-	radiation_chance = 80
+	radiation_rads = 15
 	heat_enrich_threshold = 10 // all uranium rods surrounding: 1.8 x 1.8 x 1.8 x 1.8
 	power_enrich_threshold = 6.4 // all graphite rods surrounding: 1.6 x 1.6 x 1.6 x 1.6
 	heat_enrich_result = /obj/item/nuclear_rod/fuel/weak_thorium
@@ -212,8 +209,7 @@
 	heat_amp_mod = 1.6
 	power_amp_mod = 1.1
 	max_durability = 5000
-	radiation_range = 2
-	radiation_chance = 60
+	radiation_rads = 6
 	power_enrich_threshold = 8
 	power_enrich_result = /obj/item/nuclear_rod/fuel/uranium_235
 	adjacent_requirements = list(
@@ -240,8 +236,6 @@
 	heat_amp_mod = 1.6
 	power_amp_mod = 1.1
 	max_durability = 3500
-	radiation_treshhold = RAD_VERY_LIGHT_INSULATION
-	radiation_chance = 50
 	heat_enrich_threshold = 14
 	heat_enrich_result = /obj/item/nuclear_rod/fuel/uranium_235
 	adjacent_requirements = list(
@@ -269,8 +263,7 @@
 	heat_amp_mod = 2.2
 	power_amp_mod = 1.3
 	max_durability = 5000
-	radiation_range = 3
-	radiation_chance = 70
+	radiation_rads = 10
 	heat_enrich_threshold = 25
 	power_enrich_threshold = 18
 	heat_enrich_result = /obj/item/nuclear_rod/fuel/thorium_salts
@@ -304,8 +297,7 @@
 	heat_amp_mod = 2.2
 	power_amp_mod = 1.3
 	max_durability = 15000
-	radiation_range = 4
-	radiation_chance = 80
+	radiation_rads = 15
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/moderator,
 		/obj/item/nuclear_rod/fuel/uranium_235,
@@ -331,8 +323,7 @@
 	heat_amp_mod = 4
 	power_amp_mod = 1.6
 	max_durability = 5000
-	radiation_range = 4
-	radiation_chance = 80
+	radiation_rads = 15
 	power_enrich_threshold = 25
 	power_enrich_result = /obj/item/nuclear_rod/fuel/americium
 	adjacent_requirements = list(
@@ -359,8 +350,6 @@
 	heat_amp_mod = 8
 	power_amp_mod = 0.1
 	max_durability = INFINITY
-	radiation_treshhold = RAD_MEDIUM_INSULATION
-	radiation_chance = 50
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/coolant/steam_hammerjet,
 		/obj/item/nuclear_rod/fuel,
@@ -386,8 +375,6 @@
 	heat_amp_mod = 6
 	power_amp_mod = 3
 	max_durability = 4000
-	radiation_treshhold = RAD_MEDIUM_INSULATION
-	radiation_chance = 50
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/fuel,
 		/obj/item/nuclear_rod/fuel,
@@ -407,8 +394,6 @@
 	name = "bananium fuel rod"
 	desc = "Топливо без постоянных свойств: ресурс, мощность и тепло у каждого экземпляра свои."
 	icon_state = "fuel_clown"
-	radiation_treshhold = RAD_MEDIUM_INSULATION
-	radiation_chance = 50
 	craftable = TRUE
 	upgrade_required = TRUE
 	materials = list(MAT_TITANIUM = 2000, MAT_BANANIUM = 2000)
@@ -439,8 +424,7 @@
 	max_durability = INFINITY
 	minimum_temp_modifier = 4000 // BIG hot
 	reactor_overheat_modifier = -400
-	radiation_range = 5
-	radiation_chance = 80
+	radiation_rads = 20
 	var/disguise_class
 
 /obj/item/nuclear_rod/fuel/meltdown/Initialize(mapload)
@@ -554,11 +538,14 @@
 	heat_amount = 20
 	heat_amp_mod = 5
 	power_amp_mod = 3
+	craftable = TRUE
+	upgrade_required = TRUE
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/fuel,
 		/obj/item/nuclear_rod/fuel,
 		/obj/item/nuclear_rod/moderator,
 	)
+	materials = list(MAT_TITANIUM = 1000, MAT_PLASMA = 4000)
 
 /obj/item/nuclear_rod/moderator/plasma_agitator/get_ru_names()
 	return alist(
@@ -580,10 +567,13 @@
 	power_amp_mod = 3
 	minimum_temp_modifier = 400
 	reactor_overheat_modifier = 100
+	craftable = TRUE
+	upgrade_required = TRUE
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/coolant/nitrogen_circulator,
 		/obj/item/nuclear_rod/moderator,
 	)
+	materials = list(MAT_TITANIUM = 1000, MAT_SILVER = 2000)
 
 /obj/item/nuclear_rod/moderator/aluminum_reflector/get_ru_names()
 	return alist(
@@ -625,9 +615,6 @@
 	heat_amp_mod = 6.5
 	power_amp_mod = 3.3
 	reactor_overheat_modifier = 100
-	craftable = TRUE
-	upgrade_required = TRUE
-	materials = list(MAT_METAL = 2000, MAT_TITANIUM = 1000, MAT_DIAMOND = 1000)
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/fuel,
 		/obj/item/nuclear_rod/fuel,
@@ -779,6 +766,8 @@
 	max_durability = 8000
 	minimum_temp_modifier = 750
 	reactor_overheat_modifier = 100
+	craftable = TRUE
+	upgrade_required = TRUE
 	materials = list(MAT_METAL = 2000, MAT_PLASMA = 2000, MAT_GLASS = 1000)
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/coolant/nitrogen_circulator,
@@ -807,10 +796,13 @@
 	max_durability = 6000
 	minimum_temp_modifier = 450
 	reactor_overheat_modifier = 100
+	craftable = TRUE
+	upgrade_required = TRUE
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/coolant/light_water,
 		/obj/item/nuclear_rod/coolant/light_water,
 	)
+	materials = list(MAT_TITANIUM = 1000, MAT_GOLD = 1000)
 
 /obj/item/nuclear_rod/coolant/steam_hammerjet/get_ru_names()
 	return alist(
@@ -832,9 +824,6 @@
 	power_amp_mod = 1.3
 	max_durability = INFINITY
 	reactor_overheat_modifier = 200
-	craftable = TRUE
-	upgrade_required = TRUE
-	materials = list(MAT_METAL = 2000, MAT_PLASMA = 2000, MAT_BLUESPACE = 1000)
 	adjacent_requirements = list(/obj/item/nuclear_rod/moderator/bluespace_agitator)
 
 /obj/item/nuclear_rod/coolant/bluespace_displacer/get_ru_names()
@@ -875,9 +864,6 @@
 	icon_state = "coolant_spacematter"
 	heat_amount = -1500
 	heat_amp_mod = 0.2
-	materials = list(MAT_METAL = 6000, MAT_PLASMA = 4000, MAT_TITANIUM = 2000)
-	craftable = TRUE
-	upgrade_required = TRUE
 	adjacent_requirements = list(
 		/obj/item/nuclear_rod/fuel/enriched_plutonium,
 		/obj/item/nuclear_rod/fuel/thorium_salts,

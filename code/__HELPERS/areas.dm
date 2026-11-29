@@ -99,7 +99,7 @@
 	var/area/newA
 	var/area/oldA = get_area(get_turf(creator))
 	if(!isarea(area_choice))
-		var/str = tgui_input_text(usr, "New area name:", "Blueprint Editing", max_length = MAX_NAME_LEN, encode = FALSE)
+		var/str = tgui_input_text(usr, "New area name:", "Blueprint Editing", max_length = MAX_NAME_LEN)
 		if(!str)
 			return
 		newA = new area_choice
@@ -178,6 +178,16 @@
 	//    Movement based on lower left corner. Tiles that do not fit
 	//  into the new area will not be moved.
 
+	var/static/list/forbidden_turf_vars = list(
+		"type", "loc", "locs", "vars", "parent", "parent_type", "pixloc", "verbs", "ckey", "key",
+		"x", "y", "z", "destination_z", "destination_x", "destination_y", "contents", "luminosity", "group",
+		"_listen_lookup", "_signal_procs", "_datum_components", "_status_traits", "_active_timers", "cooldowns",
+		"unique_datum_id", "weak_reference", "gc_destroyed", "open_uis", "changing_turf",
+		"light", "light_sources", "lighting_object", "lighting_corners_initialised", "dynamic_lumcount", "directional_opacity",
+		"lighting_corner_NE", "lighting_corner_SE", "lighting_corner_SW", "lighting_corner_NW",
+		"bound_air", "milla_data", "pressure_overlay",
+	)
+
 	if(!A || !src)
 		return FALSE
 
@@ -246,15 +256,6 @@
 							continue
 						copiedobjs += DuplicateObject(M, perfect_copy, newloc = X)
 
-					var/static/list/forbidden_turf_vars = list(
-						"type", "loc", "locs", "vars", "parent", "parent_type", "pixloc", "verbs", "ckey", "key",
-						"x", "y", "z", "destination_z", "destination_x", "destination_y", "contents", "luminosity", "group",
-						"_listen_lookup", "_signal_procs", "_datum_components", "_status_traits", "_active_timers", "cooldowns",
-						"unique_datum_id", "weak_reference", "gc_destroyed", "open_uis", "changing_turf",
-						"light", "light_sources", "lighting_object", "lighting_corners_initialised", "dynamic_lumcount", "directional_opacity",
-						"lighting_corner_NE", "lighting_corner_SE", "lighting_corner_SW", "lighting_corner_NW",
-						"bound_air", "milla_data", "pressure_overlay",
-					)
 					for(var/V in T.vars - forbidden_turf_vars)
 						X.vars[V] = T.vars[V]
 

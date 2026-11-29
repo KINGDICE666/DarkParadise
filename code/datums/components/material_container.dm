@@ -110,7 +110,7 @@
 			requested_amount = tgui_input_number(user, "Сколько объектов из стопки загрузить?", "Загрузка материала", max_insert, max_value = max_insert, min_value = 1)
 			if(!requested_amount)
 				return
-		if(QDELETED(I) || QDELETED(user) || QDELETED(src) || QDELETED(current_parent) || parent != current_parent || user.incapacitated() || !in_range(current_parent, user) || user.l_hand != I && user.r_hand != I)
+		if(QDELETED(I) || QDELETED(user) || QDELETED(src) || QDELETED(current_parent) || parent != current_parent || user.incapacitated || !in_range(current_parent, user) || user.l_hand != I && user.r_hand != I)
 			return
 		if(choose_amount && (user.a_intent != INTENT_HELP || (precondition && !precondition.Invoke(user))))
 			return
