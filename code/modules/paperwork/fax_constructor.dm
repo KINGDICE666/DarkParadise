@@ -352,10 +352,11 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 		if("load_game_form")
 			return load_game_form(params["id"])
 		if("import_hand")
-			if(!istype(user?.get_active_hand(), /obj/item/paper))
+			var/obj/item/paper/held_paper = user.get_active_hand()
+			if(!istype(held_paper))
 				to_chat(user, span_warning("Возьмите бланк в активную руку."))
 				return FALSE
-			return import_paper(user?.get_active_hand())
+			return import_paper(held_paper)
 		if("import_nearby")
 			return run_dialog(PROC_REF(import_nearby_paper), user)
 		if("import_reply")
@@ -555,6 +556,9 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 /datum/fax_constructor/proc/import_paper(obj/item/paper/paper)
 	if(!istype(paper) || QDELETED(paper))
 		return FALSE
+	var/list/stamp_marks = list()
+	for(var/mutable_appearance/stamp_overlay as anything in paper.stamp_overlays)
+		stamp_marks += list(list("icon_state" = stamp_overlay.icon_state, "pixel_w" = stamp_overlay.pixel_w, "pixel_z" = stamp_overlay.pixel_z))
 	remember_draft()
 	draft = normalize_draft(list(
 		"logo" = "none",
@@ -565,6 +569,7 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 			"footer" = paper.footer,
 			"stamps" = paper.stamps,
 			"stamped" = paper.stamped?.Copy(),
+			"stamp_marks" = stamp_marks,
 			"width" = paper.paper_width,
 			"height" = paper.paper_height,
 			"language" = paper.language ? "[paper.language]" : null,
@@ -583,7 +588,6 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 		to_chat(user, span_warning("Текст оригинала не помещается в один редактируемый блок. Копия сохранена целиком."))
 		return FALSE
 	remember_draft()
-	// The original header, footer and stamps still belong to the copy.
 	var/list/edited_source = source.Copy()
 	edited_source["info"] = ""
 	draft["source_paper"] = edited_source
@@ -616,7 +620,7 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 		if("solgov")
 			return "СОЛНЕЧНОЕ ПРАВИТЕЛЬСТВО · ОГРАНИЧЕННЫЙ ДОСТУП"
 	var/organization = issuer == "custom" ? (draft["organization"] || "Организация") : confidential_issuers[issuer]
-	return "[html_encode(organization)] · КОНФИДЕНЦИАЛЬНО"
+	return "[pencode(organization)] · КОНФИДЕНЦИАЛЬНО"
 
 /datum/fax_constructor/proc/confidential_footer()
 	var/issuer = get_confidential_issuer()
@@ -859,11 +863,16 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 	if(draft["logo"] == "ussp" || (draft["purpose"] == "confidential" && get_confidential_issuer() == "ussp"))
 		paper.language = /datum/language/com_srus
 	paper.stamps = source?["stamps"]
-	var/list/source_stamped = source?["stamped"]
-	paper.stamped = source_stamped?.Copy()
+	for(var/stamp_type in source?["stamped"])
+		LAZYADD(paper.stamped, text2path("[stamp_type]"))
+	for(var/list/stamp_mark as anything in source?["stamp_marks"])
+		var/mutable_appearance/stamp_overlay = mutable_appearance('icons/obj/bureaucracy.dmi', stamp_mark["icon_state"])
+		stamp_overlay.pixel_w = stamp_mark["pixel_w"]
+		stamp_overlay.pixel_z = stamp_mark["pixel_z"]
+		LAZYADD(paper.stamp_overlays, stamp_overlay)
 	paper.populatefields()
 	paper.updateinfolinks()
-	paper.update_icon(UPDATE_ICON_STATE)
+	paper.update_icon()
 	for(var/stamp in draft["stamps"])
 		paper.stamp(/obj/item/stamp/centcom, special_stamped = "<img src='large_stamp-[stamp].png'>", special_icon_state = "stamp-[stamp]")
 	if(draft["stamp_text"])

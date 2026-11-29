@@ -7,12 +7,25 @@
 	original.header = "<b>Original header</b>"
 	original.info = "<b>Original</b> body<span class=\"paper_field\"></span>"
 	original.footer = "<i>Original footer</i>"
+	original.stamp(/obj/item/stamp/captain)
 	TEST_ASSERT(constructor.import_paper(original), "Paper import failed")
 	var/obj/item/paper/copied = constructor.build_paper()
 	TEST_ASSERT_EQUAL(copied.header, original.header, "Copy lost its header")
 	TEST_ASSERT_EQUAL(copied.info, original.info, "Copy changed the original body")
 	TEST_ASSERT_EQUAL(copied.footer, original.footer, "Copy lost its footer")
 	TEST_ASSERT_EQUAL(copied.fields, 1, "Copy lost its fillable field")
+	TEST_ASSERT_EQUAL(copied.stamps, original.stamps, "Copy lost its stamps")
+	TEST_ASSERT_EQUAL(LAZYLEN(copied.stamp_overlays), 1, "Copy lost its stamp marks")
+	qdel(copied)
+
+	var/list/saved_draft = constructor.draft
+	constructor.draft = constructor.normalize_draft(json_decode(json_encode(saved_draft)))
+	copied = constructor.build_paper()
+	TEST_ASSERT_EQUAL(copied.stamped?[1], /obj/item/stamp/captain, "A saved copy lost its stamp type")
+	TEST_ASSERT_EQUAL(LAZYLEN(copied.stamp_overlays), 1, "A saved copy lost its stamp marks")
+	qdel(copied)
+	constructor.draft = saved_draft
+	copied = constructor.build_paper()
 	TEST_ASSERT_NOT(constructor.handle_action("set_draft", list("key" = "source_paper", "value" = list("info" = "<script>"))), "An action replaced the server-owned original")
 	TEST_ASSERT(constructor.edit_imported_text(), "Unable to convert the copy to editable text")
 	TEST_ASSERT_SUBSTRING(constructor.render_body(FALSE), "<b>Original</b> body")

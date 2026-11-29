@@ -3905,7 +3905,7 @@
  * Arguments:
  * * target_atom - The atom to create an admin follow link for
  */
-/proc/admin_jump_link(atom/target_atom, localized = FALSE)
+/proc/admin_jump_link(atom/target_atom)
 	if(!target_atom)
 		return
 
@@ -3915,17 +3915,17 @@
 		if(target_client.mob)
 			target_atom = target_client.mob
 
-	. = ADMIN_FLW(target_atom, localized ? "Следить" : "FLW")
+	. = ADMIN_FLW(target_atom, "FLW")
 
 	if(isAI(target_atom)) // AI core/eye follow links
 		var/mob/living/silicon/ai/ai_instance = target_atom
 		if(ai_instance.client && ai_instance.eyeobj) // No point following clientless AI eyes
-			. += "|[ADMIN_FLW(ai_instance.eyeobj, localized ? "Камера" : "EYE")]"
+			. += "|[ADMIN_FLW(ai_instance.eyeobj, "EYE")]"
 
 	else if(isobserver(target_atom))
 		var/mob/dead/observer/observer_instance = target_atom
 		if(observer_instance.mind && observer_instance.mind.current)
-			. += "|[ADMIN_FLW(observer_instance.mind.current, localized ? "Тело" : "BDY")]"
+			. += "|[ADMIN_FLW(observer_instance.mind.current, "BDY")]"
 
 /proc/you_realy_want_do_this(mob/user)
 	user = user || usr

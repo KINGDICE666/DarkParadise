@@ -3,7 +3,6 @@
 #define JUMP_TO_KEY "Key"
 #define JUMP_TO_COORDINATES "Coordinates"
 
-/// Staff hyperlinks move an observer. The explicit Jump verbs can still move the current mob.
 /client/proc/admin_jump_as_ghost(turf/destination)
 	if(!holder || !mob || IsAdminAdvancedProcCall())
 		return FALSE
@@ -20,7 +19,8 @@
 			return FALSE
 
 	var/mob/dead/observer/ghost = mob
-	ghost.stop_orbit()
+	if(ghost.orbiting)
+		ghost.stop_orbit()
 	ghost.abstract_move(destination)
 	ghost.reset_perspective()
 	log_admin("[key_name(src)] jumped as a ghost to [AREACOORD(destination)]")
