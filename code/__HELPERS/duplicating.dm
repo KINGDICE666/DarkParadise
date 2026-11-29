@@ -13,7 +13,7 @@
 
 	if(perfectcopy)
 		if(O)
-			var/static/list/forbidden_vars = list("type","loc","locs","vars", "parent","parent_type", "verbs","ckey","key","power_supply","contents","reagents","stat","x","y","z","group", "_listen_lookup", "_signal_procs", "_datum_components", "_active_timers", "_status_traits", "cooldowns")
+			var/static/list/forbidden_vars = list("type","loc","locs","pixloc","vars", "parent","parent_type", "verbs","ckey","key","power_supply","contents","reagents","stat","x","y","z","group", "_listen_lookup", "_signal_procs", "_datum_components", "_status_traits", "_active_timers", "cooldowns", "unique_datum_id", "open_uis", "tgui_shared_states", "tag", "actions", "hud_list", "important_recursive_contents")
 
 			for(var/V in original.vars - forbidden_vars)
 				if(islist(original.vars[V]))
