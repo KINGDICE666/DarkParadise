@@ -2231,13 +2231,10 @@
 		log_admin("Admin [key_name_admin(usr)] has unlocked the Clock Cult's ability to summon Ratvar.")
 
 	else if(href_list["adminplayerobservecoodjump"])
-		return SSadmin_verbs.dynamic_invoke_verb(
-			usr,
-			/datum/admin_verb/jump_to_coord,
-			text2num(href_list["X"]),
-			text2num(href_list["Y"]),
-			text2num(href_list["Z"]),
-		)
+		if(!check_rights(R_ADMIN | R_DEBUG))
+			return
+		var/turf/destination = locate(text2num(href_list["X"]), text2num(href_list["Y"]), text2num(href_list["Z"]))
+		return owner.admin_jump_as_ghost(destination)
 
 	else if(href_list["adminchecklaws"])
 		if(!check_rights(R_ADMIN|R_MENTOR))
@@ -2682,7 +2679,9 @@
 		cmd_mentor_show_exp_panel(target.client)
 
 	else if(href_list["jumpto"])
-		return SSadmin_verbs.dynamic_invoke_verb(usr, /datum/admin_verb/jump_to_mob, locateUID(href_list["jumpto"]))
+		if(!check_rights(R_ADMIN))
+			return
+		return owner.admin_jump_as_ghost(get_turf(locateUID(href_list["jumpto"])))
 
 	else if(href_list["getmob"])
 		return SSadmin_verbs.dynamic_invoke_verb(usr, /datum/admin_verb/get_mob, locateUID(href_list["getmob"]))
