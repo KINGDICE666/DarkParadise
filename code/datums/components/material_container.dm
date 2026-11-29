@@ -20,7 +20,6 @@
 	var/list/allowed_typecache
 	var/last_inserted_id
 	var/precise_insertion = FALSE
-	/// Ask for an amount when left-clicking with a stack. Right-click skips the prompt.
 	var/prompt_stack_amount = FALSE
 	var/datum/callback/precondition
 	var/datum/callback/after_insert
@@ -108,7 +107,7 @@
 		if(choose_amount)
 			var/material_per_item = get_item_material_amount(S)
 			var/max_insert = min(S.amount, round((max_amount - total_amount) / material_per_item))
-			requested_amount = tgui_input_number(user, "Сколько единиц материала загрузить?", "Загрузка материала", 1, max_value = max_insert, min_value = 1)
+			requested_amount = tgui_input_number(user, "Сколько объектов из стопки загрузить?", "Загрузка материала", max_insert, max_value = max_insert, min_value = 1)
 			if(!requested_amount)
 				return
 		if(QDELETED(I) || QDELETED(user) || QDELETED(src) || QDELETED(current_parent) || parent != current_parent || user.incapacitated() || !in_range(current_parent, user) || user.l_hand != I && user.r_hand != I)

@@ -246,11 +246,14 @@
 							continue
 						copiedobjs += DuplicateObject(M, perfect_copy, newloc = X)
 
-					// Keep the destination's components and signals registered by the new objects.
 					var/static/list/forbidden_turf_vars = list(
 						"type", "loc", "locs", "vars", "parent", "parent_type", "pixloc", "verbs", "ckey", "key",
 						"x", "y", "z", "destination_z", "destination_x", "destination_y", "contents", "luminosity", "group",
-						"_listen_lookup", "_signal_procs", "_datum_components", "_status_traits",
+						"_listen_lookup", "_signal_procs", "_datum_components", "_status_traits", "_active_timers", "cooldowns",
+						"unique_datum_id", "weak_reference", "gc_destroyed", "open_uis", "changing_turf",
+						"light", "light_sources", "lighting_object", "lighting_corners_initialised", "dynamic_lumcount", "directional_opacity",
+						"lighting_corner_NE", "lighting_corner_SE", "lighting_corner_SW", "lighting_corner_NW",
+						"bound_air", "milla_data", "pressure_overlay",
 					)
 					for(var/V in T.vars - forbidden_turf_vars)
 						X.vars[V] = T.vars[V]
