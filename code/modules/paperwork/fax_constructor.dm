@@ -86,7 +86,7 @@ GLOBAL_LIST_EMPTY(fax_constructor_drafts)
 	var/static/list/section_kinds = list("fields", "text")
 	var/static/list/confidential_issuers = list(
 		"auto" = "По логотипу бланка",
-		"nt" = "Нанотрейзен",
+		"nt" = "\"Нанотрейзен\"",
 		"syndicate" = "Синдикат",
 		"ussp" = "СССП",
 		"solgov" = "Солнечное Правительство",
