@@ -18,6 +18,17 @@
 	var/turf/enemy_spawn = mode.enemy_spawns[1]
 	TEST_ASSERT(player_spawn.x < enemy_spawn.x, "Players must spawn to the left of enemies.")
 	TEST_ASSERT_NOTNULL(mode.flow_field.distance_at(enemy_spawn), "Enemy spawns cannot reach the base.")
+	var/cover_found = FALSE
+	for(var/turf/tile as anything in block(locate(1, 1, mode.arena_z), locate(world.maxx, world.maxy, mode.arena_z)))
+		if((locate(/obj/structure/flora/rock/pve) in tile) || (locate(/obj/structure/barricade/sandbags) in tile))
+			cover_found = TRUE
+			break
+	TEST_ASSERT(cover_found, "The field got no random cover.")
+	mode.start_difficulty_vote()
+	TEST_ASSERT(mode.vote_timer, "The difficulty vote did not start.")
+	mode.resolve_vote()
+	TEST_ASSERT_EQUAL(mode.difficulty, PVE_DIFFICULTY_VETERAN, "An empty difficulty vote did not fall back to veteran.")
+	TEST_ASSERT_NULL(mode.vote_timer, "The resolved vote kept its timer.")
 
 	var/mob/living/carbon/human/player = allocate(/mob/living/carbon/human, player_spawn)
 	player.mind_initialize()
@@ -187,6 +198,19 @@
 	TEST_ASSERT_EQUAL(player.health, player_health, "The flamethrower burned a defender.")
 	TEST_ASSERT(flamer.ptank.air_contents.toxins() < fuel, "The flamethrower used no fuel.")
 
+	var/mob/living/simple_animal/hostile/pve/grunt/veteran_grunt = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/grunt)
+	mode.difficulty = PVE_DIFFICULTY_NIGHTMARE
+	var/mob/living/simple_animal/hostile/pve/grunt/nightmare_grunt = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/grunt)
+	TEST_ASSERT(nightmare_grunt.maxHealth > veteran_grunt.maxHealth || nightmare_grunt.elite || veteran_grunt.elite, "Nightmare difficulty did not toughen enemies.")
+	mode.difficulty = PVE_DIFFICULTY_VETERAN
+	qdel(veteran_grunt)
+	qdel(nightmare_grunt)
+	var/mob/living/simple_animal/hostile/pve/hive/drone/evolving_drone = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/hive/drone)
+	var/enemies_before_evolution = length(mode.active_enemies)
+	evolving_drone.evolve()
+	TEST_ASSERT(QDELETED(evolving_drone), "An evolving drone stayed in its old form.")
+	TEST_ASSERT_EQUAL(length(mode.active_enemies), enemies_before_evolution, "Evolution changed the enemy count.")
+
 	QDEL_NULL(player.head)
 	var/mob/living/simple_animal/hostile/pve/hive/facehugger/hugger = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/hive/facehugger, get_step(player, NORTH))
 	hugger.target = player
@@ -232,6 +256,24 @@
 	REMOVE_TRAIT(player, TRAIT_KNOCKEDOUT, UID())
 	player.rejuvenate()
 	player.forceMove(player_spawn)
+
+	var/datum/pve_mission/cargo/cargo = new
+	TEST_ASSERT(cargo.start(mode, mode.drop_turfs[1]), "The cargo mission failed to start.")
+	mode.mission = cargo
+	var/obj/structure/closet/crate/pve_cargo/crate = cargo.mission_atoms[1]
+	var/fund_before_cargo = mode.team_fund
+	crate.forceMove(player_spawn)
+	TEST_ASSERT_NULL(mode.mission, "Delivering the cargo did not complete the mission.")
+	TEST_ASSERT_EQUAL(mode.team_fund, fund_before_cargo + 100, "The cargo mission paid nothing into the team fund.")
+	TEST_ASSERT(!QDELETED(crate), "The delivered cargo crate was deleted.")
+	qdel(crate)
+	var/datum/pve_mission/scout/scout_mission = new
+	TEST_ASSERT(scout_mission.start(mode, mode.drop_turfs[1]), "The scout mission failed to start.")
+	mode.mission = scout_mission
+	var/mob/living/carbon/human/scout = scout_mission.mission_atoms[1]
+	TEST_ASSERT_EQUAL(scout.stat, UNCONSCIOUS, "The wounded scout is not unconscious.")
+	mode.finish_mission(FALSE)
+	TEST_ASSERT(QDELETED(scout), "A failed mission left its scout behind.")
 
 	TEST_ASSERT_NOTNULL(mode.nest_heart, "The nest has no heart.")
 	var/heart_integrity = mode.nest_heart.obj_integrity

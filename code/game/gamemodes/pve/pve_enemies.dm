@@ -56,6 +56,7 @@
 #define PVE_CAPTURE_CHANCE 35
 #define PVE_CAPTURE_DRAG_DELAY 7
 #define PVE_CAPTURE_TIMEOUT (90 SECONDS)
+#define PVE_EVOLVE_RETRY (10 SECONDS)
 
 /mob/living/simple_animal/hostile/pve
 	abstract_type = /mob/living/simple_animal/hostile/pve
@@ -96,6 +97,9 @@
 	var/charge_damage = PVE_CHARGE_DAMAGE
 	var/charge_knockback = 3
 	var/elite = FALSE
+	var/list/evolve_into
+	var/evolve_time = 0
+	var/evolve_timer
 	var/last_hit_melee = FALSE
 	var/datum/weakref/last_hitter
 	var/turf/last_turf
@@ -107,6 +111,7 @@
 	last_activity = world.time
 
 /mob/living/simple_animal/hostile/pve/Destroy()
+	deltimer(evolve_timer)
 	last_hitter = null
 	last_turf = null
 	return ..()
@@ -126,6 +131,34 @@
 	melee_damage_lower = round(melee_damage_lower * damage_multiplier)
 	melee_damage_upper = round(melee_damage_upper * damage_multiplier)
 	move_to_delay = max(1, move_to_delay * speed_multiplier)
+
+/mob/living/simple_animal/hostile/pve/proc/schedule_evolution(delay = evolve_time)
+	if(length(evolve_into) && delay)
+		evolve_timer = addtimer(CALLBACK(src, PROC_REF(evolve)), delay, TIMER_STOPPABLE)
+
+/mob/living/simple_animal/hostile/pve/proc/can_evolve()
+	return stat != DEAD && !charging
+
+/mob/living/simple_animal/hostile/pve/proc/evolve()
+	evolve_timer = null
+	var/datum/game_mode/pve/mode = get_mode()
+	if(stat == DEAD || !mode || mode.finished || !mode.wave_active)
+		return
+	if(!can_evolve())
+		schedule_evolution(PVE_EVOLVE_RETRY)
+		return
+	var/list/options = list()
+	for(var/mob/living/simple_animal/hostile/pve/form as anything in evolve_into)
+		if(initial(form.unlock_wave) <= mode.wave)
+			options += form
+	if(!length(options))
+		return
+	var/health_fraction = health / maxHealth
+	var/mob/living/simple_animal/hostile/pve/evolved = mode.spawn_enemy(pick(options), get_turf(src))
+	evolved.adjustHealth(evolved.maxHealth * (1 - health_fraction))
+	evolved.visible_message(span_danger("[DECLENT_RU_CAP(src, NOMINATIVE)] корчится и перерождается в [evolved.declent_ru(ACCUSATIVE)]!"))
+	playsound(evolved, 'sound/effects/blobattack.ogg', 70, TRUE)
+	qdel(src)
 
 /mob/living/simple_animal/hostile/pve/proc/make_elite()
 	elite = TRUE
@@ -286,6 +319,8 @@
 	attacktext = "душит"
 	attack_sound = 'sound/hallucinations/growl1.ogg'
 	spawn_weight = 10
+	evolve_time = 70 SECONDS
+	evolve_into = list(/mob/living/simple_animal/hostile/pve/brute, /mob/living/simple_animal/hostile/pve/wraith, /mob/living/simple_animal/hostile/pve/shaman)
 
 /mob/living/simple_animal/hostile/pve/grunt/AttackingTarget()
 	. = ..()
@@ -322,6 +357,8 @@
 	attacktext = "кусает"
 	unlock_wave = 2
 	spawn_weight = 7
+	evolve_time = 60 SECONDS
+	evolve_into = list(/mob/living/simple_animal/hostile/pve/howler)
 
 /mob/living/simple_animal/hostile/pve/runner/AttackingTarget()
 	. = ..()
@@ -967,6 +1004,8 @@
 	icon_dead = "aliend_dead"
 	bounty = 8
 	spawn_weight = 10
+	evolve_time = 60 SECONDS
+	evolve_into = list(/mob/living/simple_animal/hostile/pve/hive/spitter, /mob/living/simple_animal/hostile/pve/stalker/lurker, /mob/living/simple_animal/hostile/pve/hive/crusher)
 	var/mob/living/carbon/human/captive
 	var/capture_until = 0
 
@@ -994,6 +1033,9 @@
 		if(victim.stat == UNCONSCIOUS && !victim.buckled && !victim.pulledby && prob(PVE_CAPTURE_CHANCE) && start_capture(victim))
 			return TRUE
 	return ..()
+
+/mob/living/simple_animal/hostile/pve/hive/drone/can_evolve()
+	return !captive && ..()
 
 /mob/living/simple_animal/hostile/pve/hive/drone/handle_automated_action()
 	if(!captive)
@@ -1063,6 +1105,8 @@
 	bounty = 6
 	unlock_wave = 2
 	spawn_weight = 7
+	evolve_time = 60 SECONDS
+	evolve_into = list(/mob/living/simple_animal/hostile/pve/stalker/lurker)
 
 /mob/living/simple_animal/hostile/pve/hive/runner/Initialize(mapload)
 	. = ..()
@@ -2017,3 +2061,4 @@
 #undef PVE_CAPTURE_CHANCE
 #undef PVE_CAPTURE_DRAG_DELAY
 #undef PVE_CAPTURE_TIMEOUT
+#undef PVE_EVOLVE_RETRY

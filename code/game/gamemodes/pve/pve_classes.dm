@@ -53,7 +53,7 @@
 /datum/pve_class/assault
 	id = PVE_CLASS_ASSAULT
 	title = "Штурмовик"
-	description = "Передовая линия обороны. Пистолет, бронежилет и шлем с самого начала, скидка 25% на оружие и патроны, доступ к карабину М-90 и пулемёту L6."
+	description = "Передовая линия обороны. Пистолет, бронежилет и шлем с самого начала, скидка 25% на оружие, модули и патроны, доступ к карабину М-90 и пулемёту L6."
 	emblem = /obj/item/gun/projectile/automatic/m90
 	kit = list(
 		/obj/item/clothing/suit/armor/vest = 1,
@@ -64,6 +64,7 @@
 	)
 	discounts = list(
 		PVE_CATEGORY_WEAPONS = 0.75,
+		PVE_CATEGORY_ATTACHMENTS = 0.75,
 		PVE_CATEGORY_AMMO = 0.75,
 	)
 
@@ -113,7 +114,7 @@
 /datum/pve_class/marksman
 	id = PVE_CLASS_MARKSMAN
 	title = "Стрелок"
-	description = "Убивает издалека. Винтовка Мосина с обоймами, на 30% больше кредитов за убийства, доступ к снайперской винтовке и тепловизору."
+	description = "Убивает издалека. Винтовка Мосина с обоймами, на 30% больше кредитов за убийства, модули оружия на 30% дешевле, доступ к снайперской винтовке и тепловизору."
 	emblem = /obj/item/gun/projectile/automatic/sniper_rifle
 	kit = list(
 		/obj/item/gun/projectile/shotgun/boltaction = 1,
@@ -121,6 +122,7 @@
 		/obj/item/flashlight/seclite = 1,
 	)
 	discounts = list(
+		PVE_CATEGORY_ATTACHMENTS = 0.7,
 		PVE_CATEGORY_AMMO = 0.8,
 	)
 	bounty_multiplier = 1.3

@@ -753,6 +753,52 @@
 		new /obj/item/clothing/gloves/color/yellow(src)
 		new /obj/item/pve_deployable/barricade(src)
 
+/obj/structure/flora/rock/pve
+	desc = "Тяжёлый валун посреди поля. За ним можно укрыться от плевков, но твари его разобьют, если он мешает пройти."
+	density = TRUE
+	max_integrity = 250
+
+/obj/structure/flora/rock/pve/get_ru_names()
+	return alist(
+		NOMINATIVE = "валун",
+		GENITIVE = "валуна",
+		DATIVE = "валуну",
+		ACCUSATIVE = "валун",
+		INSTRUMENTAL = "валуном",
+		PREPOSITIONAL = "валуне",
+	)
+
+/obj/structure/closet/crate/pve_cache
+	name = "supply cache"
+	desc = "Тайник с припасами, брошенный кем-то из прошлых защитников."
+
+/obj/structure/closet/crate/pve_cache/get_ru_names()
+	return alist(
+		NOMINATIVE = "тайник с припасами",
+		GENITIVE = "тайника с припасами",
+		DATIVE = "тайнику с припасами",
+		ACCUSATIVE = "тайник с припасами",
+		INSTRUMENTAL = "тайником с припасами",
+		PREPOSITIONAL = "тайнике с припасами",
+	)
+
+/obj/structure/closet/crate/pve_cache/populate_contents()
+	var/static/list/cache_loot = list(
+		/obj/item/storage/firstaid/regular = 2,
+		/obj/item/reagent_containers/hypospray/autoinjector/survival = 2,
+		/obj/item/grenade/frag = 2,
+		/obj/item/grenade/chem_grenade/incendiary = 1,
+		/obj/item/pve_deployable/mine = 2,
+		/obj/item/pve_deployable/sandbags = 1,
+		/obj/item/gun_module/under/flashlight/rifle = 1,
+		/obj/item/gun_module/rail/scope/collimator = 1,
+		/obj/item/pve_parasiticide = 1,
+		/obj/item/pve_credit_chip = 3,
+	)
+	for(var/i in 1 to 2)
+		var/loot_type = pickweight(cache_loot)
+		new loot_type(src)
+
 /obj/structure/closet/crate/pve_ammo
 	name = "ammo crate"
 
@@ -837,6 +883,11 @@
 <li>После каждой босс-волны команда голосует за одну из трёх <b>командных наград</b>, которые действуют до конца раунда.</li>
 <li>В зоне отдыха и медбее раны затягиваются сами, на кровати — быстрее.</li>
 <li>Туман гнезда справа ядовит. Не задерживайтесь там без противогаза.</li>
+<li>Во время волны штаб иногда даёт <b>задание</b> в дальней части поля: дотащить в лагерь контейнер с оружием, включить ретранслятор (даёт заход штурмовика) или донести раненого разведчика до медбея. За успех платят каждому и в фонд команды, а с концом волны задание сгорает.</li>
+<li>В оружейной продаются <b>модули</b>: прицелы, фонари, лазер, штык, подствольный дробовик и гранатомёт. Наденьте модуль на подходящее оружие.</li>
+<li>В начале раунда команда голосует за <b>сложность</b>: на «Новобранце» твари слабее, но платят меньше, на «Кошмаре» — наоборот.</li>
+<li>Поле каждый раз другое: валуны и мешки с песком расставляются случайно, а рядом с ними прячутся тайники с припасами.</li>
+<li>Не затягивайте с зачисткой: трутни, бегуны, безликие и гончие, прожившие слишком долго, <b>эволюционируют</b> в более опасных тварей.</li>
 <li>Почти каждая волна приносит <b>контракт</b>: выполните условие — и вся команда получит премию.</li>
 <li>Разведка заранее сообщает, кто придёт следующей волной — туман, улей или оба — и какой её ждёт мутатор. Готовьтесь к нему.</li>
 <li>Роли со слотами: <b>смартганнер</b> (один на каждых четырёх бойцов) стреляет сквозь своих, <b>командир отряда</b> (один на команду) отдаёт приказы и наводит авиаудары лазерным целеуказателем.</li>

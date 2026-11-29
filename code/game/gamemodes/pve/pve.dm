@@ -36,6 +36,21 @@
 #define PVE_FUND_PER_WAVE 50
 #define PVE_BOUNTY_PERK_BONUS 1.15
 #define PVE_REVIVE_REWARD 40
+#define PVE_VOTE_TIME (25 SECONDS)
+#define PVE_DIFFICULTY_VOTE_DELAY (40 SECONDS)
+#define PVE_COVER_CLUSTERS_MIN 7
+#define PVE_COVER_CLUSTERS_MAX 11
+#define PVE_FIELD_CACHES 3
+#define PVE_COVER_BASE_MARGIN 6
+#define PVE_COVER_NEST_MARGIN 4
+#define PVE_DIFFICULTY_RECRUIT_HEALTH 0.75
+#define PVE_DIFFICULTY_NIGHTMARE_HEALTH 1.35
+#define PVE_DIFFICULTY_RECRUIT_DAMAGE 0.8
+#define PVE_DIFFICULTY_NIGHTMARE_DAMAGE 1.25
+#define PVE_DIFFICULTY_RECRUIT_BUDGET 0.8
+#define PVE_DIFFICULTY_NIGHTMARE_BUDGET 1.3
+#define PVE_DIFFICULTY_RECRUIT_REWARD 0.8
+#define PVE_DIFFICULTY_NIGHTMARE_REWARD 1.4
 
 /datum/game_mode/pve
 	name = "Colonial Marines"
@@ -68,11 +83,14 @@
 	var/list/obj/structure/alien/weeds/node/pve/nest_nodes = list()
 	var/team_fund = 0
 	var/list/perks = list()
-	var/list/perk_options
-	var/list/perk_votes
-	var/perk_vote_timer
+	var/difficulty = PVE_DIFFICULTY_VETERAN
+	var/list/vote_choices
+	var/list/vote_ballots
+	var/datum/callback/vote_callback
+	var/vote_timer
 	var/treasure_spawn_at = 0
 	var/datum/pve_contract/contract
+	var/datum/pve_mission/mission
 	var/boss_type
 	var/boss_spawn_at = 0
 	var/events_enabled
@@ -146,11 +164,12 @@
 		products["[product_type]"] = new product_type
 	flow_field = new(bottom_left, top_right)
 	flow_field.update(player_spawns)
-	nest_flow = new(bottom_left, top_right)
-	nest_flow.update(enemy_spawns)
 	for(var/turf/tile as anything in arena_turfs)
 		if(istype(tile.loc, /area/pve/field) && !isnull(flow_field.distance_at(tile)) && !tile.is_blocked_turf())
 			drop_turfs += tile
+	generate_field_cover()
+	nest_flow = new(bottom_left, top_right)
+	nest_flow.update(enemy_spawns)
 	previous_spawns = GLOB.start_override.Copy()
 	previous_outfit = GLOB.start_override_outfit
 	GLOB.start_override = player_spawns.Copy()
@@ -165,6 +184,7 @@
 	started = TRUE
 	next_wave_time = world.time + PVE_FIRST_PREPARATION
 	next_brood = roll_brood(1)
+	addtimer(CALLBACK(src, PROC_REF(start_difficulty_vote)), PVE_DIFFICULTY_VOTE_DELAY)
 
 /datum/game_mode/pve/generate_station_goals()
 	return
@@ -332,11 +352,15 @@
 			status_line += " · Босс: [round(active_boss.health / active_boss.maxHealth * 100)]%"
 		if(contract)
 			extra_line = "Контракт — [contract.status_text()]"
+		if(mission)
+			extra_line = "[extra_line ? "[extra_line] · " : ""]Задание — [mission.status_text()]"
 	else
 		var/seconds = max(0, round((next_wave_time - world.time) / (1 SECONDS)))
 		status_line = "Подготовка к волне [wave + 1]/[PVE_FINAL_WAVE] · [round(seconds / 60)]:[seconds % 60 < 10 ? "0" : ""][seconds % 60]"
 		if(is_boss_wave(wave + 1))
 			status_line += " · Босс!"
+		if(!wave)
+			status_line += " · [difficulty_title()]"
 		if(next_brood)
 			extra_line = "Разведка: [brood_title(next_brood)][next_mutator ? ", [mutator_title(next_mutator)]" : ""]"
 	var/ready_count = 0
@@ -432,6 +456,136 @@
 /datum/game_mode/pve/proc/can_use_fund(datum/pve_account/account)
 	return account.class_id == PVE_CLASS_LEADER || class_slots_left(PVE_CLASS_LEADER)
 
+/datum/game_mode/pve/proc/difficulty_multiplier(recruit_value, nightmare_value)
+	switch(difficulty)
+		if(PVE_DIFFICULTY_RECRUIT)
+			return recruit_value
+		if(PVE_DIFFICULTY_NIGHTMARE)
+			return nightmare_value
+	return 1
+
+/datum/game_mode/pve/proc/difficulty_title(difficulty_id = difficulty)
+	switch(difficulty_id)
+		if(PVE_DIFFICULTY_RECRUIT)
+			return "Новобранец"
+		if(PVE_DIFFICULTY_VETERAN)
+			return "Ветеран"
+		if(PVE_DIFFICULTY_NIGHTMARE)
+			return "Кошмар"
+
+/datum/game_mode/pve/proc/start_difficulty_vote()
+	if(finished || wave || vote_timer)
+		return
+	var/list/choices = list()
+	var/static/list/difficulty_info = list(
+		PVE_DIFFICULTY_RECRUIT = list(/obj/item/clothing/head/helmet, "Твари слабее и их меньше, но и платят меньше."),
+		PVE_DIFFICULTY_VETERAN = list(/obj/item/gun/projectile/automatic/m90, "Обычная оборона, как задумано."),
+		PVE_DIFFICULTY_NIGHTMARE = list(/obj/structure/pve_nest_heart, "Твари крепче, злее и многочисленнее, зато платят намного щедрее."),
+	)
+	for(var/difficulty_id in difficulty_info)
+		var/list/info = difficulty_info[difficulty_id]
+		var/atom/emblem = info[1]
+		var/datum/radial_menu_choice/choice = new
+		choice.image = image(initial(emblem.icon), initial(emblem.icon_state))
+		choice.name = difficulty_title(difficulty_id)
+		choice.info = info[2]
+		choices[difficulty_id] = choice
+	start_vote("Выберите сложность обороны!", choices, CALLBACK(src, PROC_REF(on_difficulty_vote_result)), PVE_DIFFICULTY_VETERAN)
+
+/datum/game_mode/pve/proc/on_difficulty_vote_result(winner)
+	difficulty = winner
+	banner("СЛОЖНОСТЬ: [uppertext(difficulty_title())]", "#80d0ff")
+	broadcast(span_boldnotice("Команда выбрала сложность «[difficulty_title()]»."))
+
+/datum/game_mode/pve/proc/start_vote(headline, list/choices, datum/callback/on_result, default_choice)
+	vote_choices = list()
+	for(var/choice_id in choices)
+		vote_choices += choice_id
+	vote_ballots = list()
+	vote_callback = on_result
+	if(default_choice)
+		vote_ballots[src] = default_choice
+	broadcast(span_boldannounceic("[headline] Голосуйте в появившемся меню, у вас [PVE_VOTE_TIME / (1 SECONDS)] секунд."), 'sound/misc/notice2.ogg')
+	for(var/mob/living/carbon/human/player as anything in living_players())
+		var/datum/pve_account/account = get_account(player)
+		if(account && player.client)
+			INVOKE_ASYNC(src, PROC_REF(ask_vote), account, player, choices)
+	vote_timer = addtimer(CALLBACK(src, PROC_REF(resolve_vote)), PVE_VOTE_TIME, TIMER_STOPPABLE)
+
+/datum/game_mode/pve/proc/ask_vote(datum/pve_account/account, mob/living/carbon/human/player, list/choices)
+	var/picked = show_radial_menu(player, player, choices, require_near = FALSE)
+	if(picked && (picked in vote_choices))
+		vote_ballots[account] = picked
+
+/datum/game_mode/pve/proc/resolve_vote()
+	deltimer(vote_timer)
+	vote_timer = null
+	var/datum/callback/on_result = vote_callback
+	vote_callback = null
+	if(!length(vote_choices) || finished)
+		vote_choices = null
+		vote_ballots = null
+		return
+	var/list/tally = list()
+	for(var/voter in vote_ballots)
+		tally[vote_ballots[voter]] += voter == src ? 0.5 : 1
+	var/best_score = 0
+	var/list/leaders = list()
+	for(var/choice_id in vote_choices)
+		var/score = tally[choice_id] || 0
+		if(score > best_score)
+			best_score = score
+			leaders = list(choice_id)
+		else if(score == best_score)
+			leaders += choice_id
+	vote_choices = null
+	vote_ballots = null
+	on_result?.Invoke(pick(leaders))
+
+/datum/game_mode/pve/proc/generate_field_cover()
+	var/list/turf/candidates = list()
+	for(var/turf/tile as anything in drop_turfs)
+		if(tile.x > base_edge_x + PVE_COVER_BASE_MARGIN && tile.x < nest_edge_x - PVE_COVER_NEST_MARGIN)
+			candidates += tile
+	var/list/turf/cluster_centers = list()
+	for(var/i in 1 to rand(PVE_COVER_CLUSTERS_MIN, PVE_COVER_CLUSTERS_MAX))
+		if(!length(candidates))
+			break
+		var/turf/center = pick_n_take(candidates)
+		cluster_centers += center
+		if(prob(50))
+			place_cover_line(center, /obj/structure/barricade/sandbags, rand(3, 5))
+		else
+			place_cover_pile(center, /obj/structure/flora/rock/pve, rand(2, 4))
+	for(var/i in 1 to PVE_FIELD_CACHES)
+		if(!length(cluster_centers))
+			break
+		var/turf/cache_spot = pick_n_take(cluster_centers)
+		for(var/turf/nearby in shuffle(orange(1, cache_spot)))
+			if((nearby in drop_turfs) && !nearby.is_blocked_turf())
+				new /obj/structure/closet/crate/pve_cache(nearby)
+				break
+
+/datum/game_mode/pve/proc/place_cover_line(turf/start, cover_type, length)
+	var/direction = pick(NORTH, SOUTH)
+	var/turf/current = start
+	for(var/i in 1 to length)
+		if(!(current in drop_turfs) || current.is_blocked_turf())
+			return
+		new cover_type(current)
+		drop_turfs -= current
+		current = get_step(current, direction)
+
+/datum/game_mode/pve/proc/place_cover_pile(turf/center, cover_type, amount)
+	for(var/turf/nearby in shuffle(range(1, center)))
+		if(amount <= 0)
+			return
+		if(!(nearby in drop_turfs) || nearby.is_blocked_turf())
+			continue
+		new cover_type(nearby)
+		drop_turfs -= nearby
+		amount--
+
 /datum/game_mode/pve/proc/completed_waves()
 	return wave_active ? wave - 1 : wave
 
@@ -470,6 +624,8 @@
 			return "Туман и улей"
 
 /datum/game_mode/pve/proc/start_wave(player_count)
+	if(vote_timer)
+		resolve_vote()
 	wave++
 	wave_active = TRUE
 	for(var/account_key in player_accounts)
@@ -488,6 +644,7 @@
 	if(wave >= PVE_TREASURE_MIN_WAVE && (mutator == PVE_MUTATOR_GOLD || prob(PVE_TREASURE_CHANCE)))
 		treasure_spawn_at = rand(1, max(1, length(spawn_queue)))
 	contract = roll_contract()
+	roll_mission()
 	next_spawn_time = world.time
 	next_supply_drop = world.time + PVE_SUPPLY_DROP_INTERVAL
 	if(has_perk(/datum/pve_perk/squadron))
@@ -513,7 +670,7 @@
 	broadcast(span_boldannounceic(message), boss_type ? 'sound/effects/siren-spooky.ogg' : 'sound/misc/notice1.ogg')
 
 /datum/game_mode/pve/proc/build_wave_queue(player_count)
-	var/budget = (4 + wave * 3) * (0.6 + 0.4 * min(player_count, 10))
+	var/budget = (4 + wave * 3) * (0.6 + 0.4 * min(player_count, 10)) * difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_BUDGET, PVE_DIFFICULTY_NIGHTMARE_BUDGET)
 	if(mutator == PVE_MUTATOR_HORDE)
 		budget *= 1.5
 	if(nest_at_gates())
@@ -635,8 +792,8 @@
 /datum/game_mode/pve/proc/spawn_enemy(enemy_type, turf/spawn_turf)
 	spawn_turf ||= get_spawn_turf()
 	var/mob/living/simple_animal/hostile/pve/enemy = new enemy_type(spawn_turf)
-	var/health_multiplier = 1 + 0.07 * (wave - 1)
-	var/damage_multiplier = 1 + 0.04 * (wave - 1)
+	var/health_multiplier = (1 + 0.07 * (wave - 1)) * difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_HEALTH, PVE_DIFFICULTY_NIGHTMARE_HEALTH)
+	var/damage_multiplier = (1 + 0.04 * (wave - 1)) * difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_DAMAGE, PVE_DIFFICULTY_NIGHTMARE_DAMAGE)
 	var/speed_multiplier = 1
 	switch(mutator)
 		if(PVE_MUTATOR_FRENZY)
@@ -667,7 +824,7 @@
 /datum/game_mode/pve/proc/spawn_boss(player_count)
 	var/mob/living/simple_animal/hostile/pve/boss/boss = new boss_type(pick(enemy_spawns))
 	boss_type = null
-	boss.apply_scaling((0.6 + 0.4 * max(player_count, 1)) * (1 + 0.03 * (wave - 1)), 1, 1)
+	boss.apply_scaling((0.6 + 0.4 * max(player_count, 1)) * (1 + 0.03 * (wave - 1)) * difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_HEALTH, PVE_DIFFICULTY_NIGHTMARE_HEALTH), difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_DAMAGE, PVE_DIFFICULTY_NIGHTMARE_DAMAGE), 1)
 	active_boss = boss
 	add_enemy(boss)
 	banner("[uppertext(boss.declent_ru(NOMINATIVE))]", "#ff2020")
@@ -682,6 +839,7 @@
 		enemy.damage_coeff = enemy.damage_coeff.Copy()
 		enemy.damage_coeff[BRUTE] *= 0.75
 	enemy.toggle_ai(AI_ON)
+	enemy.schedule_evolution()
 
 /datum/game_mode/pve/proc/enemies_remaining()
 	return length(active_enemies) + length(spawn_queue) + (boss_type ? 1 : 0)
@@ -706,7 +864,7 @@
 	if(wave_active)
 		contract?.on_kill(src, enemy)
 	drop_loot(enemy)
-	var/bounty = enemy.bounty
+	var/bounty = enemy.bounty * difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_REWARD, PVE_DIFFICULTY_NIGHTMARE_REWARD)
 	if(mutator == PVE_MUTATOR_BLOOD_MOON)
 		bounty *= 1.6
 	var/datum/mind/killer_mind = enemy.last_hitter?.resolve()
@@ -755,7 +913,7 @@
 		set_outdoor_lighting(255)
 	mutator = null
 	treasure_spawn_at = 0
-	var/reward = PVE_WAVE_REWARD_BASE + wave * PVE_WAVE_REWARD_PER_WAVE
+	var/reward = round((PVE_WAVE_REWARD_BASE + wave * PVE_WAVE_REWARD_PER_WAVE) * difficulty_multiplier(PVE_DIFFICULTY_RECRUIT_REWARD, PVE_DIFFICULTY_NIGHTMARE_REWARD))
 	var/contract_reward = 0
 	if(contract?.is_complete(src))
 		contract_reward = PVE_CONTRACT_REWARD_BASE + wave * PVE_CONTRACT_REWARD_PER_WAVE
@@ -763,6 +921,7 @@
 	else if(contract)
 		broadcast(span_warning("Контракт «[contract.title]» не выполнен."))
 	QDEL_NULL(contract)
+	finish_mission(FALSE)
 	for(var/account_key in player_accounts)
 		var/datum/pve_account/account = player_accounts[account_key]
 		var/mob/living/body = account.get_body()
@@ -880,6 +1039,7 @@
 	boss_type = null
 	treasure_spawn_at = 0
 	QDEL_NULL(contract)
+	QDEL_NULL(mission)
 	set_outdoor_lighting(255)
 	for(var/mob/living/simple_animal/hostile/pve/enemy as anything in active_enemies)
 		enemy.toggle_ai(AI_OFF)
@@ -893,7 +1053,7 @@
 /datum/game_mode/pve/declare_completion()
 	var/list/lines = list()
 	lines += "<b>Colonial Marines: [victory ? "победа" : "поражение"].</b> [end_reason || "Оборона прервана."]"
-	lines += "Отбито волн: [completed_waves()] из [PVE_FINAL_WAVE]. Тварей убито: [total_kills]."
+	lines += "Отбито волн: [completed_waves()] из [PVE_FINAL_WAVE] на сложности «[difficulty_title()]». Тварей убито: [total_kills]."
 	if(length(perks))
 		var/list/perk_titles = list()
 		for(var/perk_type in perks)
@@ -915,10 +1075,11 @@
 
 /datum/game_mode/pve/Destroy()
 	deltimer(end_timer_id)
-	deltimer(perk_vote_timer)
+	deltimer(vote_timer)
 	QDEL_LIST_ASSOC_VAL(perks)
-	perk_votes = null
-	perk_options = null
+	vote_ballots = null
+	vote_choices = null
+	vote_callback = null
 	for(var/mob/living/enemy as anything in active_enemies)
 		UnregisterSignal(enemy, list(COMSIG_LIVING_DEATH, COMSIG_QDELETING))
 	QDEL_LIST(active_enemies)
@@ -926,6 +1087,7 @@
 	QDEL_LIST_ASSOC_VAL(classes)
 	QDEL_LIST_ASSOC_VAL(products)
 	QDEL_NULL(flow_field)
+	QDEL_NULL(mission)
 	QDEL_NULL(nest_flow)
 	if(rally_marker)
 		UnregisterSignal(rally_marker, COMSIG_QDELETING)
@@ -1110,3 +1272,18 @@
 #undef PVE_FUND_PER_WAVE
 #undef PVE_BOUNTY_PERK_BONUS
 #undef PVE_REVIVE_REWARD
+#undef PVE_VOTE_TIME
+#undef PVE_DIFFICULTY_VOTE_DELAY
+#undef PVE_COVER_CLUSTERS_MIN
+#undef PVE_COVER_CLUSTERS_MAX
+#undef PVE_FIELD_CACHES
+#undef PVE_COVER_BASE_MARGIN
+#undef PVE_COVER_NEST_MARGIN
+#undef PVE_DIFFICULTY_RECRUIT_HEALTH
+#undef PVE_DIFFICULTY_NIGHTMARE_HEALTH
+#undef PVE_DIFFICULTY_RECRUIT_DAMAGE
+#undef PVE_DIFFICULTY_NIGHTMARE_DAMAGE
+#undef PVE_DIFFICULTY_RECRUIT_BUDGET
+#undef PVE_DIFFICULTY_NIGHTMARE_BUDGET
+#undef PVE_DIFFICULTY_RECRUIT_REWARD
+#undef PVE_DIFFICULTY_NIGHTMARE_REWARD

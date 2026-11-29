@@ -1,5 +1,4 @@
 #define PVE_PERK_OPTIONS 3
-#define PVE_PERK_VOTE_TIME (25 SECONDS)
 #define PVE_PERK_HEALTH 20
 #define PVE_PERK_DAMAGE_MOD 0.9
 #define PVE_PERK_CORE_INTEGRITY 600
@@ -88,47 +87,16 @@
 	var/list/available = valid_subtypesof(/datum/pve_perk) - perks
 	if(!length(available))
 		return
-	perk_options = list()
-	for(var/i in 1 to min(PVE_PERK_OPTIONS, length(available)))
-		perk_options += pick_n_take(available)
-	perk_votes = list()
 	var/list/choices = list()
-	for(var/perk_type in perk_options)
+	for(var/i in 1 to min(PVE_PERK_OPTIONS, length(available)))
+		var/perk_type = pick_n_take(available)
 		var/datum/pve_perk/perk = new perk_type
 		choices["[perk_type]"] = perk.radial_choice()
 		qdel(perk)
-	broadcast(span_boldannounceic("Штаб предлагает командную награду! Голосуйте в появившемся меню, у вас [PVE_PERK_VOTE_TIME / (1 SECONDS)] секунд."), 'sound/misc/notice2.ogg')
-	for(var/mob/living/carbon/human/player as anything in living_players())
-		var/datum/pve_account/account = get_account(player)
-		if(account && player.client)
-			INVOKE_ASYNC(src, PROC_REF(ask_perk_vote), account, player, choices)
-	perk_vote_timer = addtimer(CALLBACK(src, PROC_REF(resolve_perk_vote)), PVE_PERK_VOTE_TIME, TIMER_STOPPABLE)
+	start_vote("Штаб предлагает командную награду!", choices, CALLBACK(src, PROC_REF(on_perk_vote_result)))
 
-/datum/game_mode/pve/proc/ask_perk_vote(datum/pve_account/account, mob/living/carbon/human/player, list/choices)
-	var/picked = show_radial_menu(player, player, choices, require_near = FALSE)
-	var/perk_type = text2path(picked)
-	if(perk_type && (perk_type in perk_options))
-		perk_votes[account] = perk_type
-
-/datum/game_mode/pve/proc/resolve_perk_vote()
-	perk_vote_timer = null
-	if(!length(perk_options) || finished)
-		return
-	var/list/tally = list()
-	for(var/datum/pve_account/account as anything in perk_votes)
-		tally[perk_votes[account]]++
-	var/best_score = 0
-	var/list/leaders = list()
-	for(var/perk_type in perk_options)
-		var/score = tally[perk_type] || 0
-		if(score > best_score)
-			best_score = score
-			leaders = list(perk_type)
-		else if(score == best_score)
-			leaders += perk_type
-	perk_options = null
-	perk_votes = null
-	grant_perk(pick(leaders))
+/datum/game_mode/pve/proc/on_perk_vote_result(winner)
+	grant_perk(text2path(winner))
 
 /datum/game_mode/pve/proc/grant_perk(perk_type)
 	var/datum/pve_perk/perk = new perk_type
@@ -155,7 +123,6 @@
 		broadcast(span_notice("[account.player_name] возвращается в строй с подкреплением."))
 
 #undef PVE_PERK_OPTIONS
-#undef PVE_PERK_VOTE_TIME
 #undef PVE_PERK_HEALTH
 #undef PVE_PERK_DAMAGE_MOD
 #undef PVE_PERK_CORE_INTEGRITY

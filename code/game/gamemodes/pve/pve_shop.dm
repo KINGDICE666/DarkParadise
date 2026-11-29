@@ -227,6 +227,70 @@
 	item_path = /obj/item/melee/energy/sword/saber
 	class_only = PVE_CLASS_GUARDIAN
 
+/datum/pve_product/attachment
+	abstract_type = /datum/pve_product/attachment
+	category = PVE_CATEGORY_ATTACHMENTS
+
+/datum/pve_product/attachment/collimator
+	title = "Коллиматор"
+	description = "Прицел на планку винтовки, дробовика или снайперки. Точнее стрельба."
+	price = 120
+	item_path = /obj/item/gun_module/rail/scope/collimator
+
+/datum/pve_product/attachment/collimator_pistol
+	title = "Пистолетный коллиматор"
+	description = "Коллиматор на планку пистолета или пистолета-пулемёта."
+	price = 80
+	item_path = /obj/item/gun_module/rail/scope/collimator/pistol
+
+/datum/pve_product/attachment/scope_x4
+	title = "Прицел ×4"
+	description = "Оптика на планку винтовки, дробовика или снайперки. Позволяет смотреть далеко вперёд."
+	price = 200
+	item_path = /obj/item/gun_module/rail/scope/x4
+
+/datum/pve_product/attachment/scope_x8
+	title = "Прицел ×8"
+	description = "Мощная оптика для винтовок и снайперок."
+	price = 320
+	item_path = /obj/item/gun_module/rail/scope/x8
+
+/datum/pve_product/attachment/compensator
+	title = "Компенсатор"
+	description = "Дульный тормоз для пистолетов и винтовок: меньше отдачи."
+	price = 150
+	item_path = /obj/item/gun_module/muzzle/compensator
+
+/datum/pve_product/attachment/flashlight
+	title = "Подствольный фонарь"
+	description = "Фонарь под ствол винтовки или дробовика. Ночью руки свободны для стрельбы."
+	price = 60
+	item_path = /obj/item/gun_module/under/flashlight/rifle
+
+/datum/pve_product/attachment/laser_sight
+	title = "Лазерный прицел"
+	description = "Подствольный лазер: выше точность и меньше разброс."
+	price = 150
+	item_path = /obj/item/gun_module/under/laser/point
+
+/datum/pve_product/attachment/grenade_launcher
+	title = "Подствольный гранатомёт"
+	description = "40-мм гранатомёт под ствол винтовки. Заряжается полевыми гранатами."
+	price = 450
+	item_path = /obj/item/gun_module/under/gun/grenade_launcher
+
+/datum/pve_product/attachment/underbarrel_shotgun
+	title = "Подствольный дробовик"
+	description = "Дробовик на 3+1 патрона под ствол винтовки или дробовика. Заряжается картечью."
+	price = 260
+	item_path = /obj/item/gun_module/under/gun/shotgun
+
+/datum/pve_product/attachment/bayonet
+	title = "Штык"
+	description = "Клинок на ствол винтовки — на случай, если твари подошли вплотную."
+	price = 60
+	item_path = /obj/item/gun_module/under/bayonet
+
 /datum/pve_product/ammo
 	abstract_type = /datum/pve_product/ammo
 	category = PVE_CATEGORY_AMMO
@@ -331,6 +395,12 @@
 	price = 120
 	item_path = /obj/item/tank/internals/plasma/full
 	class_only = PVE_CLASS_GUARDIAN
+
+/datum/pve_product/ammo/field_grenade
+	title = "Полевые 40-мм гранаты"
+	description = "Четыре выстрела для подствольного гранатомёта. Рвут тварей, не разрушая укреплений."
+	price = 160
+	item_path = /obj/item/ammo_box/a40mm/pve
 
 /datum/pve_product/ammo/frag
 	title = "Осколочная граната"
@@ -1030,6 +1100,8 @@
 	data["next_brood"] = !mode.wave_active && mode.next_brood ? mode.brood_title(mode.next_brood) : null
 	data["air_strikes"] = mode.cas_charges
 	data["nest_nodes"] = length(mode.nest_nodes)
+	data["difficulty"] = mode.difficulty_title()
+	data["mission"] = mode.mission ? "[mode.mission.title]: [mode.mission.description]" : null
 	data["team_fund"] = mode.team_fund
 	data["fund_access"] = mode.can_use_fund(account)
 	var/list/perk_titles = list()
@@ -1105,7 +1177,7 @@
 	name = "armory terminal"
 	terminal_title = "Оружейная"
 	icon_screen = "security"
-	categories = list(PVE_CATEGORY_WEAPONS, PVE_CATEGORY_AMMO, PVE_CATEGORY_ARMOR)
+	categories = list(PVE_CATEGORY_WEAPONS, PVE_CATEGORY_ATTACHMENTS, PVE_CATEGORY_AMMO, PVE_CATEGORY_ARMOR)
 
 /obj/machinery/computer/pve_shop/armory/get_ru_names()
 	return alist(

@@ -9,6 +9,8 @@
 #define PVE_MORTAR_FRIENDLY_DAMAGE 30
 #define PVE_ORDNANCE_WEED_DAMAGE 60
 #define PVE_PARASITICIDE_TIME (4 SECONDS)
+#define PVE_GRENADE_DAMAGE 50
+#define PVE_GRENADE_FRIENDLY_DAMAGE 20
 #define PVE_PARASITICIDE_TOXIN 15
 
 /obj/projectile/bullet/pve_iff
@@ -188,6 +190,25 @@
 			dealt *= PVE_HEAVY_ORDNANCE_BOSS_FACTOR
 		enemy.apply_damage(dealt, BRUTE)
 
+/obj/projectile/bullet/pve_grenade
+	name = "40mm field grenade"
+	icon_state = "bolter"
+	damage = 20
+	ricochets_max = 0
+
+/obj/projectile/bullet/pve_grenade/on_hit(atom/target, blocked = 0, hit_zone)
+	. = ..()
+	var/mob/shooter = firer
+	pve_heavy_impact(get_turf(target), ismob(shooter) && shooter.mind ? WEAKREF(shooter.mind) : null, PVE_GRENADE_DAMAGE, PVE_GRENADE_FRIENDLY_DAMAGE, 1)
+
+/obj/item/ammo_casing/a40mm/pve
+	ammo_marking = "40 мм ОФ полевой"
+	extra_info = "Рвёт тварей вокруг точки попадания, не разрушая укреплений. Своих тоже задевает."
+	projectile_type = /obj/projectile/bullet/pve_grenade
+
+/obj/item/ammo_box/a40mm/pve
+	ammo_type = /obj/item/ammo_casing/a40mm/pve
+
 /obj/item/pve_parasiticide
 	name = "parasiticide injector"
 	desc = "Одноразовый инъектор, убивающий эмбрион улья прямо в теле носителя. Укол занимает несколько секунд и бьёт по печени."
@@ -255,4 +276,6 @@
 #undef PVE_MORTAR_FRIENDLY_DAMAGE
 #undef PVE_ORDNANCE_WEED_DAMAGE
 #undef PVE_PARASITICIDE_TIME
+#undef PVE_GRENADE_DAMAGE
+#undef PVE_GRENADE_FRIENDLY_DAMAGE
 #undef PVE_PARASITICIDE_TOXIN

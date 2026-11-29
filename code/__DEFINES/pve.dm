@@ -12,11 +12,16 @@
 #define PVE_CLASS_SMARTGUNNER "smartgunner"
 #define PVE_CLASS_LEADER "leader"
 
+#define PVE_DIFFICULTY_RECRUIT "recruit"
+#define PVE_DIFFICULTY_VETERAN "veteran"
+#define PVE_DIFFICULTY_NIGHTMARE "nightmare"
+
 #define PVE_BROOD_FOG "fog"
 #define PVE_BROOD_HIVE "hive"
 #define PVE_BROOD_MIXED "mixed"
 
 #define PVE_CATEGORY_WEAPONS "weapons"
+#define PVE_CATEGORY_ATTACHMENTS "attachments"
 #define PVE_CATEGORY_AMMO "ammo"
 #define PVE_CATEGORY_ARMOR "armor"
 #define PVE_CATEGORY_MEDICINE "medicine"

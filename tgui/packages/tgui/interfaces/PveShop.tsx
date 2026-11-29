@@ -66,6 +66,8 @@ type Data = {
   next_brood: string | null;
   air_strikes: number;
   nest_nodes: number;
+  difficulty: string;
+  mission: string | null;
   team_fund: number;
   fund_access: BooleanLike;
   perks: string[];
@@ -85,6 +87,7 @@ type Data = {
 
 const CATEGORY_TITLES: Record<string, string> = {
   weapons: 'Оружие',
+  attachments: 'Модули',
   ammo: 'Боеприпасы',
   armor: 'Снаряжение',
   medicine: 'Медицина',
@@ -95,6 +98,7 @@ const CATEGORY_TITLES: Record<string, string> = {
 
 const CATEGORY_ICONS: Record<string, string> = {
   weapons: 'crosshairs',
+  attachments: 'puzzle-piece',
   ammo: 'box',
   armor: 'shield-alt',
   medicine: 'medkit',
@@ -177,6 +181,10 @@ const StatusPanel = () => {
           <Box bold fontSize={1.3}>
             {waveText}
           </Box>
+          <Box color="label" mt={0.5}>
+            <Icon name="skull-crossbones" mr={1} />
+            Сложность: {data.difficulty}
+          </Box>
           {!!data.brood && (
             <Box color="label" mt={0.5}>
               <Icon name="bug" mr={1} />
@@ -199,6 +207,12 @@ const StatusPanel = () => {
             <Box color="average" mt={0.5}>
               <Icon name="binoculars" mr={1} />
               Разведка: следующая волна — {data.next_mutator}
+            </Box>
+          )}
+          {!!data.mission && (
+            <Box color="good" mt={0.5}>
+              <Icon name="flag" mr={1} />
+              Задание — {data.mission}
             </Box>
           )}
           {!!data.contract && (
