@@ -9,6 +9,12 @@
 #define PVE_CLASS_ENGINEER "engineer"
 #define PVE_CLASS_MARKSMAN "marksman"
 #define PVE_CLASS_GUARDIAN "guardian"
+#define PVE_CLASS_SMARTGUNNER "smartgunner"
+#define PVE_CLASS_LEADER "leader"
+
+#define PVE_BROOD_FOG "fog"
+#define PVE_BROOD_HIVE "hive"
+#define PVE_BROOD_MIXED "mixed"
 
 #define PVE_CATEGORY_WEAPONS "weapons"
 #define PVE_CATEGORY_AMMO "ammo"

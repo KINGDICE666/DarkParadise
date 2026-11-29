@@ -28,6 +28,14 @@
 #define PVE_LOOT_ITEM_CHANCE 3
 #define PVE_REGEN_FRACTION 0.015
 #define PVE_LOOTER_BONUS 0.15
+#define PVE_MIXED_BROOD_WEIGHT 30
+#define PVE_SINGLE_BROOD_WEIGHT 35
+#define PVE_NODE_SPAWN_CHANCE 30
+#define PVE_NEST_GATE_BUDGET_MULT 1.25
+#define PVE_FUND_KILL_SHARE 0.1
+#define PVE_FUND_PER_WAVE 50
+#define PVE_BOUNTY_PERK_BONUS 1.15
+#define PVE_REVIVE_REWARD 40
 
 /datum/game_mode/pve
 	name = "Colonial Marines"
@@ -51,6 +59,18 @@
 	var/mutator
 	var/next_mutator
 	var/last_mutator
+	var/wave_brood
+	var/next_brood
+	var/cas_charges = 0
+	var/nest_edge_x
+	var/base_edge_x
+	var/obj/structure/pve_nest_heart/nest_heart
+	var/list/obj/structure/alien/weeds/node/pve/nest_nodes = list()
+	var/team_fund = 0
+	var/list/perks = list()
+	var/list/perk_options
+	var/list/perk_votes
+	var/perk_vote_timer
 	var/treasure_spawn_at = 0
 	var/datum/pve_contract/contract
 	var/boss_type
@@ -59,6 +79,8 @@
 	var/obj/structure/pve_core/core
 	var/mob/living/simple_animal/hostile/pve/boss/active_boss
 	var/datum/pve_flow_field/flow_field
+	var/datum/pve_flow_field/nest_flow
+	var/obj/effect/pve_rally_marker/rally_marker
 	var/list/turf/player_spawns = list()
 	var/list/turf/enemy_spawns = list()
 	var/list/turf/drop_turfs = list()
@@ -91,8 +113,17 @@
 		else
 			player_spawns += get_turf(spawn_point)
 	var/list/turf/arena_turfs = block(bottom_left, top_right)
+	var/list/turf/nest_turfs = list()
+	nest_edge_x = top_right.x
+	base_edge_x = bottom_left.x
 	for(var/turf/tile as anything in arena_turfs)
 		core ||= locate(/obj/structure/pve_core) in tile
+		if(istype(tile.loc, /area/pve/base))
+			base_edge_x = max(base_edge_x, tile.x)
+		else if(istype(tile.loc, /area/pve/nest))
+			nest_edge_x = min(nest_edge_x, tile.x)
+			if(!tile.is_blocked_turf() && !(tile in enemy_spawns))
+				nest_turfs += tile
 		if(tile.blocks_air)
 			continue
 		tile.atmos_mode = ATMOS_MODE_EXPOSED_TO_ENVIRONMENT
@@ -101,6 +132,13 @@
 	if(!length(player_spawns) || !length(enemy_spawns) || !core)
 		return FALSE
 	RegisterSignal(core, COMSIG_QDELETING, PROC_REF(on_core_deleted))
+	var/turf/heart_turf
+	for(var/turf/tile as anything in nest_turfs)
+		if(!heart_turf || tile.x > heart_turf.x)
+			heart_turf = tile
+	if(heart_turf)
+		nest_heart = new(heart_turf)
+		RegisterSignal(nest_heart, COMSIG_QDELETING, PROC_REF(on_nest_heart_deleted))
 	for(var/class_type in valid_subtypesof(/datum/pve_class))
 		var/datum/pve_class/player_class = new class_type
 		classes[player_class.id] = player_class
@@ -108,6 +146,8 @@
 		products["[product_type]"] = new product_type
 	flow_field = new(bottom_left, top_right)
 	flow_field.update(player_spawns)
+	nest_flow = new(bottom_left, top_right)
+	nest_flow.update(enemy_spawns)
 	for(var/turf/tile as anything in arena_turfs)
 		if(istype(tile.loc, /area/pve/field) && !isnull(flow_field.distance_at(tile)) && !tile.is_blocked_turf())
 			drop_turfs += tile
@@ -124,6 +164,7 @@
 	SSshuttle.add_hostile_environment(src)
 	started = TRUE
 	next_wave_time = world.time + PVE_FIRST_PREPARATION
+	next_brood = roll_brood(1)
 
 /datum/game_mode/pve/generate_station_goals()
 	return
@@ -158,9 +199,9 @@
 		regenerate_enemies()
 	if(world.time >= next_supply_drop)
 		next_supply_drop = world.time + PVE_SUPPLY_DROP_INTERVAL
-		if(prob(50))
+		if(has_perk(/datum/pve_perk/generous_supply) || prob(50))
 			launch_supply_drop()
-	if(!length(spawn_queue) && !boss_type && !length(active_enemies))
+	if(!length(spawn_queue) && !boss_type && !length(active_enemies) && (wave < PVE_FINAL_WAVE || !nest_heart))
 		complete_wave()
 
 /datum/game_mode/pve/proc/living_players()
@@ -205,9 +246,11 @@
 	if(!account)
 		account = new(player.mind, PVE_STARTING_CREDITS + completed_waves() * PVE_LATE_JOIN_CREDITS_PER_WAVE)
 		player_accounts[account_key] = account
+		apply_perks(player)
 	account.player_name = player.real_name
 	account.ready_action.Grant(player)
 	RegisterSignal(player, COMSIG_LIVING_DEATH, PROC_REF(on_player_death), override = TRUE)
+	RegisterSignal(player, COMSIG_LIVING_REVIVE, PROC_REF(on_player_revive), override = TRUE)
 	to_chat(player, span_notice("Вы — защитник Маяка. Баланс: [account.credits] кредитов. Терминалы снабжения стоят в штабе, оружейной, медбее и инженерной. Памятка лежит на столе в штабе."))
 
 /datum/game_mode/pve/proc/on_player_death(mob/living/source, gibbed)
@@ -218,7 +261,36 @@
 	account.deaths++
 	if(wave_active)
 		contract?.on_defender_death(src)
+		if(has_perk(/datum/pve_perk/reinforcements))
+			schedule_reinforcement(account)
 	broadcast(span_danger("[account.player_name] пал[GEND_A_O_I(source)]! Возвращение в строй — после окончания волны."))
+
+/datum/game_mode/pve/proc/on_player_revive(mob/living/source, updating)
+	SIGNAL_HANDLER
+	if(!wave_active || finished || !get_account(source))
+		return
+	for(var/mob/living/carbon/human/helper in orange(1, source))
+		var/datum/pve_class/helper_class = get_player_class(helper)
+		if(helper_class?.id != PVE_CLASS_MEDIC)
+			continue
+		var/datum/pve_account/medic = get_account(helper)
+		medic.add_credits(PVE_REVIVE_REWARD)
+		helper.balloon_alert(helper, "+[PVE_REVIVE_REWARD]")
+		broadcast(span_notice("[medic.player_name] поднимает [source.real_name] прямо в бою!"))
+		return
+
+/datum/game_mode/pve/proc/set_rally_marker(turf/location, mob/living/leader)
+	if(rally_marker)
+		UnregisterSignal(rally_marker, COMSIG_QDELETING)
+		qdel(rally_marker)
+	rally_marker = new(location)
+	RegisterSignal(rally_marker, COMSIG_QDELETING, PROC_REF(on_rally_marker_deleted))
+	var/distance = core ? get_dist(location, core) : 0
+	broadcast(span_boldnotice("[leader.real_name] отмечает точку сбора[distance ? " в [distance] шагах от Маяка" : ""]. Ищите жёлтый огонь."), 'sound/misc/notice3.ogg')
+
+/datum/game_mode/pve/proc/on_rally_marker_deleted(datum/source)
+	SIGNAL_HANDLER
+	rally_marker = null
 
 /datum/game_mode/pve/proc/update_players(list/mob/living/carbon/human/survivors)
 	for(var/account_key in player_accounts)
@@ -238,6 +310,8 @@
 				player.heal_overall_damage(PVE_BED_REGEN_AMOUNT, PVE_BED_REGEN_AMOUNT)
 			else if(!wave_active)
 				player.heal_overall_damage(PVE_REGEN_AMOUNT, PVE_REGEN_AMOUNT)
+		else if(!wave_active && has_perk(/datum/pve_perk/field_hospital))
+			player.heal_overall_damage(PVE_REGEN_AMOUNT, PVE_REGEN_AMOUNT)
 		var/datum/pve_class/player_class = get_player_class(player)
 		player_class?.class_process(player, survivors)
 
@@ -251,7 +325,7 @@
 	if(finished)
 		status_line = victory ? "Туман рассеян. Победа!" : "Оборона пала."
 	else if(wave_active)
-		status_line = "Волна [wave]/[PVE_FINAL_WAVE] · Врагов: [enemies_remaining()]"
+		status_line = "Волна [wave]/[PVE_FINAL_WAVE] · [brood_title(wave_brood)] · Врагов: [enemies_remaining()]"
 		if(mutator)
 			status_line += " · [mutator_title(mutator)]"
 		if(active_boss)
@@ -263,8 +337,8 @@
 		status_line = "Подготовка к волне [wave + 1]/[PVE_FINAL_WAVE] · [round(seconds / 60)]:[seconds % 60 < 10 ? "0" : ""][seconds % 60]"
 		if(is_boss_wave(wave + 1))
 			status_line += " · Босс!"
-		if(next_mutator)
-			extra_line = "Разведка: [mutator_title(next_mutator)]"
+		if(next_brood)
+			extra_line = "Разведка: [brood_title(next_brood)][next_mutator ? ", [mutator_title(next_mutator)]" : ""]"
 	var/ready_count = 0
 	var/alive_count = 0
 	for(var/account_key in player_accounts)
@@ -275,7 +349,15 @@
 		alive_count++
 		if(teammate.ready)
 			ready_count++
+	if(wave_active && wave >= PVE_FINAL_WAVE && nest_heart)
+		status_line += " · Сердце гнезда: [round(nest_heart.obj_integrity / nest_heart.max_integrity * 100)]%"
 	var/info_line = "Маяк: [core ? round(core.obj_integrity / core.max_integrity * 100) : 0]% · Кредиты: [account.credits]"
+	if(team_fund)
+		info_line += " · Фонд: [team_fund]"
+	if(cas_charges)
+		info_line += " · Авиаудары: [cas_charges]"
+	if(length(nest_nodes))
+		info_line += " · Узлов гнезда: [length(nest_nodes)]"
 	if(!wave_active && !finished)
 		info_line += " · Готовы: [ready_count]/[alive_count]"
 	account.hud.maptext = MAPTEXT("<div style='text-align:center'><b>[status_line]</b><br>[info_line][extra_line ? "<br>[extra_line]" : ""]</div>")
@@ -292,7 +374,8 @@
 	var/list/choices = list()
 	for(var/class_id in classes)
 		var/datum/pve_class/option = classes[class_id]
-		choices[class_id] = option.radial_choice()
+		if(class_slots_left(class_id))
+			choices[class_id] = option.radial_choice()
 	var/picked = show_radial_menu(player, player, choices, require_near = FALSE)
 	account.class_prompt_open = FALSE
 	if(picked)
@@ -301,12 +384,23 @@
 /datum/game_mode/pve/proc/choose_class(datum/pve_account/account, class_id)
 	var/datum/pve_class/player_class = classes[class_id]
 	var/mob/living/carbon/human/player = account.get_body()
-	if(account.class_id || !player_class || !ishuman(player) || player.stat == DEAD)
+	if(account.class_id || !player_class || !ishuman(player) || player.stat == DEAD || !class_slots_left(class_id))
 		return FALSE
 	account.class_id = class_id
 	player_class.equip(player)
 	to_chat(player, span_boldnotice("Ваш класс — [player_class.title]. [player_class.description]"))
 	return TRUE
+
+/datum/game_mode/pve/proc/class_slots_left(class_id)
+	var/datum/pve_class/player_class = classes[class_id]
+	var/slots = player_class?.slots_for(length(player_accounts))
+	if(!slots)
+		return TRUE
+	for(var/account_key in player_accounts)
+		var/datum/pve_account/account = player_accounts[account_key]
+		if(account.class_id == class_id)
+			slots--
+	return max(slots, 0)
 
 /datum/game_mode/pve/proc/toggle_ready(datum/pve_account/account)
 	if(!account || wave_active || finished)
@@ -335,23 +429,45 @@
 		to_chat(receiver_body, span_notice("[sender.player_name] переводит вам [amount] кредитов."))
 	return TRUE
 
+/datum/game_mode/pve/proc/can_use_fund(datum/pve_account/account)
+	return account.class_id == PVE_CLASS_LEADER || class_slots_left(PVE_CLASS_LEADER)
+
 /datum/game_mode/pve/proc/completed_waves()
 	return wave_active ? wave - 1 : wave
 
 /datum/game_mode/pve/proc/is_boss_wave(wave_number)
 	return wave_number >= PVE_FINAL_WAVE || !(wave_number % PVE_BOSS_WAVE_INTERVAL)
 
-/datum/game_mode/pve/proc/boss_for_wave(wave_number)
+/datum/game_mode/pve/proc/boss_for_wave(wave_number, brood)
 	if(wave_number >= PVE_FINAL_WAVE)
 		return /mob/living/simple_animal/hostile/pve/boss/devourer
+	if(brood == PVE_BROOD_MIXED)
+		brood = pick(PVE_BROOD_FOG, PVE_BROOD_HIVE)
+	var/hive = brood == PVE_BROOD_HIVE
 	switch(wave_number / PVE_BOSS_WAVE_INTERVAL)
 		if(1)
-			return /mob/living/simple_animal/hostile/pve/boss/broodmother
+			return hive ? /mob/living/simple_animal/hostile/pve/boss/praetorian : /mob/living/simple_animal/hostile/pve/boss/broodmother
 		if(2)
-			return /mob/living/simple_animal/hostile/pve/boss/legionnaire
+			return hive ? /mob/living/simple_animal/hostile/pve/boss/ravager : /mob/living/simple_animal/hostile/pve/boss/legionnaire
 		if(3)
-			return /mob/living/simple_animal/hostile/pve/boss/herald
+			return hive ? /mob/living/simple_animal/hostile/pve/boss/queen : /mob/living/simple_animal/hostile/pve/boss/herald
 	return null
+
+/datum/game_mode/pve/proc/roll_brood(wave_number)
+	if(wave_number >= PVE_FINAL_WAVE)
+		return PVE_BROOD_MIXED
+	if(wave_number < 3)
+		return pick(PVE_BROOD_FOG, PVE_BROOD_HIVE)
+	return pickweight(list(PVE_BROOD_FOG = PVE_SINGLE_BROOD_WEIGHT, PVE_BROOD_HIVE = PVE_SINGLE_BROOD_WEIGHT, PVE_BROOD_MIXED = PVE_MIXED_BROOD_WEIGHT))
+
+/datum/game_mode/pve/proc/brood_title(brood)
+	switch(brood)
+		if(PVE_BROOD_FOG)
+			return "Туман"
+		if(PVE_BROOD_HIVE)
+			return "Улей"
+		if(PVE_BROOD_MIXED)
+			return "Туман и улей"
 
 /datum/game_mode/pve/proc/start_wave(player_count)
 	wave++
@@ -361,9 +477,11 @@
 		account.set_ready(FALSE)
 	mutator = is_boss_wave(wave) ? null : next_mutator
 	next_mutator = null
+	wave_brood = next_brood || roll_brood(wave)
+	next_brood = null
 	if(mutator == PVE_MUTATOR_NIGHT)
 		set_outdoor_lighting(PVE_NIGHT_LIGHTING_ALPHA)
-	boss_type = is_boss_wave(wave) ? boss_for_wave(wave) : null
+	boss_type = is_boss_wave(wave) ? boss_for_wave(wave, wave_brood) : null
 	spawn_queue = build_wave_queue(max(player_count, 1))
 	boss_spawn_at = round(length(spawn_queue) * PVE_BOSS_QUEUE_FRACTION)
 	treasure_spawn_at = 0
@@ -372,17 +490,24 @@
 	contract = roll_contract()
 	next_spawn_time = world.time
 	next_supply_drop = world.time + PVE_SUPPLY_DROP_INTERVAL
+	if(has_perk(/datum/pve_perk/squadron))
+		cas_charges++
 	var/headline = "ВОЛНА [wave]"
 	if(wave >= PVE_FINAL_WAVE)
 		headline = "ПОСЛЕДНЯЯ ВОЛНА"
 	if(mutator)
 		headline += "\n[uppertext(mutator_title(mutator))]"
 	banner(headline)
-	var/message = "Волна [wave] из [PVE_FINAL_WAVE]! Тварей: [length(spawn_queue)]."
+	var/message = "Волна [wave] из [PVE_FINAL_WAVE]! [brood_title(wave_brood)], тварей: [length(spawn_queue)]."
 	if(mutator)
 		message += " [mutator_title(mutator)]: [mutator_description(mutator)]"
 	if(boss_type)
 		message += " С ними идёт босс!"
+	if(nest_at_gates())
+		message += " Гнездо у самого лагеря — тварей больше!"
+	if(wave >= PVE_FINAL_WAVE && nest_heart)
+		nest_heart.expose(player_count)
+		message += " Пелена над сердцем гнезда спала: разрушьте его, иначе твари не кончатся!"
 	if(contract)
 		message += " Контракт «[contract.title]»: [contract.description]"
 	broadcast(span_boldannounceic(message), boss_type ? 'sound/effects/siren-spooky.ogg' : 'sound/misc/notice1.ogg')
@@ -391,13 +516,13 @@
 	var/budget = (4 + wave * 3) * (0.6 + 0.4 * min(player_count, 10))
 	if(mutator == PVE_MUTATOR_HORDE)
 		budget *= 1.5
+	if(nest_at_gates())
+		budget *= PVE_NEST_GATE_BUDGET_MULT
+	budget += length(nest_nodes)
 	if(boss_type)
 		budget *= 0.5
 	budget = round(budget)
-	var/list/weights = list()
-	for(var/mob/living/simple_animal/hostile/pve/enemy_type as anything in valid_subtypesof(/mob/living/simple_animal/hostile/pve))
-		if(initial(enemy_type.spawn_weight) && initial(enemy_type.unlock_wave) <= wave)
-			weights[enemy_type] = initial(enemy_type.spawn_weight)
+	var/list/weights = wave_weights()
 	var/list/queue = list()
 	while(budget > 0 && length(weights))
 		var/mob/living/simple_animal/hostile/pve/picked = pickweight(weights)
@@ -409,6 +534,14 @@
 		for(var/i in 1 to initial(picked.group_size))
 			queue += picked
 	return shuffle(queue)
+
+/datum/game_mode/pve/proc/wave_weights()
+	. = list()
+	for(var/mob/living/simple_animal/hostile/pve/enemy_type as anything in valid_subtypesof(/mob/living/simple_animal/hostile/pve))
+		if(wave_brood != PVE_BROOD_MIXED && initial(enemy_type.brood) != wave_brood)
+			continue
+		if(initial(enemy_type.spawn_weight) && initial(enemy_type.unlock_wave) <= wave)
+			.[enemy_type] = initial(enemy_type.spawn_weight)
 
 /datum/game_mode/pve/proc/roll_mutator(wave_number)
 	if(wave_number < 3 || is_boss_wave(wave_number) || !prob(PVE_MUTATOR_CHANCE))
@@ -422,7 +555,7 @@
 		return null
 	var/list/options = list()
 	for(var/datum/pve_contract/contract_type as anything in valid_subtypesof(/datum/pve_contract))
-		if(initial(contract_type.min_wave) <= wave)
+		if(initial(contract_type.min_wave) <= wave && initial(contract_type.min_nodes) <= length(nest_nodes))
 			options += contract_type
 	if(!length(options))
 		return null
@@ -492,15 +625,15 @@
 		spawn_enemy(enemy_type)
 
 /datum/game_mode/pve/proc/get_spawn_turf()
-	var/turf/center = pick(enemy_spawns)
+	var/turf/center = length(nest_nodes) && prob(PVE_NODE_SPAWN_CHANCE) ? get_turf(pick(nest_nodes)) : pick(enemy_spawns)
 	var/list/turf/candidates = list()
 	for(var/turf/nearby in range(1, center))
 		if(!nearby.is_blocked_turf())
 			candidates += nearby
 	return length(candidates) ? pick(candidates) : center
 
-/datum/game_mode/pve/proc/spawn_enemy(enemy_type)
-	var/turf/spawn_turf = get_spawn_turf()
+/datum/game_mode/pve/proc/spawn_enemy(enemy_type, turf/spawn_turf)
+	spawn_turf ||= get_spawn_turf()
 	var/mob/living/simple_animal/hostile/pve/enemy = new enemy_type(spawn_turf)
 	var/health_multiplier = 1 + 0.07 * (wave - 1)
 	var/damage_multiplier = 1 + 0.04 * (wave - 1)
@@ -561,6 +694,8 @@
 		active_boss = null
 		if(source.stat == DEAD)
 			banner("БОСС ПОВЕРЖЕН", "#ffd040")
+			if(wave >= PVE_FINAL_WAVE && nest_heart)
+				broadcast(span_boldannounceic("Пожиратель пал, но сердце гнезда ещё бьётся! Штурмуйте гнездо и разрушьте его."))
 	if(source.stat == DEAD && !finished)
 		reward_kill(source)
 	if(!QDELETED(source))
@@ -586,7 +721,8 @@
 	if(!killer)
 		return
 	var/datum/pve_class/killer_class = classes[killer.class_id]
-	var/reward = round(bounty * (killer_class ? killer_class.bounty_multiplier : 1) * (1 + killer.upgrade_level(PVE_UPGRADE_LOOTER) * PVE_LOOTER_BONUS))
+	var/reward = round(bounty * (killer_class ? killer_class.bounty_multiplier : 1) * (1 + killer.upgrade_level(PVE_UPGRADE_LOOTER) * PVE_LOOTER_BONUS) * (has_perk(/datum/pve_perk/bounty) ? PVE_BOUNTY_PERK_BONUS : 1))
+	team_fund += round(reward * PVE_FUND_KILL_SHARE)
 	killer.kills++
 	killer.add_credits(reward)
 	var/mob/killer_body = killer.get_body()
@@ -632,16 +768,20 @@
 		var/mob/living/body = account.get_body()
 		account.add_credits((body?.stat == DEAD ? round(reward / 2) : reward) + contract_reward)
 	core?.repair_damage(core.max_integrity * PVE_CORE_WAVE_REGEN)
+	team_fund += PVE_FUND_PER_WAVE
 	respawn_dead()
 	if(wave >= PVE_FINAL_WAVE)
-		finish(TRUE, "Пожиратель тумана повержен, туман рассеивается.")
+		finish(TRUE, "Сердце гнезда разрушено, и туман рассеивается.")
 		return
+	grow_nest()
+	if(is_boss_wave(wave))
+		start_perk_vote()
 	next_wave_time = world.time + (is_boss_wave(wave + 1) ? PVE_BOSS_PREPARATION : PVE_PREPARATION)
 	next_mutator = roll_mutator(wave + 1)
+	next_brood = roll_brood(wave + 1)
 	banner("ВОЛНА [wave] ОТБИТА", "#60ff80")
 	broadcast(span_boldannounceic("Волна [wave] отбита! Каждый получает [reward] кредитов (павшие — половину), Маяк частично восстановлен. Следующая волна через [round((next_wave_time - world.time) / (1 SECONDS))] секунд[is_boss_wave(wave + 1) ? " — и это будет босс" : ""]."), 'sound/misc/notice2.ogg')
-	if(next_mutator)
-		broadcast(span_notice("Разведка докладывает: следующая волна — [mutator_title(next_mutator)], [mutator_description(next_mutator)]"))
+	broadcast(span_notice("Разведка докладывает: следующая волна — [brood_title(next_brood)].[next_mutator ? " [mutator_title(next_mutator)]: [mutator_description(next_mutator)]" : ""]"))
 
 /datum/game_mode/pve/proc/respawn_dead()
 	. = FALSE
@@ -659,25 +799,25 @@
 		return FALSE
 	var/turf/spawn_turf = pick(player_spawns)
 	var/mob/living/carbon/human/body = player_mind.current
-	if(ishuman(body) && !QDELETED(body))
+	if(ishuman(body) && !QDELETED(body) && body.stat != DEAD)
 		body.check_and_regenerate_organs()
 		body.rejuvenate()
 		body.forceMove(spawn_turf)
-		body.grab_ghost(TRUE)
 		to_chat(body, span_boldnotice("Вы снова в строю!"))
 		return TRUE
-	var/client/player_client = account.get_client()
-	if(!player_client)
-		return FALSE
 	var/mob/living/carbon/human/new_body = new(spawn_turf)
-	player_client.prefs.apply_prefs_to(new_body)
+	var/client/player_client = account.get_client()
+	player_client?.prefs.apply_prefs_to(new_body)
 	player_mind.transfer_to(new_body)
 	var/datum/outfit/pve/outfit = new
 	outfit.equip(new_body)
 	var/datum/pve_class/player_class = classes[account.class_id]
 	player_class?.equip(new_body)
 	apply_upgrades(account, new_body)
+	apply_perks(new_body)
 	to_chat(new_body, span_boldnotice("Вы снова в строю!"))
+	if(ishuman(body) && !QDELETED(body))
+		to_chat(new_body, span_warning("Купленное снаряжение осталось на вашем теле там, где вы пали. Заберите его, если успеете."))
 	return TRUE
 
 /datum/game_mode/pve/proc/apply_upgrades(datum/pve_account/account, mob/living/carbon/human/body)
@@ -726,6 +866,10 @@
 	SIGNAL_HANDLER
 	core = null
 
+/datum/game_mode/pve/proc/on_nest_heart_deleted(datum/source)
+	SIGNAL_HANDLER
+	nest_heart = null
+
 /datum/game_mode/pve/proc/finish(won, reason)
 	var/survived_waves = completed_waves()
 	finished = TRUE
@@ -750,6 +894,12 @@
 	var/list/lines = list()
 	lines += "<b>Colonial Marines: [victory ? "победа" : "поражение"].</b> [end_reason || "Оборона прервана."]"
 	lines += "Отбито волн: [completed_waves()] из [PVE_FINAL_WAVE]. Тварей убито: [total_kills]."
+	if(length(perks))
+		var/list/perk_titles = list()
+		for(var/perk_type in perks)
+			var/datum/pve_perk/perk = perks[perk_type]
+			perk_titles += perk.title
+		lines += "Командные награды: [perk_titles.Join(", ")]."
 	var/list/ranking = list()
 	for(var/account_key in player_accounts)
 		var/datum/pve_account/account = player_accounts[account_key]
@@ -765,6 +915,10 @@
 
 /datum/game_mode/pve/Destroy()
 	deltimer(end_timer_id)
+	deltimer(perk_vote_timer)
+	QDEL_LIST_ASSOC_VAL(perks)
+	perk_votes = null
+	perk_options = null
 	for(var/mob/living/enemy as anything in active_enemies)
 		UnregisterSignal(enemy, list(COMSIG_LIVING_DEATH, COMSIG_QDELETING))
 	QDEL_LIST(active_enemies)
@@ -772,10 +926,20 @@
 	QDEL_LIST_ASSOC_VAL(classes)
 	QDEL_LIST_ASSOC_VAL(products)
 	QDEL_NULL(flow_field)
+	QDEL_NULL(nest_flow)
+	if(rally_marker)
+		UnregisterSignal(rally_marker, COMSIG_QDELETING)
+	QDEL_NULL(rally_marker)
 	QDEL_NULL(contract)
 	if(core)
 		UnregisterSignal(core, COMSIG_QDELETING)
 	core = null
+	if(nest_heart)
+		UnregisterSignal(nest_heart, COMSIG_QDELETING)
+	nest_heart = null
+	for(var/obj/structure/alien/weeds/node/pve/node as anything in nest_nodes)
+		UnregisterSignal(node, COMSIG_QDELETING)
+	nest_nodes = null
 	active_boss = null
 	enemy_spawns = null
 	player_spawns = null
@@ -938,3 +1102,11 @@
 #undef PVE_LOOT_ITEM_CHANCE
 #undef PVE_REGEN_FRACTION
 #undef PVE_LOOTER_BONUS
+#undef PVE_MIXED_BROOD_WEIGHT
+#undef PVE_SINGLE_BROOD_WEIGHT
+#undef PVE_NODE_SPAWN_CHANCE
+#undef PVE_NEST_GATE_BUDGET_MULT
+#undef PVE_FUND_KILL_SHARE
+#undef PVE_FUND_PER_WAVE
+#undef PVE_BOUNTY_PERK_BONUS
+#undef PVE_REVIVE_REWARD

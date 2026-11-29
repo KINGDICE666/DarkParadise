@@ -13,7 +13,7 @@
 	TEST_ASSERT(length(mode.player_spawns) >= 4, "PvE arena has too few player spawns.")
 	TEST_ASSERT(length(mode.enemy_spawns) >= 4, "PvE arena has too few enemy spawns.")
 	TEST_ASSERT(length(mode.drop_turfs), "PvE arena has no supply drop turfs.")
-	TEST_ASSERT_EQUAL(length(mode.classes), 5, "Unexpected PvE class count.")
+	TEST_ASSERT_EQUAL(length(mode.classes), 7, "Unexpected PvE class count.")
 	var/turf/player_spawn = mode.player_spawns[1]
 	var/turf/enemy_spawn = mode.enemy_spawns[1]
 	TEST_ASSERT(player_spawn.x < enemy_spawn.x, "Players must spawn to the left of enemies.")
@@ -29,6 +29,7 @@
 	TEST_ASSERT(mode.choose_class(account, PVE_CLASS_ASSAULT), "Choosing a class failed.")
 	TEST_ASSERT(istype(player.wear_suit, /obj/item/clothing/suit/armor/vest), "Assault class did not equip its vest.")
 	TEST_ASSERT(!mode.choose_class(account, PVE_CLASS_MEDIC), "A class was chosen twice.")
+	TEST_ASSERT_EQUAL(mode.class_slots_left(PVE_CLASS_LEADER), 1, "The squad leader slot is not open.")
 	mode.register_player(player)
 	TEST_ASSERT_EQUAL(account.credits, 200, "Registering a player twice must preserve the balance.")
 
@@ -105,6 +106,11 @@
 	TEST_ASSERT(!mode.wave_active, "Preparation did not resume after clearing the wave.")
 	TEST_ASSERT_NULL(mode.contract, "The wave contract was not cleared.")
 	TEST_ASSERT_EQUAL(account.credits, expected_credits, "A fallen defender did not get half of the wave reward.")
+	var/mob/living/carbon/human/respawned = account.get_body()
+	TEST_ASSERT(ishuman(respawned) && respawned != player, "A fallen defender was revived in place instead of getting a fresh body.")
+	TEST_ASSERT(istype(player.wear_suit, /obj/item/clothing/suit/armor/vest), "The fallen body lost its gear on respawn.")
+	TEST_ASSERT(istype(respawned.wear_suit, /obj/item/clothing/suit/armor/vest), "The fresh body did not get its class kit.")
+	player = respawned
 	TEST_ASSERT(player.stat != DEAD, "A fallen defender was not revived after the wave.")
 	TEST_ASSERT(get_turf(player) in mode.player_spawns, "A revived defender was not returned to the base.")
 	TEST_ASSERT_EQUAL(player.maxHealth, base_max_health + 15, "The toughness upgrade was lost on revival.")
@@ -118,15 +124,31 @@
 	TEST_ASSERT(!beacon_contract.is_complete(mode), "Heavy beacon damage did not fail the beacon contract.")
 
 	mode.wave = 4
+	mode.next_brood = PVE_BROOD_FOG
 	mode.start_wave(1)
 	TEST_ASSERT_EQUAL(mode.boss_type, /mob/living/simple_animal/hostile/pve/boss/broodmother, "The fifth wave has no boss.")
 	mode.spawn_boss(1)
 	TEST_ASSERT(istype(mode.active_boss, /mob/living/simple_animal/hostile/pve/boss/broodmother), "The boss did not spawn.")
+	TEST_ASSERT_EQUAL(mode.boss_for_wave(5, PVE_BROOD_HIVE), /mob/living/simple_animal/hostile/pve/boss/praetorian, "A hive boss wave has no hive boss.")
+	mode.wave_brood = PVE_BROOD_HIVE
+	for(var/mob/living/simple_animal/hostile/pve/queued as anything in mode.build_wave_queue(4))
+		TEST_ASSERT_EQUAL(initial(queued.brood), PVE_BROOD_HIVE, "A hive wave queued a creature of another brood.")
 
 	var/enemies_before = length(mode.active_enemies)
 	var/mob/living/simple_animal/hostile/pve/carrier/carrier = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/carrier)
 	carrier.death()
 	TEST_ASSERT_EQUAL(length(mode.active_enemies), enemies_before + 3, "A dead carrier did not release its swarm.")
+	enemies_before = length(mode.active_enemies)
+	var/mob/living/simple_animal/hostile/pve/armored/golem = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/armored)
+	golem.death()
+	TEST_ASSERT_EQUAL(length(mode.active_enemies), enemies_before + 2, "A dead golem did not split into shards.")
+	var/mob/living/simple_animal/hostile/pve/armored/shard/shard = locate() in mode.active_enemies
+	shard.death()
+	TEST_ASSERT_EQUAL(length(mode.active_enemies), enemies_before + 1, "A golem shard split again.")
+	var/mob/living/simple_animal/hostile/pve/bomber/bloater = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/bomber)
+	var/turf/bloater_turf = get_turf(bloater)
+	bloater.death()
+	TEST_ASSERT_NOTNULL(locate(/obj/effect/pve_fog_cloud) in bloater_turf, "A bloater left no toxic cloud.")
 	mode.spawn_treasure()
 	var/mob/living/simple_animal/hostile/pve/treasure/wisp = locate() in mode.active_enemies
 	TEST_ASSERT_NOTNULL(wisp, "The treasure wisp did not spawn.")
@@ -137,11 +159,11 @@
 	mode.active_boss.forceMove(get_step(turret, EAST))
 	TEST_ASSERT_EQUAL(turret.assess_living(player), TURRET_NOT_TARGET, "Turrets target defenders.")
 	TEST_ASSERT_EQUAL(turret.assess_living(mode.active_boss), TURRET_PRIORITY_TARGET, "Turrets ignore wave enemies.")
-	var/obj/projectile/bullet/pve_turret/bullet = allocate(/obj/projectile/bullet/pve_turret, get_turf(turret))
+	var/obj/projectile/bullet/pve_iff/bullet = allocate(/obj/projectile/bullet/pve_iff/smartgun, get_turf(turret))
 	var/previous_damage = player.getBruteLoss()
 	bullet.prehit(player)
 	player.bullet_act(bullet)
-	TEST_ASSERT_EQUAL(player.getBruteLoss(), previous_damage, "Turret bullets hurt a defender.")
+	TEST_ASSERT_EQUAL(player.getBruteLoss(), previous_damage, "IFF bullets hurt a defender.")
 	bullet.prehit(mode.active_boss)
 	TEST_ASSERT(!bullet.nodamage, "A turret bullet stayed harmless after passing a defender.")
 	var/obj/projectile/bullet/stray = allocate(/obj/projectile/bullet, get_turf(player))
@@ -164,6 +186,78 @@
 	TEST_ASSERT(mode.active_boss.has_status_effect(/datum/status_effect/pve_burning), "The flamethrower did not ignite an enemy.")
 	TEST_ASSERT_EQUAL(player.health, player_health, "The flamethrower burned a defender.")
 	TEST_ASSERT(flamer.ptank.air_contents.toxins() < fuel, "The flamethrower used no fuel.")
+
+	QDEL_NULL(player.head)
+	var/mob/living/simple_animal/hostile/pve/hive/facehugger/hugger = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/hive/facehugger, get_step(player, NORTH))
+	hugger.target = player
+	hugger.AttackingTarget()
+	var/obj/item/organ/internal/body_egg/pve_embryo/embryo = player.get_int_organ(/obj/item/organ/internal/body_egg/pve_embryo)
+	TEST_ASSERT_NOTNULL(embryo, "A facehugger did not implant an embryo.")
+	TEST_ASSERT(QDELETED(hugger), "A facehugger survived implanting its embryo.")
+	var/enemies_before_burst = length(mode.active_enemies)
+	embryo.burst_at = world.time
+	embryo.egg_process()
+	TEST_ASSERT_NULL(player.get_int_organ(/obj/item/organ/internal/body_egg/pve_embryo), "The embryo stayed inside after bursting.")
+	TEST_ASSERT_EQUAL(length(mode.active_enemies), enemies_before_burst + 1, "A burst embryo released no chestburster.")
+	player.rejuvenate()
+
+	var/perk_base_health = player.maxHealth
+	mode.grant_perk(/datum/pve_perk/rations)
+	TEST_ASSERT(mode.has_perk(/datum/pve_perk/rations), "A granted team perk was not recorded.")
+	TEST_ASSERT_EQUAL(player.maxHealth, perk_base_health + 20, "The rations perk did not raise max health.")
+	mode.team_fund = 1000
+	account.credits = 0
+	player.forceMove(get_step(command, SOUTH))
+	TEST_ASSERT(command.purchase(player, "[/datum/pve_product/support/air_strike]"), "The team fund did not pay for support.")
+	TEST_ASSERT_EQUAL(mode.team_fund, 300, "The air strike was not charged to the team fund.")
+	player.forceMove(player_spawn)
+
+	var/mob/living/simple_animal/hostile/pve/hive/drone/drone = mode.spawn_enemy(/mob/living/simple_animal/hostile/pve/hive/drone, get_step(player, EAST))
+	ADD_TRAIT(player, TRAIT_KNOCKEDOUT, UID())
+	player.update_stat()
+	TEST_ASSERT_EQUAL(player.stat, UNCONSCIOUS, "The defender did not fall unconscious.")
+	TEST_ASSERT(drone.start_capture(player), "A drone failed to grab a downed defender.")
+	TEST_ASSERT_EQUAL(player.pulledby, drone, "The captured defender is not being dragged.")
+	TEST_ASSERT(!drone.CanAttack(player), "Enemies keep attacking a captured defender.")
+	drone.cocoon_captive()
+	TEST_ASSERT(istype(player.buckled, /obj/structure/bed/nest), "A captured defender was not cocooned.")
+	TEST_ASSERT_NOTNULL(player.get_int_organ(/obj/item/organ/internal/body_egg/pve_embryo), "A cocooned defender got no embryo.")
+	TEST_ASSERT_NULL(drone.captive, "The drone kept its captive after cocooning.")
+	var/obj/structure/bed/nest/cocoon = player.buckled
+	cocoon.unbuckle_mob(player, force = TRUE)
+	qdel(cocoon)
+	var/obj/item/organ/internal/body_egg/pve_embryo/cocoon_embryo = player.get_int_organ(/obj/item/organ/internal/body_egg/pve_embryo)
+	cocoon_embryo.remove(player)
+	qdel(cocoon_embryo)
+	REMOVE_TRAIT(player, TRAIT_KNOCKEDOUT, UID())
+	player.rejuvenate()
+	player.forceMove(player_spawn)
+
+	TEST_ASSERT_NOTNULL(mode.nest_heart, "The nest has no heart.")
+	var/heart_integrity = mode.nest_heart.obj_integrity
+	mode.nest_heart.take_damage(500)
+	TEST_ASSERT_EQUAL(mode.nest_heart.obj_integrity, heart_integrity, "The veiled nest heart took damage.")
+	var/nodes_before = length(mode.nest_nodes)
+	mode.grow_nest()
+	TEST_ASSERT(length(mode.nest_nodes) > nodes_before, "The nest did not grow after a wave.")
+	var/obj/structure/alien/weeds/node/pve/node = mode.nest_nodes[length(mode.nest_nodes)]
+	TEST_ASSERT(istype(get_area(node), /area/pve/field), "A nest node grew outside the field.")
+	var/credits_before_node = account.credits
+	node.take_damage(node.max_integrity)
+	TEST_ASSERT(!(node in mode.nest_nodes), "A destroyed nest node stayed registered.")
+	TEST_ASSERT_EQUAL(account.credits, credits_before_node + 20, "Destroying a nest node paid no reward.")
+
+	mode.wave = PVE_FINAL_WAVE - 1
+	mode.start_wave(1)
+	TEST_ASSERT(mode.nest_heart.exposed, "The final wave did not expose the nest heart.")
+	mode.spawn_queue.Cut()
+	mode.boss_type = null
+	for(var/mob/living/remaining_enemy as anything in mode.active_enemies.Copy())
+		qdel(remaining_enemy)
+	mode.process()
+	TEST_ASSERT(mode.wave_active, "The final wave ended while the nest heart was still alive.")
+	mode.nest_heart.take_damage(100)
+	TEST_ASSERT(mode.nest_heart.obj_integrity < mode.nest_heart.max_integrity, "The exposed nest heart took no damage.")
 
 	player.death()
 	mode.process()

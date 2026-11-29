@@ -2,6 +2,7 @@
 #define PVE_CONTRACT_BLITZ_BASE (50 SECONDS)
 #define PVE_CONTRACT_BLITZ_PER_ENEMY (2 SECONDS)
 #define PVE_CONTRACT_MELEE_BASE 6
+#define PVE_CONTRACT_WEEDING_NODES 2
 
 /datum/pve_contract
 	abstract_type = /datum/pve_contract
@@ -9,6 +10,7 @@
 	var/description
 	var/failed = FALSE
 	var/min_wave = 2
+	var/min_nodes = 0
 
 /datum/pve_contract/proc/start(datum/game_mode/pve/mode)
 	return
@@ -32,6 +34,9 @@
 	return
 
 /datum/pve_contract/proc/check_tick(datum/game_mode/pve/mode)
+	return
+
+/datum/pve_contract/proc/on_node_destroyed(datum/game_mode/pve/mode)
 	return
 
 /datum/pve_contract/proc/is_complete(datum/game_mode/pve/mode)
@@ -120,7 +125,24 @@
 			fail(mode)
 			return
 
+/datum/pve_contract/weeding
+	title = "Прополка"
+	description = "выжгите хотя бы два узла гнезда до конца волны."
+	min_wave = 4
+	min_nodes = PVE_CONTRACT_WEEDING_NODES
+	var/destroyed = 0
+
+/datum/pve_contract/weeding/status_text()
+	return "[title]: [min(destroyed, PVE_CONTRACT_WEEDING_NODES)]/[PVE_CONTRACT_WEEDING_NODES]"
+
+/datum/pve_contract/weeding/on_node_destroyed(datum/game_mode/pve/mode)
+	destroyed++
+
+/datum/pve_contract/weeding/is_complete(datum/game_mode/pve/mode)
+	return destroyed >= PVE_CONTRACT_WEEDING_NODES
+
 #undef PVE_CONTRACT_BEACON_LOSS
 #undef PVE_CONTRACT_BLITZ_BASE
 #undef PVE_CONTRACT_BLITZ_PER_ENEMY
 #undef PVE_CONTRACT_MELEE_BASE
+#undef PVE_CONTRACT_WEEDING_NODES

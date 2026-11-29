@@ -1,7 +1,5 @@
 #define PVE_CORE_REPAIR_AMOUNT 300
 #define PVE_CORE_REINFORCE_AMOUNT 250
-#define PVE_ARTILLERY_DAMAGE 80
-#define PVE_ARTILLERY_BOSS_FACTOR 0.25
 #define PVE_CORE_SHIELD_DURATION (20 SECONDS)
 #define PVE_TOUGHNESS_HEALTH 15
 #define PVE_RESILIENCE_MOD 0.9
@@ -313,6 +311,13 @@
 	item_path = /obj/item/ammo_box/magazine/l6saw
 	class_only = PVE_CLASS_ASSAULT
 
+/datum/pve_product/ammo/smartgun
+	title = "Лента смартгана"
+	description = "Сто патронов с системой «свой-чужой»."
+	price = 200
+	item_path = /obj/item/ammo_box/magazine/l6saw/pve_smartgun
+	class_only = PVE_CLASS_SMARTGUNNER
+
 /datum/pve_product/ammo/sniper
 	title = "Магазин снайперских патронов"
 	description = "Для снайперской винтовки."
@@ -332,6 +337,12 @@
 	description = "Разносит толпу. И союзников рядом с ней."
 	price = 120
 	item_path = /obj/item/grenade/frag
+
+/datum/pve_product/ammo/incendiary
+	title = "Зажигательная граната"
+	description = "Заливает пятачок огнём. Хороша против поросли и узлов гнезда."
+	price = 140
+	item_path = /obj/item/grenade/chem_grenade/incendiary
 
 /datum/pve_product/armor
 	abstract_type = /datum/pve_product/armor
@@ -408,6 +419,12 @@
 	description = "Пригодится, когда туман приносит ночь."
 	price = 40
 	item_path = /obj/item/flashlight/seclite
+
+/datum/pve_product/armor/motion_detector
+	title = "Детектор движения"
+	description = "Отмечает тварей, которые двигаются в семи шагах от вас. Писк подскажет, что кто-то рядом."
+	price = 150
+	item_path = /obj/item/pve_motion_detector
 
 /datum/pve_product/armor/night_vision
 	title = "Прибор ночного видения"
@@ -552,6 +569,12 @@
 	price = 80
 	item_path = /obj/item/clothing/glasses/hud/health
 
+/datum/pve_product/medicine/parasiticide
+	title = "Паразитоцид"
+	description = "Убивает эмбрион улья в теле заражённого. Без него остаётся только операция на груди."
+	price = 180
+	item_path = /obj/item/pve_parasiticide
+
 /datum/pve_product/medicine/compact_defibrillator
 	title = "Компактный дефибриллятор"
 	description = "Возвращает павших прямо в бою."
@@ -655,6 +678,37 @@
 	price = 60
 	item_path = /obj/item/weldingtool/largetank
 
+/datum/pve_product/structure/mortar
+	title = "Полевой миномёт"
+	description = "Миномёт M402: стреляет на 25–75 шагов. Свяжите с ним бинокль-дальномер и отметьте цель, затем заряжайте снаряды."
+	price = 900
+	item_path = /obj/item/mortar_kit
+	class_only = PVE_CLASS_ENGINEER
+
+/datum/pve_product/structure/rangefinder
+	title = "Бинокль-дальномер"
+	description = "Измеряет координаты цели и наводит связанный с ним миномёт."
+	price = 100
+	item_path = /obj/item/binoculars/range
+
+/datum/pve_product/structure/mortar_shell
+	title = "Полевой снаряд"
+	description = "Рвёт тварей в радиусе двух шагов, не разрушая укреплений."
+	price = 70
+	item_path = /obj/item/mortar_shell/pve
+
+/datum/pve_product/structure/incendiary_shell
+	title = "Зажигательный снаряд"
+	description = "Заливает огнём круг радиусом в пять шагов."
+	price = 110
+	item_path = /obj/item/mortar_shell/incendiary
+
+/datum/pve_product/structure/flare_shell
+	title = "Осветительный снаряд"
+	description = "Подвешивает над целью яркую ракету. Спасает в ночную волну."
+	price = 40
+	item_path = /obj/item/mortar_shell/flare
+
 /datum/pve_product/structure/turret
 	title = "Турель"
 	description = "Автономная турель. Её убийства приносят кредиты владельцу."
@@ -706,29 +760,22 @@
 	mode.broadcast(span_notice("[user.real_name] укрепляет Маяк."))
 	return TRUE
 
-/datum/pve_product/support/artillery
-	title = "Артиллерийский удар"
-	description = "Накрывает всех тварей на поле. Боссы получают лишь четверть урона. Раз в волну."
-	price = 1200
+/datum/pve_product/support/air_strike
+	title = "Заход штурмовика"
+	description = "Один заход штурмовика для всей команды. Наводится лазерным целеуказателем: бьёт полосой в семь шагов, своих тоже задевает. Раз в волну."
+	price = 700
 	once_per_wave = TRUE
 
-/datum/pve_product/support/artillery/get_error(datum/game_mode/pve/mode, datum/pve_account/account)
-	if(!mode.wave_active)
-		return "волна ещё не началась"
-	return ..()
-
-/datum/pve_product/support/artillery/deliver(mob/living/user, datum/game_mode/pve/mode)
-	mode.broadcast(span_boldannounceic("[user.real_name] вызывает артиллерийский удар!"), 'sound/effects/explosion_distant.ogg')
-	for(var/mob/living/simple_animal/hostile/pve/enemy as anything in mode.active_enemies)
-		if(enemy.stat == DEAD || istype(get_area(enemy), /area/pve/base))
-			continue
-		new /obj/effect/temp_visual/explosion(get_turf(enemy), 1, null, TRUE)
-		enemy.last_hitter = WEAKREF(user.mind)
-		var/damage = PVE_ARTILLERY_DAMAGE
-		if(istype(enemy, /mob/living/simple_animal/hostile/pve/boss))
-			damage *= PVE_ARTILLERY_BOSS_FACTOR
-		enemy.apply_damage(damage, BRUTE)
+/datum/pve_product/support/air_strike/deliver(mob/living/user, datum/game_mode/pve/mode)
+	mode.cas_charges++
+	mode.broadcast(span_boldnotice("[user.real_name] заказывает заход штурмовика. Заходов в запасе: [mode.cas_charges]. Нужен лазерный целеуказатель."))
 	return TRUE
+
+/datum/pve_product/support/designator
+	title = "Лазерный целеуказатель"
+	description = "Наводит заходы штурмовика и даёт координаты для миномёта. У командира отряда есть с самого начала."
+	price = 200
+	item_path = /obj/item/binoculars/range/pve_designator
 
 /datum/pve_product/support/supply_drop
 	title = "Сброс снабжения"
@@ -917,6 +964,7 @@
 			"id" = player_class.id,
 			"title" = player_class.title,
 			"description" = player_class.description,
+			"limited" = !!(player_class.max_slots || player_class.players_per_slot),
 		))
 	data["products"] = product_entries
 	data["categories"] = categories
@@ -946,6 +994,10 @@
 		var/datum/pve_product/upgrade/upgrade = product
 		if(istype(upgrade))
 			levels[product_id] = account.upgrade_level(upgrade.upgrade_id)
+	var/list/full_classes = list()
+	for(var/class_id in mode.classes)
+		if(!mode.class_slots_left(class_id))
+			full_classes += class_id
 	var/list/team = list()
 	for(var/account_key in mode.player_accounts)
 		var/datum/pve_account/teammate = mode.player_accounts[account_key]
@@ -974,6 +1026,20 @@
 	data["seconds"] = max(0, round((mode.next_wave_time - world.time) / (1 SECONDS)))
 	data["mutator"] = mode.current_mutator_title()
 	data["next_mutator"] = !mode.wave_active && mode.next_mutator ? mode.mutator_title(mode.next_mutator) : null
+	data["brood"] = mode.wave_active ? mode.brood_title(mode.wave_brood) : null
+	data["next_brood"] = !mode.wave_active && mode.next_brood ? mode.brood_title(mode.next_brood) : null
+	data["air_strikes"] = mode.cas_charges
+	data["nest_nodes"] = length(mode.nest_nodes)
+	data["team_fund"] = mode.team_fund
+	data["fund_access"] = mode.can_use_fund(account)
+	var/list/perk_titles = list()
+	for(var/perk_type in mode.perks)
+		var/datum/pve_perk/perk = mode.perks[perk_type]
+		perk_titles += perk.title
+	data["perks"] = perk_titles
+	data["nest_at_gates"] = mode.nest_at_gates()
+	data["heart"] = mode.wave_active && mode.wave >= PVE_FINAL_WAVE && mode.nest_heart ? round(mode.nest_heart.obj_integrity / mode.nest_heart.max_integrity * 100) : null
+	data["full_classes"] = full_classes
 	data["contract"] = mode.wave_active ? mode.contract?.status_text() : null
 	data["core"] = mode.core ? round(mode.core.obj_integrity / mode.core.max_integrity * 100) : 0
 	data["discounts"] = discounts
@@ -1018,17 +1084,21 @@
 		balloon_alert(user, error)
 		return FALSE
 	var/price = product.get_price(mode.classes[account.class_id])
-	if(account.credits < price)
+	var/from_fund = product.category == PVE_CATEGORY_SUPPORT && mode.can_use_fund(account) && mode.team_fund >= price
+	if(!from_fund && account.credits < price)
 		balloon_alert(user, "недостаточно кредитов")
 		return FALSE
 	if(!product.deliver(user, mode))
 		balloon_alert(user, "сейчас недоступно")
 		return FALSE
-	account.credits -= price
+	if(from_fund)
+		mode.team_fund -= price
+	else
+		account.credits -= price
 	product.sold++
 	product.last_wave_bought = mode.wave
 	playsound(src, 'sound/machines/twobeep_high.ogg', 50, TRUE)
-	balloon_alert(user, "куплено")
+	balloon_alert(user, from_fund ? "куплено из фонда" : "куплено")
 	return TRUE
 
 /obj/machinery/computer/pve_shop/armory
@@ -1097,8 +1167,6 @@
 
 #undef PVE_CORE_REPAIR_AMOUNT
 #undef PVE_CORE_REINFORCE_AMOUNT
-#undef PVE_ARTILLERY_DAMAGE
-#undef PVE_ARTILLERY_BOSS_FACTOR
 #undef PVE_CORE_SHIELD_DURATION
 #undef PVE_TOUGHNESS_HEALTH
 #undef PVE_RESILIENCE_MOD

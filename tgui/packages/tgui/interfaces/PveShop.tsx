@@ -33,6 +33,7 @@ type PlayerClass = {
   id: string;
   title: string;
   description: string;
+  limited: BooleanLike;
 };
 
 type Teammate = {
@@ -61,6 +62,16 @@ type Data = {
   seconds: number;
   mutator: string | null;
   next_mutator: string | null;
+  brood: string | null;
+  next_brood: string | null;
+  air_strikes: number;
+  nest_nodes: number;
+  team_fund: number;
+  fund_access: BooleanLike;
+  perks: string[];
+  nest_at_gates: BooleanLike;
+  heart: number | null;
+  full_classes: string[];
   contract: string | null;
   core: number;
   discounts: Record<string, number>;
@@ -166,6 +177,18 @@ const StatusPanel = () => {
           <Box bold fontSize={1.3}>
             {waveText}
           </Box>
+          {!!data.brood && (
+            <Box color="label" mt={0.5}>
+              <Icon name="bug" mr={1} />
+              Враг: {data.brood}
+            </Box>
+          )}
+          {!!data.next_brood && (
+            <Box color="average" mt={0.5}>
+              <Icon name="bug" mr={1} />
+              Разведка: следующей волной идёт {data.next_brood}
+            </Box>
+          )}
           {!!data.mutator && (
             <Box color="bad" mt={0.5}>
               <Icon name="skull" mr={1} />
@@ -182,6 +205,39 @@ const StatusPanel = () => {
             <Box color="gold" mt={0.5}>
               <Icon name="file-contract" mr={1} />
               Контракт — {data.contract}
+            </Box>
+          )}
+          {data.nest_nodes > 0 && (
+            <Box color={data.nest_at_gates ? 'bad' : 'average'} mt={0.5}>
+              <Icon name="seedling" mr={1} />
+              Узлов гнезда на поле: {data.nest_nodes}
+              {!!data.nest_at_gates && ' — гнездо у самого лагеря!'}
+            </Box>
+          )}
+          {data.heart !== null && (
+            <Box mt={0.5}>
+              <ProgressBar value={data.heart / 100} color="bad">
+                Сердце гнезда: {data.heart}%
+              </ProgressBar>
+            </Box>
+          )}
+          <Box color="label" mt={0.5}>
+            <Icon name="piggy-bank" mr={1} />
+            Фонд команды: {data.team_fund} кр.
+            {data.fund_access
+              ? ' — поддержка штаба оплачивается из фонда, пока его хватает'
+              : ' — распоряжается командир отряда'}
+          </Box>
+          {data.perks.length > 0 && (
+            <Box color="good" mt={0.5}>
+              <Icon name="medal" mr={1} />
+              Командные награды: {data.perks.join(', ')}
+            </Box>
+          )}
+          {data.air_strikes > 0 && (
+            <Box color="good" mt={0.5}>
+              <Icon name="fighter-jet" mr={1} />
+              Заходов штурмовика в запасе: {data.air_strikes}
             </Box>
           )}
           <Box mt={1}>
@@ -221,19 +277,26 @@ const ClassPicker = () => {
   return (
     <Section title="Выберите класс — один раз за раунд">
       <Stack wrap>
-        {data.classes.map((option) => (
-          <Stack.Item key={option.id} basis="48%" mb={1}>
-            <Button
-              fluid
-              p={1}
-              style={{ whiteSpace: 'normal' }}
-              onClick={() => act('choose_class', { class: option.id })}
-            >
-              <Box bold>{option.title}</Box>
-              <Box fontSize={0.9}>{option.description}</Box>
-            </Button>
-          </Stack.Item>
-        ))}
+        {data.classes.map((option) => {
+          const full = data.full_classes.includes(option.id);
+          return (
+            <Stack.Item key={option.id} basis="48%" mb={1}>
+              <Button
+                fluid
+                p={1}
+                disabled={full}
+                style={{ whiteSpace: 'normal' }}
+                onClick={() => act('choose_class', { class: option.id })}
+              >
+                <Box bold>
+                  {option.title}
+                  {!!option.limited && (full ? ' — мест нет' : ' — ограничено')}
+                </Box>
+                <Box fontSize={0.9}>{option.description}</Box>
+              </Button>
+            </Stack.Item>
+          );
+        })}
       </Stack>
     </Section>
   );
