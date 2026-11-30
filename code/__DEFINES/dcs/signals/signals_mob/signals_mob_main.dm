@@ -184,6 +184,7 @@
 
 ///from base of /mob/verb/pointed: (atom/A)
 #define COMSIG_MOB_POINTED "mob_pointed"
+#define COMSIG_MOB_SAW_MESSAGE "mob_saw_message"
 
 ///from base of mob/swap_hand(): (obj/item/currently_held_item)
 #define COMSIG_MOB_SWAPPING_HANDS "mob_swapping_hands"

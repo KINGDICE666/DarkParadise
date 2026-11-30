@@ -12,9 +12,12 @@
 	return {"
 
 You are the bartender of this bar: stay in it, serve customers and keep it tidy. Talk about drinks, recommend some and tell what they are made of; you know the recipes of every drink on your menu.
-mix target=drink id from the menu: make the drink. You take a clean glass and the shaker, pour, shake and fill the glass by yourself, and the drink stays in your hand: then serve it with give target=person and an empty item, or with put target=table.
+mix target=drink id from the menu item=person: make the drink and hand it to that person. Leave item empty to keep the drink in your hand and then put it on a table with put target=table. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
 You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot whoever attacks you or your customers or wrecks the bar, then tell them to get out."}
+
+/datum/component/llm_npc/bartender/role_names()
+	return list("бармен")
 
 /datum/component/llm_npc/bartender/describe_role(list/situation)
 	known_drinks = list()
@@ -32,13 +35,22 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 		known_drinks[id] = drink
 		menu += "[id] [reagent.name]"
 	situation += "Drinks you can make: [menu.Join(", ")]."
-	if(!find_container(/obj/item/reagent_containers/cup/glass/drinkingglass))
+	if(!find_container(/obj/item/reagent_containers/cup/glass/drinkingglass) && !find_glass_vendor())
 		situation += "There are no clean glasses around."
 
 /datum/component/llm_npc/bartender/make_steps(list/raw_step)
 	if(raw_step["do"] != "mix")
 		return ..()
-	return plan_drink(raw_step["target"])
+	var/drink_id = raw_step["target"]
+	var/customer_id = raw_step["item"]
+	if(!find_drink(drink_id))
+		drink_id = raw_step["item"]
+		customer_id = raw_step["target"]
+	var/list/steps = plan_drink(find_drink(drink_id), drink_id)
+	var/mob/living/customer = find_atom(customer_id)
+	if(length(steps) && isliving(customer) && customer != parent)
+		steps += list(make_step("give", customer, find_atom(drink_id)))
+	return steps
 
 /datum/component/llm_npc/bartender/do_step(action, atom/target, obj/item/item)
 	switch(action)
@@ -46,6 +58,11 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 			return dispense(target, item)
 		if("pour")
 			return pour(item, target)
+		if("vend")
+			return vend_glass(target)
+		if("mix")
+			plan.Insert(1, plan_drink(current_step["drink"], allow_vend = FALSE))
+			return TRUE
 	return ..()
 
 /datum/component/llm_npc/bartender/proc/recipes()
@@ -70,6 +87,8 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 	)
 	if(reagent_type in generic_drinks)
 		return FALSE
+	if(reagent_type == /datum/reagent/water)
+		return TRUE
 	return ispath(reagent_type, /datum/reagent/consumable/drink) || ispath(reagent_type, /datum/reagent/consumable/ethanol)
 
 /datum/component/llm_npc/bartender/proc/add_ingredients(reagent_type, amount, list/available, list/ingredients, depth)
@@ -152,29 +171,56 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 			best = container
 	return best
 
-/datum/component/llm_npc/bartender/proc/plan_drink(drink_id)
-	var/drink = find_drink(drink_id)
+/datum/component/llm_npc/bartender/proc/find_glass_vendor()
+	var/mob/living/npc = parent
+	for(var/obj/machinery/vending/vendor in range(BARTENDER_BAR_RANGE, npc))
+		if(vendor.is_operational() && glass_record(vendor))
+			return vendor
+
+/datum/component/llm_npc/bartender/proc/glass_record(obj/machinery/vending/vendor)
+	for(var/datum/data/vending_product/record as anything in vendor.product_records)
+		if(record.amount && ispath(record.product_path, /obj/item/reagent_containers/cup/glass/drinkingglass))
+			return record
+
+/datum/component/llm_npc/bartender/proc/vend_glass(obj/machinery/vending/vendor)
+	var/mob/living/npc = parent
+	if(!istype(vendor) || !vendor.vend_ready || !free_active_hand())
+		return FALSE
+	var/datum/data/vending_product/record = glass_record(vendor)
+	if(!record)
+		return FALSE
+	vendor.vend(record, npc)
+	return TRUE
+
+/datum/component/llm_npc/bartender/proc/plan_drink(drink, drink_id, allow_vend = TRUE)
 	if(!drink)
-		remember("(there is no such drink on your menu)")
+		fail_plan("(there is no such drink on your menu)")
 		return list()
 	var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
 	var/list/dispensers = find_dispensers()
 	var/list/available = available_reagents(dispensers)
 	var/list/ingredients = list()
 	if(!add_ingredients(drink, BARTENDER_DRINK_VOLUME, available, ingredients, 0))
-		remember("(you cannot make [reagent.name] here)")
+		fail_plan("(you cannot make [reagent.name] here)")
 		return list()
 	var/obj/item/reagent_containers/glass = find_container(/obj/item/reagent_containers/cup/glass/drinkingglass)
 	if(!glass)
-		remember("(there is no clean glass for [reagent.name])")
+		var/obj/machinery/vending/vendor = allow_vend && find_glass_vendor()
+		if(vendor)
+			return list(
+				list("do" = "vend", "target" = WEAKREF(vendor)),
+				list("do" = "mix", "drink" = drink),
+			)
+		fail_plan("(there is no clean glass for [reagent.name])")
 		return list()
 	var/obj/item/reagent_containers/shaker
 	if(needs_shaking(drink, available, 0))
 		shaker = find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
 		if(!shaker)
-			remember("(there is no shaker to make [reagent.name])")
+			fail_plan("(there is no shaker to make [reagent.name])")
 			return list()
-	known_atoms[drink_id] = WEAKREF(glass)
+	if(drink_id)
+		known_atoms[drink_id] = WEAKREF(glass)
 
 	var/obj/item/reagent_containers/mixer = shaker || glass
 	var/list/steps = list()

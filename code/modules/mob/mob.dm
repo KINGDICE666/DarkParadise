@@ -236,6 +236,7 @@ GAME_VERB_PROC(/mob, Cell, "Cell", ADMIN_CATEGORY_DEBUG)
 
 	for(var/mob/mob in hearers)
 		if(!mob.client)
+			SEND_SIGNAL(mob, COMSIG_MOB_SAW_MESSAGE, src, message)
 			continue
 
 		//This entire if/else chain could be in two lines but isn't for readibilties sake.

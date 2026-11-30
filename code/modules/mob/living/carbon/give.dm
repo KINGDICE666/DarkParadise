@@ -175,6 +175,10 @@ GAME_VERB_CONTEXT_RANGE(/mob/living/carbon, give, "Передать", VERB_NO_DE
 		to_chat(user, span_warning("Подойдите ближе к [receiver] для передачи [item.declent_ru(GENITIVE)]."))
 		return
 	if(!receiver.client)
+		if(SEND_SIGNAL(receiver, COMSIG_CARBON_ITEM_OFFERED, user, item) & COMPONENT_ITEM_OFFER_ACCEPTED)
+			item_offered = TRUE
+			qdel(src)
+			return
 		to_chat(user, span_warning("Вы предлагаете [item.declent_ru(ACCUSATIVE)] [receiver], но реакции нет..."))
 		return
 	// We use UID() here so that the receiver can have more then one give request at one time.

@@ -103,3 +103,6 @@
 #define COMSIG_HUMAN_FORCESAY "human_forcesay"
 
 #define COMSIG_HUMAN_UNARMED_ATTACK "human_unarmed_attack"
+
+#define COMSIG_CARBON_ITEM_OFFERED "carbon_item_offered"
+	#define COMPONENT_ITEM_OFFER_ACCEPTED (1<<0)
