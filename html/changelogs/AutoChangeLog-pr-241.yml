@@ -1,4 +1,0 @@
-author: "KINGDICE666"
-delete-after: True
-changes:
-  - bugfix: "Исправлено сохранение настроек при выходе. (PR #241)"
