@@ -1642,9 +1642,11 @@
 /mob/living/simple_animal/hostile/pve/boss/broodmother
 	name = "brood mother"
 	desc = "Раздувшаяся матка тумана. Из её брюха непрерывно лезут летучие твари."
-	icon = 'icons/mob/lavaland/lavaland_elites.dmi'
-	icon_state = "broodmother"
-	icon_living = "broodmother"
+	icon = 'icons/mob/pve/brood_mother.dmi'
+	icon_state = "brood_mother"
+	icon_living = "brood_mother"
+	pixel_x = -16
+	base_pixel_x = -16
 	melee_damage_lower = 20
 	melee_damage_upper = 20
 	move_to_delay = 5
@@ -1670,7 +1672,7 @@
 /mob/living/simple_animal/hostile/pve/boss/legionnaire
 	name = "legionnaire"
 	desc = "Костяной исполин. Разгоняется и сметает всё на своём пути."
-	icon = 'icons/mob/lavaland/lavaland_elites.dmi'
+	icon = 'icons/mob/pve/legionnaire.dmi'
 	icon_state = "legionnaire"
 	icon_living = "legionnaire"
 	maxHealth = 1600
@@ -1699,10 +1701,10 @@
 
 /mob/living/simple_animal/hostile/pve/boss/herald
 	name = "herald"
-	desc = "Вестник тумана. Обрушивает на защитников град кровавых снарядов."
-	icon = 'icons/mob/lavaland/lavaland_elites.dmi'
-	icon_state = "herald"
-	icon_living = "herald"
+	desc = "Вестник тумана. Обрушивает на защитников град кровавых снарядов, а между залпами прячется за мерцающим щитом."
+	icon = 'icons/mob/pve/flesh_prophet.dmi'
+	icon_state = "flesh_prophet"
+	icon_living = "flesh_prophet"
 	maxHealth = 2200
 	health = 2200
 	melee_damage_lower = 15
@@ -1718,6 +1720,10 @@
 	retreat_distance = 3
 	minimum_distance = 5
 	ability_cooldown_time = 6 SECONDS
+	var/shielded = FALSE
+	var/shield_next = FALSE
+	var/shield_duration = 4 SECONDS
+	var/shield_damage_mod = 0.25
 
 /mob/living/simple_animal/hostile/pve/boss/herald/get_ru_names()
 	return alist(
@@ -1730,7 +1736,31 @@
 	)
 
 /mob/living/simple_animal/hostile/pve/boss/herald/use_ability()
+	shield_next = !shield_next
+	if(shield_next && !shielded)
+		raise_shield()
+		return
 	radial_volley(/obj/projectile/pve_enemy/bolt, 16)
+
+/mob/living/simple_animal/hostile/pve/boss/herald/proc/raise_shield()
+	shielded = TRUE
+	icon_living = "flesh_prophet_shield"
+	icon_state = icon_living
+	visible_message(span_danger("[DECLENT_RU_CAP(src, NOMINATIVE)] укрывается мерцающим щитом!"))
+	playsound(src, 'sound/magic/charge.ogg', 60, TRUE)
+	addtimer(CALLBACK(src, PROC_REF(drop_shield)), shield_duration)
+
+/mob/living/simple_animal/hostile/pve/boss/herald/proc/drop_shield()
+	if(QDELETED(src) || !shielded)
+		return
+	shielded = FALSE
+	icon_living = initial(icon_living)
+	icon_state = icon_living
+
+/mob/living/simple_animal/hostile/pve/boss/herald/adjustHealth(amount = 0, updating_health = TRUE, blocked = 0, damage_type = BRUTE, forced = FALSE)
+	if(shielded && amount > 0 && !forced)
+		amount *= shield_damage_mod
+	return ..()
 
 /mob/living/simple_animal/hostile/pve/boss/devourer
 	name = "fog devourer"

@@ -42,8 +42,10 @@
 /obj/structure/pve_nest_heart
 	name = "nest heart"
 	desc = "Сердце гнезда, из которого сочится туман и выползают твари. Пока идут обычные волны, его укрывает непробиваемая пелена."
-	icon = 'icons/obj/hand_of_god_structures.dmi'
-	icon_state = "nexus-red"
+	icon = 'icons/obj/pve/boss_heart.dmi'
+	icon_state = "boss_heart"
+	pixel_x = -32
+	pixel_y = -32
 	anchored = TRUE
 	density = TRUE
 	max_integrity = PVE_HEART_BASE_INTEGRITY
