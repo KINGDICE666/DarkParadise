@@ -127,13 +127,32 @@
 			log_and_message_admins("has removed the LLM brain from [key_name(src)]")
 			return
 
-		var/persona = tgui_input_text(usr, "Who is this character? Job, personality, manner of speech.", "LLM Brain", max_length = MAX_MESSAGE_LEN, multiline = TRUE)
+		var/static/list/roles = list("Free", "Keeps to this area", "Bartender")
+		var/role = tgui_input_list(usr, "What does this character do?", "LLM Brain", roles)
+		if(!role || QDELETED(src))
+			return
+		var/default_persona = role == "Bartender" ? "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт." : ""
+		var/persona = tgui_input_text(usr, "Who is this character? Job, personality, manner of speech.", "LLM Brain", default_persona, max_length = MAX_MESSAGE_LEN, multiline = TRUE)
 		if(!persona || QDELETED(src))
 			return
-		if(!AddComponent(/datum/component/llm_npc, persona))
+		if(role == "Bartender" && ishuman(src) && tgui_alert(usr, "Dress them as a bartender and give a shotgun?", "LLM Brain", list("Yes", "No")) == "Yes")
+			var/mob/living/carbon/human/bartender = src
+			bartender.equipOutfit(/datum/outfit/job/bartender)
+			var/obj/item/gun/projectile/revolver/doublebarrel/shotgun = new(bartender.loc)
+			if(!bartender.equip_to_slot_if_possible(shotgun, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+				bartender.put_in_hands(shotgun)
+		var/added
+		switch(role)
+			if("Bartender")
+				added = AddComponent(/datum/component/llm_npc/bartender, persona)
+			if("Keeps to this area")
+				added = AddComponent(/datum/component/llm_npc, persona, get_area(src))
+			else
+				added = AddComponent(/datum/component/llm_npc, persona)
+		if(!added)
 			to_chat(usr, "This mob can't have an LLM brain.", confidential = TRUE)
 			return
-		log_and_message_admins("has given [key_name(src)] an LLM brain: [persona]")
+		log_and_message_admins("has given [key_name(src)] an LLM brain ([role]): [persona]")
 
 	if(href_list[VV_HK_BUILDMODE])
 		if(!check_rights(R_BUILDMODE))
