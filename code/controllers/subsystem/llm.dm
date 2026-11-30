@@ -14,16 +14,22 @@ SUBSYSTEM_DEF(llm)
 		return FALSE
 	return requests_this_round < CONFIG_GET(number/llm_round_request_limit)
 
+#define CLOUDFLARE_GLM_FLASH_MODEL "@cf/zai-org/glm-4.7-flash"
+
 /datum/controller/subsystem/llm/proc/request_reply(list/messages, datum/component/llm_npc/requester)
 	if(!can_request())
 		return FALSE
 
-	var/list/body = list(
-		"model" = CONFIG_GET(string/llm_model),
-		"messages" = messages,
-		"max_tokens" = CONFIG_GET(number/llm_max_tokens),
-		"reasoning" = list("enabled" = FALSE),
-	)
+	var/model = CONFIG_GET(string/llm_model)
+	var/reasoning_options = {""reasoning":{"enabled":false}"}
+	if(model == CLOUDFLARE_GLM_FLASH_MODEL)
+		reasoning_options = {""chat_template_kwargs":{"enable_thinking":false}"}
+	var/body = {"{
+		"model": [json_encode(model)],
+		"messages": [json_encode(messages)],
+		"max_tokens": [CONFIG_GET(number/llm_max_tokens)],
+		[reasoning_options]
+	}"}
 	var/list/headers = list(
 		"Authorization" = "Bearer [CONFIG_GET(string/llm_api_key)]",
 		"Content-Type" = "application/json",
@@ -31,8 +37,10 @@ SUBSYSTEM_DEF(llm)
 
 	requests_this_round++
 	pending_requests++
-	SShttp.create_async_request(RUSTG_HTTP_METHOD_POST, CONFIG_GET(string/llm_api_url), json_encode(body), headers, CALLBACK(src, PROC_REF(on_response), WEAKREF(requester)), sensitive = TRUE)
+	SShttp.create_async_request(RUSTG_HTTP_METHOD_POST, CONFIG_GET(string/llm_api_url), body, headers, CALLBACK(src, PROC_REF(on_response), WEAKREF(requester)), sensitive = TRUE)
 	return TRUE
+
+#undef CLOUDFLARE_GLM_FLASH_MODEL
 
 /datum/controller/subsystem/llm/proc/on_response(datum/weakref/requester_ref, datum/http_response/response)
 	pending_requests--

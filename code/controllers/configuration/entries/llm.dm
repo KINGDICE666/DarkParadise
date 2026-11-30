@@ -9,7 +9,7 @@
 	protection = CONFIG_ENTRY_LOCKED | CONFIG_ENTRY_HIDDEN
 
 /datum/config_entry/string/llm_model
-	default = "z-ai/glm-5.3-flash:free"
+	default = "openrouter/free"
 
 /datum/config_entry/number/llm_max_tokens
 	default = 400

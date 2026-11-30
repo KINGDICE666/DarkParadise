@@ -441,7 +441,10 @@ TOPIC_FILTERING_WHITELIST 127.0.0.1
 #LLM_ENABLED
 #LLM_API_KEY sk-or-mykey
 #LLM_API_URL https://openrouter.ai/api/v1/chat/completions
-#LLM_MODEL z-ai/glm-5.3-flash:free
+#LLM_MODEL openrouter/free
+## For Cloudflare Workers AI, use a Workers AI API token and the following URL and model.
+#LLM_API_URL https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1/chat/completions
+#LLM_MODEL @cf/zai-org/glm-4.7-flash
 #LLM_MAX_TOKENS 400
 ## Requests per round across all NPCs; 0 disables requests
 #LLM_ROUND_REQUEST_LIMIT 2000
