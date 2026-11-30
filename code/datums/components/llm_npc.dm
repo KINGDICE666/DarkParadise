@@ -28,6 +28,12 @@
 #define LLM_NPC_NEARBY "nearby"
 #define LLM_NPC_OVERHEARD "overheard"
 #define LLM_NPC_RADIO "radio, to you"
+#define LLM_NPC_MAX_FOLLOWUPS 3
+#define LLM_NPC_PANEL_LENGTH 1500
+#define LLM_NPC_PANEL_TEXT 60
+#define LLM_NPC_PANEL_DEPTH 4
+#define LLM_NPC_PANEL_ITEMS 20
+#define LLM_NPC_UI_ACTIONS_FILE "strings/llm_npc_ui_actions.json"
 
 /datum/component/llm_npc
 	var/persona
@@ -48,6 +54,8 @@
 	var/list/notes = list()
 	var/report_failures = FALSE
 	var/failure_reported = FALSE
+	var/datum/weakref/inspected_ref
+	var/followups = 0
 	var/unanswered = FALSE
 	var/waiting_reply = FALSE
 	var/acting = FALSE
@@ -101,6 +109,13 @@
 		partner_ref = WEAKREF(speaker)
 		partner_until = world.time + LLM_NPC_PARTNER_TIME
 	failure_reported = FALSE
+	followups = 0
+	poke()
+
+/datum/component/llm_npc/proc/follow_up()
+	if(followups >= LLM_NPC_MAX_FOLLOWUPS)
+		return
+	followups++
 	poke()
 
 /datum/component/llm_npc/proc/poke(delay = LLM_NPC_REPLY_DELAY)
@@ -229,6 +244,7 @@
 /datum/component/llm_npc/proc/build_messages()
 	var/static/system_prompt
 	if(!system_prompt)
+		var/list/operate_example = list("do" = "operate", "target" = "o3", "button" = "vend", "params" = list("ref" = "1234"))
 		var/list/example = list(
 			"thought" = "Ivan asks me for the screwdriver, I hand it to him",
 			"say" = "Сейчас принесу.",
@@ -260,6 +276,9 @@ activate target=item: use the item by itself (turn on a flashlight, open a box, 
 stash target=item: put it away into your pocket or bag.
 pull target=person or object: start pulling it.
 point target=anything: point at it.
+inspect target=anything: look at it closely: read it, see its state and the buttons of its control panel.
+operate target=machine button=name params=object: press a button on the control panel of a machine you have looked at. Put the values the button needs into params, using the exact id or ref values from the panel state, for example [json_encode(operate_example)].
+To use a machine, first inspect it: you get another turn to press its buttons once you see the panel. After pressing buttons, finish the job yourself, for example take out what you made or eject your container.
 shoot target=person: shoot them with your gun until they fall, reloading by yourself. Only against someone who attacks you or others, never for words alone.
 
 You walk up to things and pick up the needed items by yourself, so steps like "go" or "take" before another step are not needed. Items inside your bags are taken directly by their own id, never take the bag itself for that.
@@ -356,6 +375,12 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			state = thing.density ? "closed, " : "open, "
 		lines += "[list_atom(thing, "o")] ([state][describe_distance(thing)])"
 	situation += "Objects around: [length(lines) ? lines.Join(", ") : "none"]."
+
+	var/atom/inspected = inspected_ref?.resolve()
+	if(inspected && get_dist(npc, inspected) <= LLM_NPC_SCAN_RANGE)
+		situation += "You looked closely at [id_of(inspected) || inspected.declent_ru(NOMINATIVE)]: [describe_panel(inspected)]"
+	else
+		inspected_ref = null
 
 	var/mob/living/leader = leader_ref?.resolve()
 	situation += leader ? "You are following [leader.name]." : "You are not following anyone."
@@ -515,13 +540,20 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	next_step()
 
 /datum/component/llm_npc/proc/make_steps(list/raw_step)
+	if(raw_step["do"] == "operate")
+		var/atom/machine = find_atom(raw_step["target"])
+		var/button = raw_step["button"]
+		var/list/params = raw_step["params"]
+		if(!machine || !istext(button))
+			return list()
+		return list(list("do" = "operate", "target" = WEAKREF(machine), "button" = button, "params" = islist(params) ? params : list()))
 	var/list/step = make_step(raw_step["do"], find_atom(raw_step["target"]), find_atom(raw_step["item"]))
 	if(step)
 		return list(step)
 	return list()
 
 /datum/component/llm_npc/proc/make_step(action, atom/target, atom/item)
-	var/static/list/known_actions = list("stop", "follow", "go", "take", "drop", "give", "wear", "use", "put", "activate", "stash", "pull", "point", "shoot")
+	var/static/list/known_actions = list("stop", "follow", "go", "take", "drop", "give", "wear", "use", "put", "activate", "stash", "pull", "point", "shoot", "inspect")
 	if(!(action in known_actions))
 		return
 	switch(action)
@@ -549,7 +581,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			if(item == target || (target == parent && isitem(tool) && tool.force))
 				action = "activate"
 				target = null
-		if("follow", "go", "pull", "point")
+		if("follow", "go", "pull", "point", "inspect")
 			item = null
 
 	if(!isitem(item))
@@ -633,6 +665,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/mob/living/npc = parent
 	switch(action)
 		if("go")
+			if(length(panel_buttons(target)))
+				inspected_ref = WEAKREF(target)
+				follow_up()
 			return TRUE
 		if("take")
 			if(!isitem(target))
@@ -672,6 +707,12 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return item.equip_to_best_slot(npc)
 		if("shoot")
 			return shoot(target, item)
+		if("inspect")
+			inspected_ref = WEAKREF(target)
+			follow_up()
+			return TRUE
+		if("operate")
+			return operate(target, current_step["button"], current_step["params"])
 		if("activate")
 			if(!hold_in_active_hand(item))
 				return FALSE
@@ -682,6 +723,132 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if("point")
 			return npc.run_pointed(target)
 	return FALSE
+
+/datum/component/llm_npc/proc/panel_buttons(atom/machine)
+	var/static/list/catalog
+	if(!catalog)
+		catalog = json_decode(file2text(LLM_NPC_UI_ACTIONS_FILE)) || list()
+	. = list()
+	var/static/list/cosmetic_buttons = list("select_colors", "toggle_voice", "set_container_style", "clear_container_style", "set_sprite_style")
+	for(var/path = machine.type; path; path = type2parent(path))
+		var/list/actions = catalog["[path]"]
+		for(var/button in actions)
+			if(!(button in .) && !(button in cosmetic_buttons))
+				.[button] = actions[button]
+
+/datum/component/llm_npc/proc/panel_data(atom/machine)
+	. = list()
+	try
+		var/list/live_data = machine.ui_data(parent)
+		var/list/static_data = machine.ui_static_data(parent)
+		for(var/key in live_data)
+			.[key] = live_data[key]
+		for(var/key in static_data)
+			.[key] = static_data[key]
+	catch(var/exception/error)
+		log_debug("LLM NPC [parent] could not read the panel of [machine]: [error]")
+
+/datum/component/llm_npc/proc/panel_choices(value, list/choices)
+	if(!islist(value))
+		return
+	var/static/list/id_keys = list("id", "ref", "uid", "index")
+	var/static/list/name_keys = list("name", "title", "short_name")
+	var/list/data = value
+	var/choice_id
+	for(var/key in data)
+		if(!istext(key) || isnull(data[key]))
+			panel_choices(key, choices)
+			continue
+		if((key in id_keys) && (istext(data[key]) || isnum(data[key])))
+			choice_id = "[data[key]]"
+			continue
+		panel_choices(data[key], choices)
+	if(!choice_id)
+		return
+	choices[lowertext(choice_id)] = choice_id
+	for(var/key in name_keys)
+		if(istext(data[key]))
+			choices[lowertext(data[key])] = choice_id
+
+/datum/component/llm_npc/proc/fix_params(atom/machine, list/params)
+	var/list/choices = list()
+	panel_choices(panel_data(machine), choices)
+	for(var/key in params)
+		var/value = params[key]
+		if(!istext(value))
+			continue
+		var/wanted = lowertext(value)
+		if(choices[wanted])
+			params[key] = choices[wanted]
+			continue
+		var/suffix = "/[wanted]"
+		for(var/choice in choices)
+			if(copytext(choice, -length(suffix)) == suffix)
+				params[key] = choices[choice]
+				break
+
+/datum/component/llm_npc/proc/describe_panel(atom/machine)
+	var/mob/living/npc = parent
+	var/list/parts = list()
+	var/list/examined = machine.examine(npc)
+	if(length(examined))
+		parts += html_decode(STRIP_HTML_FULL(jointext(examined, " "), LLM_NPC_PANEL_LENGTH))
+	var/list/buttons = panel_buttons(machine)
+	if(length(buttons))
+		var/list/button_lines = list()
+		for(var/button in buttons)
+			var/list/needs = buttons[button]
+			button_lines += length(needs) ? "[button]([needs.Join(", ")])" : button
+		parts += "Panel buttons: [button_lines.Join(", ")]"
+		var/state = compact(panel_data(machine), 0)
+		if(state)
+			parts += "Panel state: [state]"
+	return copytext_char(parts.Join(". "), 1, LLM_NPC_PANEL_LENGTH)
+
+/datum/component/llm_npc/proc/compact(value, depth)
+	if(isnum(value))
+		return "[value]"
+	if(istext(value))
+		return copytext_char(value, 1, LLM_NPC_PANEL_TEXT)
+	if(!islist(value) || depth >= LLM_NPC_PANEL_DEPTH)
+		return
+	var/static/list/skipped_keys = list("icon", "icon_state", "image", "img", "color", "colour", "reagentColor", "theme", "sprite", "asset", "path", "categories", "category", "ad", "desc", "description", "short_name", "colorable", "tooltip", "commands")
+	var/list/data = value
+	var/list/parts = list()
+	for(var/key in data)
+		if(length(parts) >= LLM_NPC_PANEL_ITEMS)
+			parts += "..."
+			break
+		var/inner
+		if(istext(key) && !isnull(data[key]))
+			if(key in skipped_keys)
+				continue
+			inner = compact(data[key], depth + 1)
+			if(!isnull(inner))
+				parts += "[key]: [inner]"
+			continue
+		inner = compact(key, depth + 1)
+		if(!isnull(inner))
+			parts += inner
+	return length(parts) ? "{[parts.Join("; ")]}" : null
+
+/datum/component/llm_npc/proc/operate(atom/machine, button, list/params)
+	var/mob/living/npc = parent
+	if(!(button in panel_buttons(machine)))
+		remember("([npc] found no button [button] on [machine.declent_ru(PREPOSITIONAL)])")
+		return FALSE
+	fix_params(machine, params)
+	var/datum/tgui/panel = new(npc, machine, "llm_npc")
+	panel.status = UI_INTERACTIVE
+	try
+		machine.ui_act(button, params, panel, panel.state)
+	catch(var/exception/error)
+		log_debug("LLM NPC [npc] failed to press [button] on [machine]: [error]")
+	qdel(panel)
+	SStgui.update_uis(machine)
+	inspected_ref = WEAKREF(machine)
+	follow_up()
+	return TRUE
 
 /datum/component/llm_npc/proc/find_gun()
 	var/mob/living/npc = parent
@@ -991,3 +1158,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_NEARBY
 #undef LLM_NPC_OVERHEARD
 #undef LLM_NPC_RADIO
+#undef LLM_NPC_MAX_FOLLOWUPS
+#undef LLM_NPC_PANEL_LENGTH
+#undef LLM_NPC_PANEL_TEXT
+#undef LLM_NPC_PANEL_DEPTH
+#undef LLM_NPC_PANEL_ITEMS
+#undef LLM_NPC_UI_ACTIONS_FILE
