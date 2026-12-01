@@ -7,7 +7,6 @@
 #define LLM_NPC_MAX_STEPS 8
 #define LLM_NPC_REPLY_DELAY (1 SECONDS)
 #define LLM_NPC_COOLDOWN (2.5 SECONDS)
-#define LLM_NPC_REPLY_TIMEOUT (45 SECONDS)
 #define LLM_NPC_RETRY_DELAY (5 SECONDS)
 #define LLM_NPC_OWN_LINES 6
 #define LLM_NPC_STEP_DELAY (0.8 SECONDS)
@@ -64,6 +63,7 @@
 	var/unanswered = FALSE
 	var/waiting_reply = FALSE
 	var/request_started = 0
+	var/last_tokens
 	var/read_mark = 0
 	var/list/own_lines = list()
 	var/acting = FALSE
@@ -253,6 +253,8 @@
 
 /datum/component/llm_npc/proc/remember(line, own = FALSE)
 	line = copytext_char(line, 1, LLM_NPC_MAX_LINE_LENGTH)
+	if(!own && (line in memory.Copy(read_mark + 1)))
+		return
 	if(own)
 		read_mark++
 		memory.Insert(clamp(read_mark, 1, length(memory) + 1), line)
@@ -270,6 +272,10 @@
 		addtimer(CALLBACK(src, PROC_REF(think)), COOLDOWN_TIMELEFT(src, reply_cooldown), TIMER_UNIQUE)
 		return
 	if(!can_act())
+		return
+	var/paused = SSllm.pause_left()
+	if(paused)
+		addtimer(CALLBACK(src, PROC_REF(think)), max(paused, LLM_NPC_RETRY_DELAY), TIMER_UNIQUE)
 		return
 	var/list/messages = build_messages()
 	if(!SSllm.request_reply(messages, src))
@@ -528,9 +534,13 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(thing && (cmptext(thing.name, id) || cmptext(thing.declent_ru(NOMINATIVE), id)))
 			return thing
 
-/datum/component/llm_npc/proc/on_reply(reply)
+/datum/component/llm_npc/proc/on_reply(reply, retry = FALSE)
 	waiting_reply = FALSE
-	log_llm("[parent]: replied in [round((world.time - request_started) / 10, 0.1)] s: [reply ? copytext(reply, 1, 1000) : "nothing"]")
+	log_llm("[parent]: replied in [round((world.time - request_started) / 10, 0.1)] s[last_tokens ? " ([last_tokens])" : ""]: [reply ? copytext(reply, 1, 1000) : "nothing"]")
+	last_tokens = null
+	if(retry)
+		log_llm("[parent]: no provider answered in time, asking again")
+		unanswered = TRUE
 	if(reply && can_act())
 		perform(parse_decision(reply))
 	if(unanswered)
@@ -1024,11 +1034,6 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return steps
 
 /datum/component/llm_npc/process(seconds_per_tick)
-	if(waiting_reply && world.time - request_started > LLM_NPC_REPLY_TIMEOUT)
-		log_llm("[parent]: no reply for [LLM_NPC_REPLY_TIMEOUT / 10] s, asking again")
-		waiting_reply = FALSE
-		unanswered = TRUE
-		think()
 	if(!can_act() || acting || current_step || length(plan) || walk_loop || leader_ref)
 		return
 	if(!COOLDOWN_FINISHED(src, idle_cooldown) || world.time - last_activity < LLM_NPC_IDLE_AFTER)
@@ -1303,6 +1308,5 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_PANEL_ITEMS
 #undef LLM_NPC_UI_ACTIONS_FILE
 #undef LLM_NPC_STORAGE_LISTED
-#undef LLM_NPC_REPLY_TIMEOUT
 #undef LLM_NPC_RETRY_DELAY
 #undef LLM_NPC_OWN_LINES

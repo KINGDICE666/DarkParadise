@@ -445,6 +445,11 @@ TOPIC_FILTERING_WHITELIST 127.0.0.1
 ## For Cloudflare Workers AI, use a Workers AI API token and the following URL and model.
 #LLM_API_URL https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1/chat/completions
 #LLM_MODEL @cf/google/gemma-4-26b-a4b-it
+## Backup providers, tried in order when the previous one fails, answers 429 or stays silent: URL MODEL KEY
+#LLM_FALLBACK https://api.neuralgate.ru/v1/chat/completions google/gemma-4-26b-a4b-it ng-proj-mykey
+#LLM_FALLBACK https://api.cloudflare.com/client/v4/accounts/<OTHER_ACCOUNT_ID>/ai/v1/chat/completions @cf/google/gemma-4-26b-a4b-it mytoken
+## Seconds to wait for a provider before switching to the next one
+#LLM_PROVIDER_TIMEOUT 20
 #LLM_MAX_TOKENS 400
 ## Requests per round across all NPCs; 0 disables requests
 #LLM_ROUND_REQUEST_LIMIT 2000

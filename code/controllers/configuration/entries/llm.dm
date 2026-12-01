@@ -11,6 +11,13 @@
 /datum/config_entry/string/llm_model
 	default = "openrouter/free"
 
+/datum/config_entry/str_list/llm_fallback
+	protection = CONFIG_ENTRY_LOCKED | CONFIG_ENTRY_HIDDEN
+
+/datum/config_entry/number/llm_provider_timeout
+	default = 20
+	min_val = 1
+
 /datum/config_entry/number/llm_max_tokens
 	default = 400
 	min_val = 1
