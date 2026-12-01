@@ -176,6 +176,8 @@ SUBSYSTEM_DEF(llm)
 		source_info += ", [usage["prompt_tokens"]]+[usage["completion_tokens"]] tokens"
 		prompt_tokens_this_round += text2num("[usage["prompt_tokens"]]") || 0
 		reply_tokens_this_round += text2num("[usage["completion_tokens"]]") || 0
+	if(istext(data["id"]))
+		source_info += ", [data["id"]]"
 
 	var/list/choices = data["choices"]
 	if(!length(choices))
