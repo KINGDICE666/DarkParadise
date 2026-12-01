@@ -1245,34 +1245,38 @@
 	flags_inv = HIDEGLOVES|HIDEHEADSETS|HIDENAME|HIDEHAIR
 
 // SetLodaut.dmi sprites from https://github.com/SpaceStation220/Primera/pull/172 (artist uncredited, CC BY-SA 3.0).
-/obj/item/clothing/suit/primera_mascot
-	abstract_type = /obj/item/clothing/suit/primera_mascot
+/obj/item/clothing/suit/mascot
+	abstract_type = /obj/item/clothing/suit/mascot
+	icon = 'icons/obj/clothing/mascot_costumes.dmi'
+	lefthand_file = 'icons/mob/inhands/mascot_costumes_lefthand.dmi'
+	righthand_file = 'icons/mob/inhands/mascot_costumes_righthand.dmi'
+	onmob_sheets = list(ITEM_SLOT_CLOTH_OUTER_STRING = 'icons/obj/clothing/mascot_costumes.dmi')
+	sprite_sheets = list(
+		SPECIES_DRASK = 'icons/obj/clothing/mascot_costumes.dmi',
+		SPECIES_RESOMI = 'icons/obj/clothing/mascot_costumes.dmi',
+		SPECIES_TAJARAN = 'icons/obj/clothing/mascot_costumes.dmi',
+		SPECIES_VOX = 'icons/obj/clothing/mascot_costumes.dmi',
+		SPECIES_VULPKANIN = 'icons/obj/clothing/mascot_costumes.dmi',
+	)
 	body_parts_covered = HEAD|UPPER_TORSO|LOWER_TORSO|ARMS|LEGS|HANDS|FEET
-	flags_inv = HIDEJUMPSUIT|HIDESHOES|HIDEGLOVES|HIDE_ALL_HAIR
+	flags_inv = HIDEJUMPSUIT|HIDESHOES|HIDEGLOVES
 	allowed = list()
 
-/obj/item/clothing/suit/primera_mascot/build_worn_icon(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
+/obj/item/clothing/suit/mascot/build_worn_icon(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
 	if(!isinhands && default_layer == SUIT_LAYER)
 		default_layer = HEAD_LAYER + 0.5
+		if(!override_state)
+			override_state = "[icon_state]_worn"
+			var/mob/living/carbon/wearer = loc
+			if(istype(wearer) && sprite_sheets[wearer.dna?.species.name])
+				override_state += "_[wearer.dna.species.name]"
 	return ..(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
 
 /obj/item/clothing/suit/patrick_mascot
-	parent_type = /obj/item/clothing/suit/primera_mascot
+	parent_type = /obj/item/clothing/suit/mascot
 	name = "patrick mascot costume"
 	desc = "Ростовой костюм Патрика, розовой морской звезды в зелёных шортах."
-	icon = 'icons/obj/clothing/patrick_mascot.dmi'
 	icon_state = "patrick_mascot"
-	item_state = "patrick_mascot"
-	lefthand_file = 'icons/mob/inhands/patrick_mascot_lefthand.dmi'
-	righthand_file = 'icons/mob/inhands/patrick_mascot_righthand.dmi'
-	onmob_sheets = list(ITEM_SLOT_CLOTH_OUTER_STRING = 'icons/mob/clothing/patrick_mascot.dmi')
-	sprite_sheets = list(
-		SPECIES_DRASK = 'icons/mob/clothing/species/drask/patrick_mascot.dmi',
-		SPECIES_RESOMI = 'icons/mob/clothing/species/resomi/patrick_mascot.dmi',
-		SPECIES_TAJARAN = 'icons/mob/clothing/species/tajaran/patrick_mascot.dmi',
-		SPECIES_VOX = 'icons/mob/clothing/species/vox/patrick_mascot.dmi',
-		SPECIES_VULPKANIN = 'icons/mob/clothing/species/vulpkanin/patrick_mascot.dmi',
-	)
 
 /obj/item/clothing/suit/patrick_mascot/get_ru_names()
 	return alist(
@@ -1285,22 +1289,10 @@
 	)
 
 /obj/item/clothing/suit/spongebob_mascot
-	parent_type = /obj/item/clothing/suit/primera_mascot
+	parent_type = /obj/item/clothing/suit/mascot
 	name = "spongebob mascot costume"
 	desc = "Ростовой костюм Губки Боба с большой квадратной головой и чёрными ботинками."
-	icon = 'icons/obj/clothing/spongebob_mascot.dmi'
 	icon_state = "spongebob_mascot"
-	item_state = "spongebob_mascot"
-	lefthand_file = 'icons/mob/inhands/spongebob_mascot_lefthand.dmi'
-	righthand_file = 'icons/mob/inhands/spongebob_mascot_righthand.dmi'
-	onmob_sheets = list(ITEM_SLOT_CLOTH_OUTER_STRING = 'icons/mob/clothing/spongebob_mascot.dmi')
-	sprite_sheets = list(
-		SPECIES_DRASK = 'icons/mob/clothing/species/drask/spongebob_mascot.dmi',
-		SPECIES_RESOMI = 'icons/mob/clothing/species/resomi/spongebob_mascot.dmi',
-		SPECIES_TAJARAN = 'icons/mob/clothing/species/tajaran/spongebob_mascot.dmi',
-		SPECIES_VOX = 'icons/mob/clothing/species/vox/spongebob_mascot.dmi',
-		SPECIES_VULPKANIN = 'icons/mob/clothing/species/vulpkanin/spongebob_mascot.dmi',
-	)
 
 /obj/item/clothing/suit/spongebob_mascot/get_ru_names()
 	return alist(

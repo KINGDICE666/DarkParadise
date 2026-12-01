@@ -928,9 +928,6 @@ GAME_VERB_SRC(/obj/item/clothing/under, toggle, usr, "Датчики костю�
 	. = ..()
 	setup_shielding()
 
-/obj/item/clothing/suit/proc/hides_wearer_hair()
-	return (flags_inv & HIDE_ALL_HAIR) == HIDE_ALL_HAIR
-
 /**
  * Wrapper proc to apply shielding through AddComponent().
  * Called in /obj/item/clothing/suit/Initialize().
