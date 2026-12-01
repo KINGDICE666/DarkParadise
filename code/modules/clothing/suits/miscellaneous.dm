@@ -1253,7 +1253,6 @@
 
 /obj/item/clothing/suit/primera_mascot/build_worn_icon(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
 	if(!isinhands && default_layer == SUIT_LAYER)
-		// The mascot's head covers the wearer's face while leaving headgear visible.
 		default_layer = HEAD_LAYER + 0.5
 	return ..(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
 
