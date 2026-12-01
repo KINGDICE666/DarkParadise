@@ -206,6 +206,9 @@ GLOBAL_PROTECT(log_end)
 /proc/log_runtime_summary(text)
 	WRITE_LOG(GLOB.runtime_summary_log, "[text][GLOB.log_end]")
 
+/proc/log_llm(text)
+	WRITE_LOG(GLOB.llm_log, "[text][GLOB.log_end]")
+
 /proc/log_tgui(user_or_client, text)
 	var/list/messages = list()
 	if(!user_or_client)

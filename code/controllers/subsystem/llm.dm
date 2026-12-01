@@ -48,25 +48,26 @@ SUBSYSTEM_DEF(llm)
 	var/datum/component/llm_npc/requester = requester_ref.resolve()
 	if(!requester)
 		return
-	requester.on_reply(extract_reply(response))
+	requester.on_reply(extract_reply(response, requester))
 
-/datum/controller/subsystem/llm/proc/extract_reply(datum/http_response/response)
+/datum/controller/subsystem/llm/proc/extract_reply(datum/http_response/response, datum/component/llm_npc/requester)
 	if(response.errored)
-		log_debug("LLM request failed: [response.error]")
+		log_llm("[requester.parent]: request failed: [response.error]")
 		return
 	if(response.status_code != 200)
-		log_debug("LLM request failed with HTTP [response.status_code]: [copytext(response.body, 1, 500)]")
+		log_llm("[requester.parent]: HTTP [response.status_code]: [copytext(response.body, 1, 500)]")
 		return
 
 	var/list/data
 	try
 		data = json_decode(response.body)
 	catch
-		log_debug("LLM returned malformed JSON: [copytext(response.body, 1, 500)]")
+		log_llm("[requester.parent]: malformed JSON: [copytext(response.body, 1, 500)]")
 		return
 
 	var/list/choices = data["choices"]
 	if(!length(choices))
+		log_llm("[requester.parent]: no choices: [copytext(response.body, 1, 500)]")
 		return
 	var/list/message = choices[1]["message"]
 	return message?["content"]

@@ -1,44 +1,135 @@
 #define BARTENDER_BAR_RANGE 9
 #define BARTENDER_DRINK_VOLUME 30
 #define BARTENDER_RECIPE_DEPTH 3
+#define BARTENDER_ZONE_LIMIT 150
+#define BARTENDER_WARN_GRACE (5 SECONDS)
+#define BARTENDER_RESHOOT_GRACE (2 SECONDS)
+#define BARTENDER_FORGIVE_TIME (2 MINUTES)
+#define BARTENDER_OFFENSE_MEMORY (1 MINUTES)
+#define BARTENDER_SERVED_LISTED 4
 
 /datum/component/llm_npc/bartender
 	var/list/known_drinks = list()
+	var/list/orders = list()
+	var/list/served = list()
+	var/list/staff_turfs = list()
+	var/list/intruders = list()
+	var/list/offenders = list()
+	var/guard_bar = TRUE
 
 /datum/component/llm_npc/bartender/Initialize(persona)
-	return ..(persona, get_area(parent))
+	. = ..(persona, get_area(parent))
+	if(. == COMPONENT_INCOMPATIBLE)
+		return
+	build_staff_zone()
+
+/datum/component/llm_npc/bartender/proc/build_staff_zone()
+	var/mob/living/npc = parent
+	staff_turfs = list()
+	var/turf/start = get_turf(npc)
+	if(!start || !home_area)
+		return
+	var/list/queue = list(start)
+	staff_turfs[start] = TRUE
+	var/restricted_door = FALSE
+	var/public_door = FALSE
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index]
+		index++
+		for(var/direction in GLOB.cardinal)
+			var/turf/next = get_step(current, direction)
+			if(!next || staff_turfs[next] || get_area(next) != home_area)
+				continue
+			if(!staff_passable(next))
+				for(var/obj/machinery/door/door in next)
+					if(!istype(door, /obj/machinery/door/airlock) && !istype(door, /obj/machinery/door/window))
+						continue
+					if(door.check_access_list(list()))
+						public_door = TRUE
+					else
+						restricted_door = TRUE
+				continue
+			staff_turfs[next] = TRUE
+			queue += next
+			if(length(queue) > BARTENDER_ZONE_LIMIT)
+				staff_turfs = list()
+				log_llm("[npc]: the bar has no closed counter zone, not guarding it")
+				return
+	if(!restricted_door || public_door)
+		log_llm("[npc]: [length(staff_turfs)] turfs around [start.x],[start.y] are not a staff zone (restricted door: [restricted_door], public door: [public_door]), not guarding")
+		staff_turfs = list()
+		return
+	log_llm("[npc]: guarding [length(staff_turfs)] turfs behind the counter of [home_area]")
+
+/datum/component/llm_npc/bartender/proc/staff_passable(turf/checked)
+	if(checked.density)
+		return FALSE
+	for(var/obj/thing in checked)
+		if(istype(thing, /obj/structure/table) || istype(thing, /obj/structure/window))
+			return FALSE
+		if(istype(thing, /obj/machinery/door) && !istype(thing, /obj/machinery/door/firedoor))
+			return FALSE
+		if(thing.density)
+			return FALSE
+	return TRUE
 
 /datum/component/llm_npc/bartender/role_instructions()
 	return {"
 
 You are the bartender of this bar: stay in it, serve customers and keep it tidy. Talk about drinks, recommend some and tell what they are made of; you know the recipes of every drink on your menu.
-mix target=drink id from the menu item=person: make the drink and hand it to that person. Leave item empty to keep the drink in your hand and then put it on a table with put target=table. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
+mix target=drink id from the menu item=person: make the drink and put it on the counter in front of that person, they take it themselves. Leave item empty to keep the drink in your hand. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
+Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
-You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot whoever attacks you or your customers or wrecks the bar, then tell them to get out."}
+You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind your counter without bar access or attacks you is warned and then shot automatically, you only talk about it. Shoot by yourself only someone who attacks your customers or wrecks the bar."}
 
 /datum/component/llm_npc/bartender/role_names()
 	return list("бармен")
 
 /datum/component/llm_npc/bartender/describe_role(list/situation)
 	known_drinks = list()
+	prune_orders()
 	var/list/dispensers = find_dispensers()
 	if(!length(dispensers))
 		situation += "There are no drink dispensers near you, you cannot mix drinks now."
-		return
-	var/list/available = available_reagents(dispensers)
-	var/list/menu = list()
-	for(var/drink in available | recipes())
-		if(!is_drink(drink) || !add_ingredients(drink, 1, available, list(), 0))
-			continue
-		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
-		var/id = "d[length(known_drinks) + 1]"
-		known_drinks[id] = drink
-		menu += "[id] [reagent.name]"
-	situation += "Drinks you can make: [menu.Join(", ")]."
-	if(!find_container(/obj/item/reagent_containers/cup/glass/drinkingglass) && !find_glass_vendor())
-		situation += "There are no clean glasses around."
+	else
+		var/list/available = available_reagents(dispensers)
+		var/has_shaker = !!find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
+		var/list/menu = list()
+		for(var/drink in available | recipes())
+			if(!is_drink(drink) || !add_ingredients(drink, 1, available, list(), 0))
+				continue
+			if(!has_shaker && needs_shaking(drink, available, 0))
+				continue
+			var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+			var/id = "d[length(known_drinks) + 1]"
+			known_drinks[id] = drink
+			menu += "[id] [reagent.name]"
+		situation += "Drinks you can make: [menu.Join(", ")]."
+		if(!has_shaker)
+			situation += "You have no shaker, so you can only make drinks that need no shaking."
+		if(!find_container(/obj/item/reagent_containers/cup/glass/drinkingglass) && !find_glass_vendor())
+			situation += "There are no clean glasses around."
+
+	var/list/order_lines = list()
+	for(var/list/order as anything in orders)
+		order_lines += "[order["drink"]] for [order["who"]] ([round((world.time - order["since"]) / 10)] s ago)"
+	situation += "Orders in progress, in turn: [length(order_lines) ? order_lines.Join(", ") : "none"]."
+	if(length(served))
+		var/list/served_lines = list()
+		for(var/line in served)
+			served_lines += "[line] ([DisplayTimeText(world.time - served[line], 1)] ago)"
+		situation += "Already served: [served_lines.Join(", ")]."
+	if(length(staff_turfs))
+		situation += "Only staff with bar access may stand behind your counter."
 
 /datum/component/llm_npc/bartender/make_steps(list/raw_step)
+	if(raw_step["do"] == "give")
+		var/atom/receiver = find_atom(raw_step["target"])
+		var/obj/item/drink = find_atom(raw_step["item"])
+		if(isliving(receiver) && receiver != parent && istype(drink, /obj/item/reagent_containers/cup))
+			return list(list("do" = "serve", "target" = WEAKREF(receiver), "item" = WEAKREF(drink)))
+		return ..()
 	if(raw_step["do"] != "mix")
 		return ..()
 	var/drink_id = raw_step["target"]
@@ -46,11 +137,86 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 	if(!find_drink(drink_id))
 		drink_id = raw_step["item"]
 		customer_id = raw_step["target"]
-	var/list/steps = plan_drink(find_drink(drink_id), drink_id)
+	var/drink = find_drink(drink_id)
 	var/mob/living/customer = find_atom(customer_id)
-	if(length(steps) && isliving(customer) && customer != parent)
-		steps += list(make_step("give", customer, find_atom(drink_id)))
+	if(!isliving(customer) || customer == parent)
+		customer = null
+	var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+	var/list/order = list("drink" = reagent?.name, "who" = customer?.name || "yourself", "since" = world.time)
+	var/list/steps = plan_drink(drink, drink_id, TRUE, order)
+	if(!length(steps))
+		return list()
+	if(customer)
+		steps += list(list("do" = "serve", "target" = WEAKREF(customer), "order" = order))
+	orders += list(order)
 	return steps
+
+/datum/component/llm_npc/bartender/accept_plan(list/new_plan)
+	if(guarding())
+		log_llm("[parent]: busy guarding the bar, ignoring the new plan")
+		return
+	var/list/first = new_plan[1]
+	if(first["order"] && orders_in_progress())
+		plan += new_plan
+		if(!acting && !current_step && !walk_loop)
+			next_step()
+		return
+	..()
+	prune_orders()
+
+/datum/component/llm_npc/bartender/drop_failed_plan(list/step)
+	var/list/order = step["order"]
+	if(!order)
+		return ..()
+	for(var/list/queued in plan.Copy())
+		if(queued["order"] == order)
+			plan -= list(queued)
+	orders -= list(order)
+
+/datum/component/llm_npc/bartender/proc/orders_in_progress()
+	if(current_step?["order"])
+		return TRUE
+	for(var/list/step in plan)
+		if(step["order"])
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/bartender/proc/guarding()
+	if(current_step?["guard"])
+		return TRUE
+	for(var/list/step in plan)
+		if(step["guard"])
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/bartender/proc/prune_orders()
+	for(var/list/order as anything in orders.Copy())
+		if(current_step?["order"] == order)
+			continue
+		var/queued = FALSE
+		for(var/list/step in plan)
+			if(step["order"] == order)
+				queued = TRUE
+				break
+		if(!queued)
+			orders -= list(order)
+
+/datum/component/llm_npc/bartender/step_destination(list/step, atom/target)
+	if(step["do"] != "serve" || !isliving(target))
+		return ..()
+	var/obj/structure/table/counter = counter_for(target)
+	step["table"] = WEAKREF(counter)
+	return counter || target
+
+/datum/component/llm_npc/bartender/proc/counter_for(mob/living/customer)
+	var/mob/living/npc = parent
+	var/obj/structure/table/best
+	for(var/obj/structure/table/table in range(1, customer))
+		if(table.flipped)
+			continue
+		if(!best || get_dist(npc, table) < get_dist(npc, best))
+			best = table
+	return best
 
 /datum/component/llm_npc/bartender/do_step(action, atom/target, obj/item/item)
 	switch(action)
@@ -61,9 +227,162 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 		if("vend")
 			return vend_glass(target)
 		if("mix")
-			plan.Insert(1, plan_drink(current_step["drink"], allow_vend = FALSE))
+			plan.Insert(1, plan_drink(current_step["drink"], null, FALSE, current_step["order"]))
 			return TRUE
+		if("serve")
+			return serve(target, item)
 	return ..()
+
+/datum/component/llm_npc/bartender/proc/serve(mob/living/customer, obj/item/glass)
+	var/mob/living/npc = parent
+	var/list/order = current_step["order"]
+	if(!glass)
+		var/datum/weakref/glass_ref = order?["glass"]
+		glass = glass_ref?.resolve() || npc.get_active_hand()
+	if(!istype(glass) || !npc.is_in_hands(glass) || !isliving(customer))
+		return FALSE
+	var/datum/weakref/table_ref = current_step["table"]
+	var/obj/structure/table/counter = table_ref?.resolve()
+	if(counter && counter.IsReachableBy(npc))
+		if(!npc.transfer_item_to_loc(glass, counter.loc))
+			return FALSE
+		var/direction = get_dir(counter, customer)
+		glass.pixel_x = (direction & EAST) ? 8 : ((direction & WEST) ? -8 : 0)
+		glass.pixel_y = (direction & NORTH) ? 8 : ((direction & SOUTH) ? -8 : 0)
+		counter.item_placed(glass)
+		npc.visible_message(span_notice("[npc] став[PLUR_IT_YAT(npc)] [glass.declent_ru(ACCUSATIVE)] на стойку перед [customer.declent_ru(INSTRUMENTAL)]."))
+		finish_order(order, customer, glass, "on the counter in front of them")
+		return TRUE
+	if(!npc.Adjacent(customer) || !npc.drop_item_ground(glass))
+		return FALSE
+	customer.put_in_hands(glass)
+	finish_order(order, customer, glass, "into their hands")
+	return TRUE
+
+/datum/component/llm_npc/bartender/proc/finish_order(list/order, mob/living/customer, obj/item/glass, where)
+	if(order)
+		orders -= list(order)
+	var/line = "[order?["drink"] || glass.declent_ru(NOMINATIVE)] for [customer.name]"
+	served -= line
+	served[line] = world.time
+	while(length(served) > BARTENDER_SERVED_LISTED)
+		served.Cut(1, 2)
+	remember("(you served [glass.declent_ru(ACCUSATIVE)] to [customer.name] [where])", own = TRUE)
+
+/datum/component/llm_npc/bartender/process(seconds_per_tick)
+	guard_counter()
+	return ..()
+
+/datum/component/llm_npc/bartender/proc/guard_counter()
+	if(!guard_bar || !length(staff_turfs) || !can_act())
+		return
+	var/mob/living/npc = parent
+	if(get_area(npc) != home_area)
+		return
+	for(var/mob/living/carbon/human/someone in view(BARTENDER_BAR_RANGE, npc))
+		if(staff_turfs[get_turf(someone)] && is_intruder(someone))
+			handle_intruder(someone)
+	for(var/uid in intruders.Copy())
+		var/mob/living/someone = locateUID(uid)
+		var/list/entry = intruders[uid]
+		if(QDELETED(someone))
+			intruders -= uid
+			continue
+		if(staff_turfs[get_turf(someone)])
+			entry["out_since"] = 0
+		else if(!entry["out_since"])
+			entry["out_since"] = world.time
+		else if(world.time - entry["out_since"] > BARTENDER_FORGIVE_TIME)
+			intruders -= uid
+
+/datum/component/llm_npc/bartender/proc/is_intruder(mob/living/carbon/human/someone)
+	var/mob/living/npc = parent
+	if(someone == npc || someone.stat != CONSCIOUS || someone.body_position == LYING_DOWN)
+		return FALSE
+	if(npc.pulling == someone || leader_ref?.resolve() == someone || someone.GetComponent(/datum/component/llm_npc))
+		return FALSE
+	var/list/access = someone.get_access()
+	if(access == IGNORE_ACCESS || (islist(access) && (ACCESS_BAR in access)))
+		return FALSE
+	return TRUE
+
+/datum/component/llm_npc/bartender/proc/handle_intruder(mob/living/carbon/human/someone)
+	var/uid = someone.UID()
+	var/list/entry = intruders[uid]
+	if(!entry)
+		intruders[uid] = list("warned" = world.time, "out_since" = 0)
+		var/static/list/warnings = list(
+			"Эй! А ну вылез из-за стойки!",
+			"За стойку посторонним нельзя. Выйди, пока по-хорошему прошу.",
+			"Куда полез? Это служебная зона, марш отсюда!",
+		)
+		shout_at(someone, pick(warnings))
+		remember("([someone.name] climbed behind your bar counter, you told them to get out)", own = TRUE)
+		log_llm("[parent]: [someone] ([someone.ckey]) climbed behind the counter, warned")
+		return
+	if(world.time - entry["warned"] < (entry["shot"] ? BARTENDER_RESHOOT_GRACE : BARTENDER_WARN_GRACE))
+		return
+	if(shooting_at(someone))
+		return
+	if(!find_gun())
+		if(!entry["unarmed"])
+			entry["unarmed"] = TRUE
+			remember("([someone.name] stays behind your counter after the warning, and you have no gun)")
+			poke()
+		return
+	entry["shot"] = TRUE
+	entry["warned"] = world.time
+	var/static/list/last_words = list(
+		"Я предупреждал!",
+		"Сам напросился!",
+		"По-хорошему не понимаешь?",
+	)
+	open_fire(someone, "stayed behind your counter after the warning", pick(last_words))
+
+/datum/component/llm_npc/bartender/react_to_hostility(mob/living/hostile, damaging)
+	if(!guard_bar || !find_gun())
+		return
+	var/uid = hostile.UID()
+	var/warned = offenders[uid]
+	if(warned && world.time - warned < BARTENDER_OFFENSE_MEMORY)
+		if(!shooting_at(hostile))
+			open_fire(hostile, "kept at it after your warning", "Сам напросился!")
+		return
+	offenders[uid] = world.time
+	var/static/list/warnings = list(
+		"Руки убрал! Ещё раз — получишь дробью.",
+		"Последнее предупреждение. Ещё раз — стреляю.",
+		"Полегче! Тронешь ещё раз — пожалеешь.",
+	)
+	shout_at(hostile, pick(warnings))
+	if(damaging)
+		return
+	remember("(you warned [hostile.name] to back off)", own = TRUE)
+
+/datum/component/llm_npc/bartender/proc/shout_at(mob/living/someone, line)
+	var/mob/living/npc = parent
+	npc.face_atom(someone)
+	INVOKE_ASYNC(npc, TYPE_PROC_REF(/atom/movable, say), line)
+	remember("[npc.name]: [line]", own = TRUE)
+
+/datum/component/llm_npc/bartender/proc/shooting_at(mob/living/someone)
+	var/datum/weakref/target_ref = current_step?["target"]
+	if(current_step?["do"] == "shoot" && target_ref?.resolve() == someone)
+		return TRUE
+	for(var/list/step in plan)
+		target_ref = step["target"]
+		if(step["do"] == "shoot" && target_ref?.resolve() == someone)
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/bartender/proc/open_fire(mob/living/someone, reason, line)
+	var/obj/item/gun/gun = find_gun()
+	if(!gun)
+		return
+	shout_at(someone, line)
+	remember("([someone.name] [reason], you open fire)", own = TRUE)
+	log_llm("[parent]: opening fire at [someone] ([someone.ckey]): [reason]")
+	INVOKE_ASYNC(src, PROC_REF(interrupt_with), list(list("do" = "shoot", "target" = WEAKREF(someone), "item" = WEAKREF(gun), "guard" = TRUE)))
 
 /datum/component/llm_npc/bartender/proc/recipes()
 	var/static/list/recipes
@@ -154,6 +473,9 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 	for(var/id in known_drinks)
 		var/datum/weakref/glass_ref = known_atoms[id]
 		reserved += glass_ref?.resolve()
+	for(var/list/order as anything in orders)
+		var/datum/weakref/glass_ref = order["glass"]
+		reserved += glass_ref?.resolve()
 	for(var/obj/item/reagent_containers/container in npc.get_all_gear())
 		if(istype(container, container_type) && !(container in reserved) && (allow_used || !container.reagents.total_volume))
 			return container
@@ -192,7 +514,7 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 	vendor.vend(record, npc)
 	return TRUE
 
-/datum/component/llm_npc/bartender/proc/plan_drink(drink, drink_id, allow_vend = TRUE)
+/datum/component/llm_npc/bartender/proc/plan_drink(drink, drink_id, allow_vend = TRUE, list/order)
 	if(!drink)
 		fail_plan("(there is no such drink on your menu)")
 		return list()
@@ -208,8 +530,8 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 		var/obj/machinery/vending/vendor = allow_vend && find_glass_vendor()
 		if(vendor)
 			return list(
-				list("do" = "vend", "target" = WEAKREF(vendor)),
-				list("do" = "mix", "drink" = drink),
+				list("do" = "vend", "target" = WEAKREF(vendor), "order" = order),
+				list("do" = "mix", "drink" = drink, "order" = order),
 			)
 		fail_plan("(there is no clean glass for [reagent.name])")
 		return list()
@@ -221,6 +543,8 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 			return list()
 	if(drink_id)
 		known_atoms[drink_id] = WEAKREF(glass)
+	if(order)
+		order["glass"] = WEAKREF(glass)
 
 	var/obj/item/reagent_containers/mixer = shaker || glass
 	var/list/steps = list()
@@ -233,14 +557,14 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 					current_dispenser = dispenser
 					break
 			portion = list()
-			steps += list(list("do" = "dispense", "target" = WEAKREF(current_dispenser), "item" = WEAKREF(mixer), "reagents" = portion))
+			steps += list(list("do" = "dispense", "target" = WEAKREF(current_dispenser), "item" = WEAKREF(mixer), "reagents" = portion, "order" = order))
 		portion[ingredient] = max(1, round(ingredients[ingredient], 1))
 	var/list/first_step = steps[1]
 	first_step["empty_first"] = TRUE
 	if(shaker)
-		steps += list(list("do" = "activate", "item" = WEAKREF(shaker)))
-		steps += list(list("do" = "pour", "target" = WEAKREF(glass), "item" = WEAKREF(shaker)))
-		steps += list(list("do" = "take", "target" = WEAKREF(glass)))
+		steps += list(list("do" = "activate", "item" = WEAKREF(shaker), "order" = order))
+		steps += list(list("do" = "pour", "target" = WEAKREF(glass), "item" = WEAKREF(shaker), "order" = order))
+		steps += list(list("do" = "take", "target" = WEAKREF(glass), "order" = order))
 	return steps
 
 /datum/component/llm_npc/bartender/proc/dispense(obj/machinery/chem_dispenser/dispenser, obj/item/reagent_containers/container)
@@ -272,3 +596,9 @@ You keep a double-barreled shotgun with beanbag shells to protect the bar: shoot
 #undef BARTENDER_BAR_RANGE
 #undef BARTENDER_DRINK_VOLUME
 #undef BARTENDER_RECIPE_DEPTH
+#undef BARTENDER_ZONE_LIMIT
+#undef BARTENDER_WARN_GRACE
+#undef BARTENDER_RESHOOT_GRACE
+#undef BARTENDER_FORGIVE_TIME
+#undef BARTENDER_OFFENSE_MEMORY
+#undef BARTENDER_SERVED_LISTED
