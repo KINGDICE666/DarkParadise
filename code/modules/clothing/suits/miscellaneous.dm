@@ -1246,13 +1246,6 @@
 
 /obj/item/clothing/suit/mascot
 	abstract_type = /obj/item/clothing/suit/mascot
-	sprite_sheets = list(
-		SPECIES_DRASK = 'icons/mob/clothing/species/drask/suit.dmi',
-		SPECIES_RESOMI = DEFAULT_ICON_OUTER_SUIT,
-		SPECIES_TAJARAN = 'icons/mob/clothing/species/tajaran/suit.dmi',
-		SPECIES_VOX = 'icons/mob/clothing/species/vox/suit.dmi',
-		SPECIES_VULPKANIN = 'icons/mob/clothing/species/vulpkanin/suit.dmi',
-	)
 	body_parts_covered = HEAD|UPPER_TORSO|LOWER_TORSO|ARMS|LEGS|HANDS|FEET
 	flags_inv = HIDEJUMPSUIT|HIDESHOES|HIDEGLOVES
 	allowed = list()
@@ -1261,9 +1254,6 @@
 	if(isinhands || default_layer != SUIT_LAYER)
 		return ..()
 	default_layer = (HEAD_LAYER + OVER_MASK_LAYER) / 2
-	var/mob/living/carbon/wearer = loc
-	if(!override_state && istype(wearer) && wearer.dna?.species.name == SPECIES_RESOMI)
-		override_state = "[icon_state]_resomi"
 	return ..(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
 
 /obj/item/clothing/suit/patrick_mascot
