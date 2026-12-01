@@ -1244,7 +1244,6 @@
 	w_class = WEIGHT_CLASS_TINY
 	flags_inv = HIDEGLOVES|HIDEHEADSETS|HIDENAME|HIDEHAIR
 
-// SetLodaut.dmi sprites from https://github.com/SpaceStation220/Primera/pull/172 (artist uncredited, CC BY-SA 3.0).
 /obj/item/clothing/suit/mascot
 	abstract_type = /obj/item/clothing/suit/mascot
 	icon = 'icons/obj/clothing/mascot_costumes.dmi'
