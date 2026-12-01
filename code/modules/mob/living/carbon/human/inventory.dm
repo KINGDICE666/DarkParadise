@@ -185,6 +185,11 @@
 		(initial(suit.flags_inv_transparent) & HIDEGLOVES))
 		update_worn_gloves()
 
+	if(astype(suit, /obj/item/clothing/suit)?.hides_wearer_hair())
+		update_hair()
+		update_fhair()
+		update_head_accessory()
+
 	update_worn_oversuit()
 
 /mob/living/carbon/human/can_unEquip(obj/item/I, force = FALSE, disable_messages = TRUE, atom/newloc = null, no_move = FALSE, invdrop = TRUE, silent = TRUE)

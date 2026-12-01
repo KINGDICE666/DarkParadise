@@ -329,8 +329,7 @@ GLOBAL_LIST_EMPTY(hand_gap_filled_icons)
 	if(!head_organ || !head_organ.dna || !head_organ.ha_style)
 		return
 
-	//masks and helmets can obscure our head accessory
-	if((head && (head.flags_inv & HIDEHAIR)) || (wear_mask && (wear_mask.flags_inv & HIDEHAIR)))
+	if((head && (head.flags_inv & HIDEHAIR)) || (wear_mask && (wear_mask.flags_inv & HIDEHAIR)) || wear_suit?.hides_wearer_hair())
 		return
 
 	var/datum/sprite_accessory/head_accessory/head_accessory = SSaccessories.head_accessory_list[head_organ.ha_style]
@@ -368,7 +367,7 @@ GLOBAL_LIST_EMPTY(hand_gap_filled_icons)
 		head_organ.h_style = "Bald"
 
 	//masks and helmets can obscure our hair, unless we're a synthetic
-	if((head && (head.flags_inv & (HIDEHAIR|HIDEHEADHAIR))) || (wear_mask && (wear_mask.flags_inv & (HIDEHAIR|HIDEHEADHAIR))))
+	if((head && (head.flags_inv & (HIDEHAIR|HIDEHEADHAIR))) || (wear_mask && (wear_mask.flags_inv & (HIDEHAIR|HIDEHEADHAIR))) || wear_suit?.hides_wearer_hair())
 		return
 	if(isclothing(head) && get_species_fit(dna.species.fit_profile)?.hides_hair(head.onmob_sheets[ITEM_SLOT_HEAD_STRING], head.icon_state))
 		return
@@ -397,7 +396,7 @@ GLOBAL_LIST_EMPTY(hand_gap_filled_icons)
 		head_organ.h_style = "Bald"
 
 	//masks and helmets can obscure our facial hair, unless we're a synthetic
-	if((head && (head.flags_inv & (HIDEHAIR|HIDEFACIALHAIR))) || (wear_mask && (wear_mask.flags_inv & (HIDEHAIR|HIDEFACIALHAIR))))
+	if((head && (head.flags_inv & (HIDEHAIR|HIDEFACIALHAIR))) || (wear_mask && (wear_mask.flags_inv & (HIDEHAIR|HIDEFACIALHAIR))) || wear_suit?.hides_wearer_hair())
 		return
 
 	var/datum/sprite_accessory/facial_hair/facial_hair = SSaccessories.facial_hairstyles_list[head_organ.f_style]
