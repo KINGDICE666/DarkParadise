@@ -1263,13 +1263,14 @@
 	allowed = list()
 
 /obj/item/clothing/suit/mascot/build_worn_icon(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
-	if(!isinhands && default_layer == SUIT_LAYER)
-		default_layer = HEAD_LAYER + 0.5
-		if(!override_state)
-			override_state = "[icon_state]_worn"
-			var/mob/living/carbon/wearer = loc
-			if(istype(wearer) && sprite_sheets[wearer.dna?.species.name])
-				override_state += "_[wearer.dna.species.name]"
+	if(isinhands || default_layer != SUIT_LAYER)
+		return ..()
+	default_layer = (HEAD_LAYER + OVER_MASK_LAYER) / 2
+	if(!override_state)
+		override_state = "[icon_state]_worn"
+		var/mob/living/carbon/wearer = loc
+		if(istype(wearer) && sprite_sheets[wearer.dna?.species.name])
+			override_state += "_[wearer.dna.species.name]"
 	return ..(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
 
 /obj/item/clothing/suit/patrick_mascot
