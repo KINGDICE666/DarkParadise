@@ -6,6 +6,8 @@
 #define MUTCHK_FORCED (1<<0)
 /// Allows to modify species default genes
 #define MUTCHK_IGNORE_DEFAULT (1<<1)
+/// Applies an administrative form change without a transformation visual or delay.
+#define MUTCHK_SILENT_TRANSFORM (1<<2)
 
 // Used in preferences.
 #define DISABILITY_FLAG_NEARSIGHTED (1<<0)

@@ -90,14 +90,15 @@
  * * activate - `TRUE` for activate, `FALSE` for deactivate.
  * * update_default_status - whether to add/remove this block in/from `gene default_genes` variable.
  * * ignore_species_default - if `TRUE` gene will be always removed, even if it belongs to `species default_genes` variable.
+ * * extra_flags - additional flags for checking or applying the gene.
  *
  * Returns `TRUE` if a gene was changed, `FALSE` otherwise.
  */
-/mob/proc/force_gene_block(block, activate = FALSE, update_default_status = FALSE, ignore_species_default = FALSE)
+/mob/proc/force_gene_block(block, activate = FALSE, update_default_status = FALSE, ignore_species_default = FALSE, extra_flags = NONE)
 	return
 
-/mob/living/carbon/human/force_gene_block(block, activate = FALSE, update_default_status = FALSE, ignore_species_default = FALSE)
-	var/force_flags = MUTCHK_FORCED
+/mob/living/carbon/human/force_gene_block(block, activate = FALSE, update_default_status = FALSE, ignore_species_default = FALSE, extra_flags = NONE)
+	var/force_flags = MUTCHK_FORCED | extra_flags
 	if(ignore_species_default)
 		force_flags |= MUTCHK_IGNORE_DEFAULT
 	dna.SetSEState(block, activate)

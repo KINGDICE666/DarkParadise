@@ -4,11 +4,8 @@
 #define CUSTOM_OUTFIT_ACTION_APPLY "apply"
 #define CUSTOM_OUTFIT_ACTION_ADD_IMPLANT "add_implant"
 #define CUSTOM_OUTFIT_ACTION_REMOVE_IMPLANT "remove_implant"
-#define CUSTOM_OUTFIT_ACTION_ADD_BACKPACK_ITEM "add_backpack_item"
 #define CUSTOM_OUTFIT_ACTION_REMOVE_BACKPACK_ITEM "remove_backpack_item"
-#define CUSTOM_OUTFIT_ACTION_ADD_BELT_ITEM "add_belt_item"
 #define CUSTOM_OUTFIT_ACTION_REMOVE_BELT_ITEM "remove_belt_item"
-#define CUSTOM_OUTFIT_ACTION_ADD_STORAGE_ITEM "add_storage_item"
 #define CUSTOM_OUTFIT_ACTION_REMOVE_STORAGE_ITEM "remove_storage_item"
 #define CUSTOM_OUTFIT_ACTION_ADD_AUGMENTATION "add_augmentation"
 #define CUSTOM_OUTFIT_ACTION_REMOVE_AUGMENTATION "remove_augmentation"
@@ -39,11 +36,7 @@
 #define CUSTOM_OUTFIT_SLOT_GLASSES "glasses"
 #define CUSTOM_OUTFIT_SLOT_ID "id"
 #define CUSTOM_OUTFIT_SLOT_PDA "pda"
-#define CUSTOM_OUTFIT_SLOT_L_POCKET "l_pocket"
-#define CUSTOM_OUTFIT_SLOT_R_POCKET "r_pocket"
 #define CUSTOM_OUTFIT_SLOT_SUIT_STORE "suit_store"
-#define CUSTOM_OUTFIT_SLOT_L_HAND "l_hand"
-#define CUSTOM_OUTFIT_SLOT_R_HAND "r_hand"
 
 #define CUSTOM_OUTFIT_SIMPLE_EQUIP_SLOTS (ITEM_SLOT_CLOTH_INNER|ITEM_SLOT_CLOTH_OUTER|ITEM_SLOT_HEAD|ITEM_SLOT_MASK|ITEM_SLOT_EYES|ITEM_SLOT_FEET|ITEM_SLOT_GLOVES|ITEM_SLOT_NECK|ITEM_SLOT_BACK|ITEM_SLOT_EARS)
 
@@ -58,7 +51,11 @@
 	var/datum/outfit/edited_outfit
 	var/list/external_augmentations = list()
 	var/list/internal_augmentations = list()
-	var/list/arm_implant_sides = list()
+	var/list/arm_implants = list(BODY_ZONE_L_ARM = list(), BODY_ZONE_R_ARM = list())
+	var/list/implant_changes = list()
+	var/list/limb_changes = list()
+	var/list/organ_changes = list()
+	var/list/removed_organ_slots = list()
 	var/list/reagent_volumes = list()
 	var/list/id_card_data = null
 	var/body_dirty = FALSE
@@ -69,9 +66,11 @@
 	var/datum/custom_outfit_id_editor/id_card_editor
 	var/pending_save_json
 	var/pending_save_name
+	var/pending_save_destination
+	var/save_request_id = 0
 	var/preview_dirty = TRUE
 	var/preview_pending = FALSE
-	var/atom/movable/screen/map_view/character_preview/preview_view
+	var/preview_icon
 	// Clean dummy human used by item_fits_species for can_equip checks.
 	var/mob/living/carbon/human/check_dummy
 	var/check_dummy_species_type
@@ -180,12 +179,6 @@
 		BODY_ZONE_PRECISE_R_FOOT,
 	)
 
-	var/static/list/limb_status_options = list(
-		"Ампутировано" = CUSTOM_OUTFIT_LIMB_STATUS_AMPUTATED,
-		"Протез" = CUSTOM_OUTFIT_LIMB_STATUS_PROSTHETIC,
-		"Аугментация" = CUSTOM_OUTFIT_LIMB_STATUS_AUGMENTED,
-	)
-
 	var/static/list/no_amputate_zones = list(
 		BODY_ZONE_HEAD,
 		BODY_ZONE_CHEST,
@@ -224,15 +217,6 @@
 		CUSTOM_OUTFIT_SLOT_R_POCKET,
 	)
 
-	var/static/list/internal_organ_options = list(
-		"Глаза" = /obj/item/organ/internal/eyes/cybernetic,
-		"Уши" = /obj/item/organ/internal/ears/cybernetic,
-		"Сердце" = /obj/item/organ/internal/heart/cybernetic,
-		"Лёгкие" = /obj/item/organ/internal/lungs/cybernetic,
-		"Печень" = /obj/item/organ/internal/liver/cybernetic,
-		"Почки" = /obj/item/organ/internal/kidneys/cybernetic,
-	)
-
 	var/static/list/head_appearance_vars = list(
 		"h_style",
 		"f_style",
@@ -250,14 +234,13 @@
 	src.target_mob = target_mob
 	edited_outfit = new /datum/outfit
 	edited_outfit.name = CUSTOM_OUTFIT_DEFAULT_NAME
-	if(!ishuman(target_mob))
-		return
-	var/mob/living/carbon/human/human_target = target_mob
-	capture_current_outfit(human_target)
+	if(ishuman(target_mob))
+		var/mob/living/carbon/human/human_target = target_mob
+		capture_current_outfit(human_target)
+	draft_baseline = snapshot_draft()
 
 /datum/custom_outfit/Destroy()
 	target_mob = null
-	QDEL_NULL(preview_view)
 	QDEL_NULL(check_dummy)
 	check_dummy_species_type = null
 	fit_cache.Cut()
@@ -277,7 +260,7 @@
 	QDEL_NULL(edited_outfit)
 	LAZYCLEARLIST(external_augmentations)
 	LAZYCLEARLIST(internal_augmentations)
-	LAZYCLEARLIST(arm_implant_sides)
+	LAZYCLEARLIST(arm_implants)
 	LAZYCLEARLIST(reagent_volumes)
 	return ..()
 
@@ -297,37 +280,47 @@
 
 /datum/custom_outfit/ui_static_data(mob/user)
 	. = ..()
-	.["access_regions"] = get_accesslist_static_data(REGION_GENERAL, REGION_TAIPAN)
 	.["joblist"] = get_joblist_for_tgui()
+	.["body_catalog"] = get_body_catalog()
+	.["prosthetic_models"] = get_prosthetic_models()
 
 /datum/custom_outfit/ui_data(mob/user, datum/tgui/ui = null)
 	var/list/data = list()
 	data["outfit"] = serialize_outfit()
+	data["can_edit_id_card"] = can_edit_id_card()
 
 	data["backpack_items"] = serialize_backpack()
 	data["belt_items"] = serialize_belt()
 	data["implants"] = serialize_implants()
 	data["augmentations"] = serialize_augmentations()
+	data["organs"] = serialize_organ_slots()
+	data["available_zones"] = get_available_body_zones()
+	data["prosthetic_zones"] = get_prosthetic_zones(data["available_zones"])
+	data["body_dirty"] = body_dirty
+	data["draft_changes"] = draft_changes()
+	data["can_undo"] = !!length(draft_history)
+	data["can_fill_backpack"] = is_valid_back_item(edited_outfit.back)
+	data["can_fill_belt"] = CUSTOM_OUTFIT_IS_STORAGE_PATH(edited_outfit.belt)
+	data["inventory_catalog_page"] = inventory_catalog_page
+	data["inventory_item_limit"] = CUSTOM_OUTFIT_MAX_ITEM_COUNT
 	data["dental_reagents"] = serialize_reagents()
 	data["has_dental_implant"] = length(reagent_volumes) > 0
 	if(pending_save_json)
 		data["save_file_json"] = pending_save_json
 		data["save_file_name"] = pending_save_name
+		data["save_destination"] = pending_save_destination
+		data["save_request_id"] = save_request_id
 	if(!QDELETED(target_mob) && ishuman(target_mob))
 		var/mob/living/carbon/human/human_target = target_mob
 		data["target_name"] = human_target.name
+		data["target_species"] = human_target.dna?.species?.name
 		data["target_valid"] = TRUE
 		data["backpack_is_storage"] = !!get_back_content_storage(human_target.back)
 		if(preview_dirty)
 			if(!preview_pending)
 				preview_pending = TRUE
 				addtimer(CALLBACK(src, PROC_REF(regenerate_preview_dummy)), 1)
-		if(QDELETED(preview_view))
-			preview_view = new /atom/movable/screen/map_view/character_preview
-			preview_view.generate_view("custom_outfit_preview_[UID()]")
-		preview_view.update_body()
-		data["character_preview_view"] = preview_view.assigned_map
-		ensure_preview_view(user, ui?.window)
+		data["character_preview_icon"] = preview_icon
 	else
 		data["target_name"] = null
 		data["target_valid"] = FALSE
@@ -350,37 +343,50 @@
 			save_to_client(user)
 			. = TRUE
 
+		if("favorite_save")
+			save_to_client(user, "favorite")
+			. = TRUE
+
 		if(CUSTOM_OUTFIT_ACTION_SAVE_ACK)
-			clear_pending_save()
+			if(!params["id"] || params["id"] == save_request_id)
+				clear_pending_save()
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_APPLY)
 			apply_outfit(user)
 			. = TRUE
 
+		if("undo")
+			. = undo_draft()
+
+		if("move_item")
+			if(!move_draft_item(params["from"], params["to"], get_path_param(params)))
+				to_chat(user, span_notice("Слоты или содержимое изменились. Проверьте, можно ли переместить этот предмет."))
+			. = TRUE
+
 		if(CUSTOM_OUTFIT_ACTION_ADD_IMPLANT)
-			if(choose_implant(user))
+			var/list/snapshot = snapshot_draft()
+			if(queue_body_items(params["ids"]))
 				body_dirty = TRUE
+				remember_changed_draft(snapshot)
 			. = TRUE
 
-		if(CUSTOM_OUTFIT_ACTION_ADD_BACKPACK_ITEM)
-			if(choose_backpack_item(user))
-				backpack_dirty = TRUE
-			. = TRUE
+		if("search_inventory_catalog")
+			if(!isnum(params["request"]))
+				return FALSE
+			inventory_catalog_page = search_inventory_catalog(params["query"], params["page"], params["request"])
+			SStgui.try_update_ui(user, src, ui)
+			return TRUE
 
-		if(CUSTOM_OUTFIT_ACTION_ADD_BELT_ITEM)
-			if(choose_belt_item(user))
-				belt_dirty = TRUE
-			. = TRUE
+		if("add_inventory_items")
+			if(!add_inventory_items(params["container"], params["storage"], params["parent"], params["items"]))
+				to_chat(user, span_notice("Не удалось добавить предметы. Проверьте, что контейнер всё ещё на месте и количество не превышает лимит."))
+			SStgui.try_update_ui(user, src, ui)
+			return TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_REMOVE_BELT_ITEM)
 			if(remove_belt_item(user, get_path_param(params)))
 				belt_dirty = TRUE
-			. = TRUE
-
-		if(CUSTOM_OUTFIT_ACTION_ADD_STORAGE_ITEM)
-			if(choose_storage_item(user, params["container"], params["parent"]))
-				mark_container_dirty(params["container"])
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_REMOVE_STORAGE_ITEM)
@@ -389,12 +395,10 @@
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_REMOVE_IMPLANT)
-			var/implant_path = get_path_param(params)
-			if(implant_path && ((implant_path in edited_outfit.implants) || (implant_path in edited_outfit.cybernetic_implants)))
-				edited_outfit.implants -= implant_path
-				edited_outfit.cybernetic_implants -= implant_path
-				arm_implant_sides -= implant_path
+			var/list/snapshot = snapshot_draft()
+			if(remove_implant(get_path_param(params), params["zone"]))
 				body_dirty = TRUE
+				remember_draft(snapshot)
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_REMOVE_BACKPACK_ITEM)
@@ -403,17 +407,34 @@
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_ADD_AUGMENTATION)
-			if(choose_augmentation(user))
+			if(queue_external_augmentation(params["zone"], params["status"], params["company"]))
 				body_dirty = TRUE
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_REMOVE_AUGMENTATION)
+			var/list/snapshot = snapshot_draft()
 			if(remove_augmentation(params["zone"]))
 				body_dirty = TRUE
+				remember_draft(snapshot)
+			. = TRUE
+
+		if("set_organ_removed")
+			var/list/snapshot = snapshot_draft()
+			if(set_organ_removed(params["slot"], !!params["removed"]))
+				body_dirty = TRUE
+				remember_changed_draft(snapshot)
+			. = TRUE
+
+		if("reset_organ")
+			var/list/snapshot = snapshot_draft()
+			if(reset_internal_augmentation(params["slot"]))
+				body_dirty = TRUE
+				remember_draft(snapshot)
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_DENTAL_IMPLANT)
 			if(length(reagent_volumes))
+				remember_draft(snapshot_draft())
 				if(!QDELETED(dental_holder) && dental_holder.reagents)
 					dental_holder.reagents.clear_reagents()
 				reagent_volumes = list()
@@ -431,9 +452,7 @@
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_EDIT_ID)
-			ensure_id_card_data()
-			open_id_card_editor(user)
-			. = TRUE
+			. = open_id_card_editor(user)
 
 		if(CUSTOM_OUTFIT_ACTION_EDIT_MOD)
 			open_mod_editor(user)
@@ -442,15 +461,9 @@
 	if(. && !QDELETED(ui))
 		preview_dirty = TRUE
 		SStgui.try_update_ui(user, src, ui)
+		if(!QDELETED(id_card_editor) && (action in list(CUSTOM_OUTFIT_ACTION_LOAD_DATA, CUSTOM_OUTFIT_ACTION_APPLY, CUSTOM_OUTFIT_ACTION_CLICK, CUSTOM_OUTFIT_ACTION_CLEAR)))
+			SStgui.update_uis(id_card_editor)
 	return .
-
-/datum/custom_outfit/proc/regenerate_preview_dummy()
-	preview_pending = FALSE
-	if(QDELETED(src) || QDELETED(preview_view))
-		return
-	preview_view.rebuild_dummy(src)
-	preview_dirty = FALSE
-	SStgui.update_uis(src)
 
 /datum/custom_outfit/proc/get_path_param(list/params)
 	var/path_text = params["path"]
@@ -500,6 +513,8 @@
 		if(is_mod_part(equipped_item, human_target))
 			continue
 		edited_outfit.vars[outfit_slot] = equipped_item.type
+		if((outfit_slot in movable_inventory_slots) && isstorage(equipped_item))
+			capture_nested_contents(equipped_item, outfit_slot)
 	capture_id_card_data(human_target)
 	capture_dental(human_target)
 	capture_backpack(human_target)
@@ -818,6 +833,9 @@
 /datum/custom_outfit/proc/capture_nested_contents(obj/item/storage/parent_storage, container_key)
 	var/parent_key = "[parent_storage.type]"
 	var/list/parent_nested = nested_storage_contents[container_key]
+	if(!parent_nested)
+		parent_nested = list()
+		nested_storage_contents[container_key] = parent_nested
 	var/list/children = parent_nested[parent_key] || list()
 	for(var/obj/item/child_item in parent_storage.contents)
 		children[child_item.type] = (children[child_item.type] || 0) + 1
@@ -855,15 +873,16 @@
 
 /datum/custom_outfit/proc/capture_implants(mob/living/carbon/human/human_target)
 	for(var/obj/item/implant/implant in human_target.contents)
-		if(!(implant.type in edited_outfit.implants))
-			edited_outfit.implants += implant.type
+		if(implant.imp_in == human_target)
+			edited_outfit.implants |= implant.type
 	for(var/obj/item/organ/internal/cyberimp/cyberimp_organ in human_target.internal_organs)
-		if(!(cyberimp_organ.type in edited_outfit.cybernetic_implants))
-			edited_outfit.cybernetic_implants += cyberimp_organ.type
 		if(is_arm_cyberimp_path(cyberimp_organ.type))
-			arm_implant_sides[cyberimp_organ.type] = cyberimp_organ.parent_organ_zone
+			var/list/side_implants = arm_implants[cyberimp_organ.parent_organ_zone]
+			side_implants |= canonical_arm_implant(cyberimp_organ.type)
+		else
+			edited_outfit.cybernetic_implants |= cyberimp_organ.type
 /datum/custom_outfit/proc/capture_augmentations(mob/living/carbon/human/human_target)
-	for(var/body_zone in external_body_zones)
+	for(var/body_zone in external_body_zones & human_target.dna?.species?.has_limbs)
 		var/obj/item/organ/external/limb = human_target.get_organ(body_zone)
 		if(!limb)
 			external_augmentations[body_zone] = list(
@@ -876,10 +895,11 @@
 				"status" = limb.tough ? CUSTOM_OUTFIT_LIMB_STATUS_AUGMENTED : CUSTOM_OUTFIT_LIMB_STATUS_PROSTHETIC,
 				"company" = limb.model || CUSTOM_OUTFIT_DEFAULT_COMPANY,
 			)
+	var/list/native_organs = get_native_organ_origins()
 	for(var/obj/item/organ/internal/organ in human_target.internal_organs)
 		if(istype(organ, /obj/item/organ/internal/cyberimp))
 			continue
-		if(organ.is_robotic())
+		if(organ.is_robotic() || ((organ.type in native_organs) && organ.type != human_target.dna.species.has_organ[organ.slot]))
 			internal_augmentations[organ.type] = TRUE
 
 /datum/custom_outfit/proc/serialize_outfit()
@@ -943,8 +963,16 @@
 	. = list()
 	for(var/implant_path in edited_outfit.implants)
 		. += list(entry(implant_path))
-	for(var/cyberimp_path in edited_outfit.cybernetic_implants)
-		. += list(entry(cyberimp_path))
+	for(var/obj/item/organ/internal/cyberimp/cyberimp_path as anything in edited_outfit.cybernetic_implants)
+		var/list/item = entry(cyberimp_path)
+		item["zone"] = get_implant_zone(cyberimp_path)
+		add_cyberimplant_slot_data(item, cyberimp_path)
+		. += list(item)
+	for(var/body_zone, paths in arm_implants)
+		for(var/arm_path in paths)
+			var/list/item = entry(arm_path)
+			item["zone"] = body_zone
+			. += list(item)
 
 /datum/custom_outfit/proc/serialize_augmentations()
 	. = list()
@@ -973,6 +1001,7 @@
 		var/obj/item/organ/internal/organ_ref = organ_path
 		. += list(list(
 			"zone" = "[organ_path]",
+			"body_zone" = get_implant_zone(organ_path),
 			"zone_name" = initial(organ_ref.name),
 			"model" = null,
 			"company" = CUSTOM_OUTFIT_DEFAULT_COMPANY,
@@ -1102,30 +1131,11 @@
 	id_card.RebuildHTML()
 	human_target.sec_hud_set_ID()
 
-/datum/custom_outfit/proc/grant_access_in_region(region_id)
-	ensure_id_card_data()
-	var/list/region_accesses = get_region_accesses(region_id)
-	if(islist(region_accesses))
-		for(var/access in region_accesses)
-			if(isnum(access) && !(access in id_card_data["access"]))
-				id_card_data["access"] += access
-	return TRUE
-
-/datum/custom_outfit/proc/deny_access_in_region(region_id)
-	ensure_id_card_data()
-	var/list/region_accesses = get_region_accesses(region_id)
-	if(islist(region_accesses))
-		for(var/access in region_accesses)
-			if(isnum(access))
-				id_card_data["access"] -= access
-	return TRUE
-
-/datum/custom_outfit/proc/make_final_outfit(preserve_implants = FALSE)
+/datum/custom_outfit/proc/make_final_outfit()
 	var/datum/outfit/final_outfit = new edited_outfit.type
 	final_outfit.copy_from(edited_outfit)
-	if(!preserve_implants)
-		final_outfit.implants.Cut()
-		final_outfit.cybernetic_implants.Cut()
+	final_outfit.implants.Cut()
+	final_outfit.cybernetic_implants.Cut()
 	return final_outfit
 
 /// Returns TRUE if the item can be equipped (can_equip).
@@ -1173,17 +1183,6 @@
 	check_dummy.set_species(species_type, skip_same_check = TRUE)
 	fit_cache.Cut()
 
-/// Returns TRUE if an internal organ can be implanted into the given human
-/// (i.e. the parent body zone exists and can hold it).
-/datum/custom_outfit/proc/organ_fits_species(organ_path, mob/living/carbon/human/human)
-	if(!CUSTOM_OUTFIT_IS_INTERNAL_ORGAN_PATH(organ_path) || !ishuman(human))
-		return TRUE
-	var/obj/item/organ/organ_template = organ_path
-	var/parent_zone = check_zone(initial(organ_template.parent_organ_zone))
-	if(!parent_zone)
-		return TRUE
-	return !!human.get_organ(parent_zone)
-
 /datum/custom_outfit/proc/apply_outfit(mob/user)
 	if(QDELETED(target_mob) || !ishuman(target_mob))
 		tgui_alert(user, "Target is no longer valid.")
@@ -1193,31 +1192,26 @@
 		tgui_alert(user, "Target has no valid DNA or species.")
 		return
 
-	var/datum/outfit/final_outfit = make_final_outfit(preserve_implants = body_dirty)
+	on_dental_editor_closed()
+	var/datum/outfit/final_outfit = make_final_outfit()
 	var/list/new_backpack_contents = edited_outfit.backpack_contents.Copy()
 	var/list/new_belt_contents = belt_contents.Copy()
 	var/list/stashed_items = list()
 	var/list/to_delete = list()
+	replay_inventory_moves(human_target)
 	prepare_equipment(human_target, final_outfit, stashed_items, to_delete)
 	delete_replaced_equipment(human_target, to_delete)
 
+	var/implants_applied = TRUE
 	if(body_dirty)
-		remove_existing_implants(human_target)
-		remove_existing_cyberimplants(human_target)
-		human_target.dna.species.create_organs(human_target)
-		apply_internal_augmentations(human_target)
-		apply_external_augmentations(human_target)
-
-	var/list/fitting_cyber = list()
-	for(var/organ_path in final_outfit.cybernetic_implants)
-		if(is_arm_cyberimp_path(organ_path))
-			continue
-		if(organ_fits_species(organ_path, human_target))
-			fitting_cyber += organ_path
-	final_outfit.cybernetic_implants = fitting_cyber
-
+		implants_applied = apply_body_configuration(human_target)
 	human_target.equipOutfit(final_outfit)
+	qdel(final_outfit)
 	restore_stashed_items(human_target, stashed_items)
+	for(var/slot in movable_inventory_slots)
+		var/obj/item/storage/item = human_target.vars[slot_to_human_var[slot]]
+		if(isstorage(item))
+			apply_nested_contents(item, slot, "[item.type]")
 	apply_id_card_data(human_target)
 	if(has_mod_suit())
 		apply_mod_suit(human_target)
@@ -1230,13 +1224,20 @@
 		sync_belt_contents(human_target, new_belt_contents)
 
 	if(dental_dirty)
-		sync_dental_reagents()
 		apply_reagent_pill(human_target)
 
-	body_dirty = FALSE
+	body_dirty = !implants_applied
+	if(implants_applied)
+		implant_changes.Cut()
+	else
+		to_chat(user, span_warning("Часть имплантов не установлена. Проверьте, на месте ли нужные части тела и свободны ли слоты."))
+	limb_changes.Cut()
+	organ_changes.Cut()
 	backpack_dirty = FALSE
 	belt_dirty = FALSE
 	dental_dirty = FALSE
+	inventory_moves.Cut()
+	reset_draft_history(human_target, implants_applied)
 
 	human_target.regenerate_icons()
 	log_and_message_admins("[key_name_admin(user)] changed equipment of [key_name_admin(human_target)] via Custom Outfit.")
@@ -1379,26 +1380,29 @@
 	var/obj/item/back_storage = get_back_content_storage(human_target.back)
 	if(!back_storage)
 		return
-	QDEL_LIST(back_storage.contents)
-	for(var/item_path, count in new_backpack_contents)
-		if(!CUSTOM_OUTFIT_IS_VALID_ITEM_ENTRY(item_path, count))
-			continue
-		for(var/iteration in 1 to count)
-			var/obj/item/spawned_item = new item_path(back_storage)
-			if(isstorage(spawned_item))
-				apply_nested_contents(spawned_item, CUSTOM_OUTFIT_CONTAINER_BACKPACK, "[item_path]")
+	sync_outfit_container(back_storage, new_backpack_contents, CUSTOM_OUTFIT_CONTAINER_BACKPACK)
 
 /datum/custom_outfit/proc/sync_belt_contents(mob/living/carbon/human/human_target, list/new_belt_contents)
 	if(!isstorage(human_target.belt))
 		return
-	QDEL_LIST(human_target.belt.contents)
-	for(var/item_path, count in new_belt_contents)
+	sync_outfit_container(human_target.belt, new_belt_contents, CUSTOM_OUTFIT_CONTAINER_BELT)
+
+/datum/custom_outfit/proc/sync_outfit_container(obj/item/container, list/desired_contents, location)
+	var/list/remaining = desired_contents.Copy()
+	for(var/obj/item/item in container.contents.Copy())
+		if(!CUSTOM_OUTFIT_IS_VALID_ITEM_ENTRY(item.type, remaining[item.type]))
+			qdel(item)
+			continue
+		decrement_list_entry(remaining, item.type)
+		if(location && isstorage(item))
+			apply_nested_contents(item, location, "[item.type]")
+	for(var/item_path, count in remaining)
 		if(!CUSTOM_OUTFIT_IS_VALID_ITEM_ENTRY(item_path, count))
 			continue
 		for(var/iteration in 1 to count)
-			var/obj/item/spawned_item = new item_path(human_target.belt)
-			if(isstorage(spawned_item))
-				apply_nested_contents(spawned_item, CUSTOM_OUTFIT_CONTAINER_BELT, "[item_path]")
+			var/obj/item/spawned_item = new item_path(container)
+			if(location && isstorage(spawned_item))
+				apply_nested_contents(spawned_item, location, "[item_path]")
 
 /// Fills an in-world storage item with the edited contents configured for it,
 /// replacing any preset (populate_contents) items. Does nothing if the box has
@@ -1412,81 +1416,7 @@
 	var/list/children = container_nested ? container_nested[parent_path] : null
 	if(!children)
 		return
-	QDEL_LIST(parent_storage.contents)
-	for(var/item_path, count in children)
-		if(!CUSTOM_OUTFIT_IS_VALID_ITEM_ENTRY(item_path, count))
-			continue
-		for(var/iteration in 1 to count)
-			new item_path(parent_storage)
-
-/datum/custom_outfit/proc/remove_existing_implants(mob/living/carbon/human/human_target)
-	for(var/obj/item/implant/implant in human_target.contents.Copy())
-		implant.removed(human_target)
-		qdel(implant)
-
-/datum/custom_outfit/proc/remove_existing_cyberimplants(mob/living/carbon/human/human_target)
-	for(var/obj/item/organ/internal/cyberimp/cyberimp_organ in human_target.internal_organs.Copy())
-		var/parent_zone = check_zone(cyberimp_organ.parent_organ_zone)
-		if(parent_zone && !human_target.get_organ(parent_zone))
-			human_target.internal_organs -= cyberimp_organ
-			if(human_target.internal_organs_slot[cyberimp_organ.slot] == cyberimp_organ)
-				human_target.internal_organs_slot[cyberimp_organ.slot] = null
-			qdel(cyberimp_organ)
-			continue
-		cyberimp_organ.remove(human_target, ORGAN_MANIPULATION_NOEFFECT)
-		qdel(cyberimp_organ)
-
-/datum/custom_outfit/proc/apply_external_augmentations(mob/living/carbon/human/human_target)
-	for(var/body_zone, limb_data in external_augmentations)
-		var/status = limb_data["status"]
-		var/company = limb_data["company"]
-		var/obj/item/organ/external/limb = human_target.get_organ(body_zone)
-
-		switch(status)
-			if(CUSTOM_OUTFIT_LIMB_STATUS_AMPUTATED)
-				if(limb)
-					qdel(limb.remove(human_target))
-
-			if(CUSTOM_OUTFIT_LIMB_STATUS_PROSTHETIC)
-				if(limb && (!limb.is_robotic() || limb.model != company))
-					limb.robotize(company = company, convert_all = FALSE)
-
-			if(CUSTOM_OUTFIT_LIMB_STATUS_AUGMENTED)
-				if(limb)
-					limb.robotize(make_tough = TRUE, company = company, convert_all = FALSE)
-
-/datum/custom_outfit/proc/apply_internal_augmentations(mob/living/carbon/human/human_target)
-	var/list/paths_to_apply = list()
-	var/list/seen_arm_slots = list()
-	var/chosen_side
-	for(var/organ_path in internal_augmentations)
-		paths_to_apply += organ_path
-	for(var/cyberimp_path in edited_outfit.cybernetic_implants)
-		if(is_arm_cyberimp_path(cyberimp_path))
-			paths_to_apply += cyberimp_path
-	for(var/organ_path in paths_to_apply)
-		if(!CUSTOM_OUTFIT_IS_INTERNAL_ORGAN_PATH(organ_path))
-			continue
-		var/obj/item/organ/organ_template = organ_path
-		if(is_arm_cyberimp_path(organ_path))
-			chosen_side = get_arm_implant_side(organ_path)
-			if(chosen_side in seen_arm_slots)
-				continue
-			seen_arm_slots += chosen_side
-		var/parent_zone = check_zone(initial(organ_template.parent_organ_zone))
-		if(parent_zone && !human_target.get_organ(parent_zone))
-			continue
-		var/obj/item/organ/internal/new_organ = new organ_path
-		if(is_arm_cyberimp_path(organ_path))
-			new_organ.parent_organ_zone = chosen_side
-			new_organ.slot = chosen_side + "_device"
-		if(!new_organ.can_insert(null, human_target))
-			qdel(new_organ)
-			continue
-		if(human_target.get_organ_slot(new_organ.slot))
-			qdel(new_organ)
-			continue
-		new_organ.insert(human_target, ORGAN_MANIPULATION_NOEFFECT)
+	sync_outfit_container(parent_storage, children, null)
 
 /datum/custom_outfit/proc/apply_reagent_pill(mob/living/carbon/human/human_target)
 	for(var/obj/item/reagent_containers/food/pill/dental_implant/old_pill in human_target.contents)
@@ -1511,14 +1441,6 @@
 	pill_action.name = "Раскусить [pill.declent_ru(ACCUSATIVE)]"
 	pill_action.Grant(human_target)
 
-/datum/custom_outfit/proc/ensure_preview_view(mob/viewer, datum/tgui_window/tgui_window)
-	if(QDELETED(preview_view))
-		preview_view = new /atom/movable/screen/map_view/character_preview
-		preview_view.generate_view("custom_outfit_preview_[UID()]")
-	if(viewer && !QDELETED(viewer))
-		preview_view.display_to(viewer, tgui_window)
-	return preview_view.assigned_map
-
 /datum/custom_outfit/proc/prompt_item_amount(mob/user, message, current_count = 0)
 	var/prompt = message
 	if(current_count > 0)
@@ -1532,50 +1454,6 @@
 	if(amount > CUSTOM_OUTFIT_MAX_ITEM_COUNT)
 		amount = CUSTOM_OUTFIT_MAX_ITEM_COUNT
 	return amount
-
-/datum/custom_outfit/proc/choose_backpack_item(mob/user)
-	if(QDELETED(target_mob) || !ishuman(target_mob))
-		tgui_alert(user, "Target is no longer valid.")
-		return FALSE
-	var/mob/living/carbon/human/human_target = target_mob
-	if(!human_target.back || !is_valid_back_item(human_target.back.type))
-		tgui_alert(user, "Target does not have a storage back item.")
-		return FALSE
-	var/obj/item/chosen_path = pick_closest_path(FALSE)
-	if(QDELETED(src) || QDELETED(user) || QDELETED(target_mob) || !ishuman(target_mob))
-		return FALSE
-	if(!CUSTOM_OUTFIT_IS_ITEM_PATH(chosen_path))
-		return FALSE
-	var/current_count = edited_outfit.backpack_contents[chosen_path] || 0
-	var/amount = prompt_item_amount(user, "Сколько предметов добавить в рюкзак?", current_count)
-	if(isnull(amount))
-		return FALSE
-	edited_outfit.backpack_contents[chosen_path] = current_count + amount
-	if(CUSTOM_OUTFIT_IS_STORAGE_PATH(chosen_path))
-		ensure_nested_presets(CUSTOM_OUTFIT_CONTAINER_BACKPACK, chosen_path)
-	return TRUE
-
-/datum/custom_outfit/proc/choose_belt_item(mob/user)
-	if(QDELETED(target_mob) || !ishuman(target_mob))
-		tgui_alert(user, "Target is no longer valid.")
-		return FALSE
-	var/mob/living/carbon/human/human_target = target_mob
-	if(!isstorage(human_target.belt))
-		tgui_alert(user, "Target does not have a storage belt item.")
-		return FALSE
-	var/obj/item/chosen_path = pick_closest_path(FALSE)
-	if(QDELETED(src) || QDELETED(user) || QDELETED(target_mob) || !ishuman(target_mob))
-		return FALSE
-	if(!CUSTOM_OUTFIT_IS_ITEM_PATH(chosen_path))
-		return FALSE
-	var/current_count = belt_contents[chosen_path] || 0
-	var/amount = prompt_item_amount(user, "Сколько предметов добавить на пояс?", current_count)
-	if(isnull(amount))
-		return FALSE
-	belt_contents[chosen_path] = current_count + amount
-	if(CUSTOM_OUTFIT_IS_STORAGE_PATH(chosen_path))
-		ensure_nested_presets(CUSTOM_OUTFIT_CONTAINER_BELT, chosen_path)
-	return TRUE
 
 /// Removes the given amount of items of a path from a path = count list.
 /// Returns FALSE when the item is not stored or the amount is not positive.
@@ -1604,10 +1482,11 @@
 	if(!isnum(current_count))
 		return FALSE
 	var/amount = prompt_item_amount(user, "Сколько предметов убрать из рюкзака?", current_count)
-	if(isnull(amount))
+	if(isnull(amount) || !(edited_outfit.backpack_contents[item_path] > 0))
 		return FALSE
+	remember_draft(snapshot_draft())
 	var/removed = decrement_list_entry(edited_outfit.backpack_contents, item_path, amount)
-	if(removed && CUSTOM_OUTFIT_IS_STORAGE_PATH(item_path))
+	if(removed && !edited_outfit.backpack_contents[item_path] && CUSTOM_OUTFIT_IS_STORAGE_PATH(item_path))
 		forget_nested_contents(CUSTOM_OUTFIT_CONTAINER_BACKPACK, "[item_path]")
 	return removed
 
@@ -1616,10 +1495,11 @@
 	if(!isnum(current_count))
 		return FALSE
 	var/amount = prompt_item_amount(user, "Сколько предметов убрать с пояса?", current_count)
-	if(isnull(amount))
+	if(isnull(amount) || !(belt_contents[item_path] > 0))
 		return FALSE
+	remember_draft(snapshot_draft())
 	var/removed = decrement_list_entry(belt_contents, item_path, amount)
-	if(removed && CUSTOM_OUTFIT_IS_STORAGE_PATH(item_path))
+	if(removed && !belt_contents[item_path] && CUSTOM_OUTFIT_IS_STORAGE_PATH(item_path))
 		forget_nested_contents(CUSTOM_OUTFIT_CONTAINER_BELT, "[item_path]")
 	return removed
 
@@ -1632,30 +1512,6 @@
 	var/list/container_nested = nested_storage_contents[container_key]
 	if(container_nested)
 		container_nested -= parent_path
-
-// Adds a new item to the contents of a nested storage (a box inside the
-// backpack or belt), prompted by the admin.
-// Arguments:
-// * container_key - "backpack" or "belt".
-// * parent_path - the parent storage item's type path in string form.
-/datum/custom_outfit/proc/choose_storage_item(mob/user, container_key, parent_path)
-	if(QDELETED(target_mob) || !ishuman(target_mob))
-		tgui_alert(user, "Target is no longer valid.")
-		return FALSE
-	var/obj/item/chosen_path = pick_closest_path(FALSE)
-	if(QDELETED(src) || QDELETED(user) || QDELETED(target_mob) || !ishuman(target_mob))
-		return FALSE
-	if(!CUSTOM_OUTFIT_IS_ITEM_PATH(chosen_path))
-		return FALSE
-	var/list/container_nested = nested_storage_contents[container_key]
-	var/list/children = container_nested[parent_path] || list()
-	var/current_count = children[chosen_path] || 0
-	var/amount = prompt_item_amount(user, "Сколько предметов добавить в контейнер?", current_count)
-	if(isnull(amount))
-		return FALSE
-	children[chosen_path] = current_count + amount
-	container_nested[parent_path] = children
-	return TRUE
 
 /// Removes one item from the contents of a nested storage.
 /// Arguments:
@@ -1671,265 +1527,15 @@
 	if(!isnum(current_count))
 		return FALSE
 	var/amount = prompt_item_amount(user, "Сколько предметов убрать из контейнера?", current_count)
-	if(isnull(amount))
+	container_nested = nested_storage_contents[container_key]
+	children = container_nested?[parent_path]
+	if(isnull(amount) || !(children?[item_path] > 0))
 		return FALSE
+	remember_draft(snapshot_draft())
 	var/removed = decrement_list_entry(children, item_path, amount)
 	if(!removed)
 		return FALSE
-	if(!length(children))
-		container_nested -= parent_path
 	return TRUE
-
-/datum/custom_outfit/proc/choose_implant(mob/user)
-	var/list/implant_types = list(
-		"Кибер-имплант" = /obj/item/organ/internal/cyberimp,
-		"Био-имплант" = /obj/item/implant,
-	)
-	var/type_choice = tgui_input_list(user, "Выберите тип импланта", "Имплант", implant_types)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(!type_choice)
-		return FALSE
-	return add_implant_of_type(user, implant_types[type_choice])
-
-/datum/custom_outfit/proc/build_named_type_list(list/type_paths)
-	. = list()
-	for(var/type_path in type_paths)
-		var/atom/typed_ref = type_path
-		var/type_name = initial(typed_ref.name)
-		if(!type_name)
-			continue
-		.["[type_name] ([type_path])"] = type_path
-
-/datum/custom_outfit/proc/add_implant_of_type(mob/user, base_path)
-	var/list/all_options = build_named_type_list(valid_subtypesof(base_path))
-	var/list/options = list()
-	for(var/label in all_options)
-		var/implant_type = all_options[label]
-		if(base_path == /obj/item/organ/internal/cyberimp && !organ_fits_species(implant_type, target_mob))
-			continue
-		if(base_path == /obj/item/organ/internal/cyberimp && is_arm_cyberimp_path(implant_type) && copytext("[implant_type]", -2) == "/l")
-			continue
-		options[label] = implant_type
-	if(!length(options))
-		to_chat(user, span_warning("No implants found."))
-		return FALSE
-	var/choice = tgui_input_list(user, "Выберит имплант", "Custom Outfit", options)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(isnull(choice))
-		return FALSE
-	var/implant_path = options[choice]
-	if(!ispath(implant_path, base_path))
-		return FALSE
-	if(base_path == /obj/item/organ/internal/cyberimp && is_arm_cyberimp_path(implant_path))
-		return add_arm_cyberimp(user, implant_path)
-	var/list/destination = (base_path == /obj/item/organ/internal/cyberimp) ? edited_outfit.cybernetic_implants : edited_outfit.implants
-	if(implant_path in destination)
-		return FALSE
-	destination += implant_path
-	return TRUE
-
-/datum/custom_outfit/proc/is_arm_cyberimp_path(implant_path)
-	return ispath(implant_path, /obj/item/organ/internal/cyberimp/arm)
-
-/datum/custom_outfit/proc/add_arm_cyberimp(mob/user, implant_path)
-	var/side_options = list(
-		"Правая рука" = BODY_ZONE_R_ARM,
-		"Левая рука" = BODY_ZONE_L_ARM,
-	)
-	var/side_choice = tgui_input_list(user, "В какую руку установить имплант?", "Имплант", side_options)
-	if(QDELETED(src) || QDELETED(user) || !side_choice)
-		return FALSE
-	var/side = side_options[side_choice]
-	if(!(side in list(BODY_ZONE_R_ARM, BODY_ZONE_L_ARM)))
-		return FALSE
-	var/occupied_path
-	for(var/existing_path in edited_outfit.cybernetic_implants)
-		if(!is_arm_cyberimp_path(existing_path))
-			continue
-		if(get_arm_implant_side(existing_path) == side)
-			occupied_path = existing_path
-			break
-	if(occupied_path)
-		var/replace_options = list(
-			"Отменить добавление" = FALSE,
-			"Заменить старый имплант" = TRUE,
-		)
-		var/replace_choice = tgui_input_list(user, "В выбранной руке уже установлен имплант", "Конфликт имплантов", replace_options)
-		if(QDELETED(src) || QDELETED(user) || !replace_choice)
-			return FALSE
-		if(!replace_options[replace_choice])
-			return FALSE
-		remove_arm_cyberimp(occupied_path)
-	if(implant_path in edited_outfit.cybernetic_implants)
-		return FALSE
-	edited_outfit.cybernetic_implants += implant_path
-	arm_implant_sides[implant_path] = side
-	return TRUE
-
-/datum/custom_outfit/proc/get_arm_implant_side(implant_path)
-	var/side = arm_implant_sides[implant_path]
-	if(side in list(BODY_ZONE_R_ARM, BODY_ZONE_L_ARM))
-		return side
-	var/obj/item/organ/internal/organ_ref = implant_path
-	return organ_ref.parent_organ_zone
-
-/// Drops an arm implant and its stored side from the outfit.
-/// Arguments:
-/// * implant_path - type path of the arm implant.
-/datum/custom_outfit/proc/remove_arm_cyberimp(implant_path)
-	edited_outfit.cybernetic_implants -= implant_path
-	arm_implant_sides -= implant_path
-
-/datum/custom_outfit/proc/choose_augmentation(mob/user)
-	var/list/type_options = list(
-		"Внешняя часть",
-		"Внутренний орган",
-	)
-	var/type_choice = tgui_input_list(user, "Выберите тип аугментации", "Аугментация", type_options)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(!type_choice)
-		return FALSE
-	if(type_choice == "Внешняя часть")
-		return choose_external_augmentation(user)
-	return choose_internal_augmentation(user)
-
-/datum/custom_outfit/proc/choose_external_augmentation(mob/user)
-	var/list/zone_options = list()
-	for(var/body_zone in external_body_zones)
-		zone_options[parse_zone(body_zone)] = body_zone
-	if(!length(zone_options))
-		return FALSE
-	var/zone_choice = tgui_input_list(user, "Выберите часть тела", "Аугментация", zone_options)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(!zone_choice)
-		return FALSE
-	var/body_zone = zone_options[zone_choice]
-	if(!body_zone)
-		return FALSE
-
-	var/list/status_options = limb_status_options.Copy()
-	if(body_zone in no_amputate_zones)
-		status_options -= "Ампутировано"
-	var/status_choice = tgui_input_list(user, "Выберите состояние части тела", "Аугментация", status_options)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(!status_choice)
-		return FALSE
-	var/status = status_options[status_choice]
-
-	var/company = null
-	if(status != CUSTOM_OUTFIT_LIMB_STATUS_AMPUTATED)
-		var/list/companies = list()
-		for(var/company_name in GLOB.all_robolimbs)
-			var/datum/robolimb/robolimb = GLOB.all_robolimbs[company_name]
-			if(!robolimb.has_subtypes)
-				continue
-			if(!(body_zone in robolimb.parts))
-				continue
-			companies[company_name] = robolimb
-		if(!length(companies))
-			tgui_alert(user, "Для этой части тела недоступно никаких вариантов для аугментации.")
-			return FALSE
-		var/company_choice = tgui_input_list(user, "Выберите фирму-изготовителя", "Аугментация", companies)
-		if(QDELETED(src) || QDELETED(user))
-			return FALSE
-		if(!company_choice)
-			return FALSE
-		var/datum/robolimb/selected_limb = companies[company_choice]
-		if(!selected_limb)
-			return FALSE
-		company = selected_limb.company
-
-	external_augmentations[body_zone] = list(
-		"status" = status,
-		"company" = company,
-	)
-
-	if(status == CUSTOM_OUTFIT_LIMB_STATUS_AMPUTATED)
-		var/dependent_zone = limb_amputation_dependents[body_zone]
-		if(dependent_zone)
-			external_augmentations[dependent_zone] = list(
-				"status" = CUSTOM_OUTFIT_LIMB_STATUS_AMPUTATED,
-				"company" = null,
-			)
-	return TRUE
-
-/datum/custom_outfit/proc/choose_internal_augmentation(mob/user)
-	if(!length(internal_organ_options))
-		return FALSE
-	var/organ_choice = tgui_input_list(user, "Выберите орган", "Аугментация", internal_organ_options)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(!organ_choice)
-		return FALSE
-	var/cyber_base_path = internal_organ_options[organ_choice]
-	if(!CUSTOM_OUTFIT_IS_INTERNAL_ORGAN_PATH(cyber_base_path))
-		return FALSE
-	var/list/organ_paths = list()
-	for(var/organ_path in typesof(cyber_base_path))
-		var/obj/item/organ/internal/organ_ref = organ_path
-		var/organ_name = initial(organ_ref.name)
-		if(!organ_name || (copytext("[organ_path]", -2) == "/l"))
-			continue
-		if(!organ_fits_species(organ_path, target_mob))
-			continue
-		organ_paths["[organ_name] ([organ_path])"] = organ_path
-	if(!length(organ_paths))
-		tgui_alert(user, "Для этого органа не обнаружено кибернетических вариантов.")
-		return FALSE
-	var/variant_choice = tgui_input_list(user, "Выберите вариант", "Аугментация", organ_paths)
-	if(QDELETED(src) || QDELETED(user))
-		return FALSE
-	if(!variant_choice)
-		return FALSE
-	var/organ_path = organ_paths[variant_choice]
-	if(!organ_path)
-		return FALSE
-	if(ispath(organ_path, /obj/item/organ/internal/cyberimp/arm))
-		var/side_options = list(
-			"Правая рука" = BODY_ZONE_R_ARM,
-			"Левая рука" = BODY_ZONE_L_ARM,
-		)
-		var/side_choice = tgui_input_list(user, "В какую руку установить имплант?", "Имплант", side_options)
-		if(QDELETED(src) || QDELETED(user) || !side_choice)
-			return FALSE
-		var/side = side_options[side_choice]
-		var/occupied_path
-		for(var/existing_path in internal_augmentations)
-			if(arm_implant_sides[existing_path] == side && ispath(existing_path, /obj/item/organ/internal/cyberimp/arm))
-				occupied_path = existing_path
-				break
-		if(occupied_path)
-			var/replace_options = list(
-				"Отменить добавление" = FALSE,
-				"Заменить старый имплант" = TRUE,
-			)
-			var/replace_choice = tgui_input_list(user, "В выбранной руке уже установлен имплант", "Конфликт имплантов", replace_options)
-			if(QDELETED(src) || QDELETED(user) || !replace_choice)
-				return FALSE
-			if(!replace_options[replace_choice])
-				return FALSE
-			internal_augmentations -= occupied_path
-			arm_implant_sides -= occupied_path
-		arm_implant_sides[organ_path] = side
-	internal_augmentations[organ_path] = TRUE
-	return TRUE
-
-/datum/custom_outfit/proc/remove_augmentation(zone_text)
-	if(!zone_text)
-		return FALSE
-	var/organ_path = text2path(zone_text)
-	if(organ_path && (organ_path in internal_augmentations))
-		internal_augmentations -= organ_path
-		return TRUE
-	if(zone_text in external_augmentations)
-		external_augmentations -= zone_text
-		return TRUE
-	return FALSE
 
 /datum/custom_outfit/proc/get_reagent_options()
 	if(length(reagent_option_cache))
@@ -1998,6 +1604,10 @@
 			return FALSE
 	var/previous_back_path = edited_outfit.vars[CUSTOM_OUTFIT_SLOT_BACK]
 	var/previous_belt_path = edited_outfit.vars[CUSTOM_OUTFIT_SLOT_BELT]
+	if(edited_outfit.vars[slot] == choice)
+		return TRUE
+	remember_draft(snapshot_draft())
+	nested_storage_contents -= slot
 	edited_outfit.vars[slot] = choice
 	if(slot == CUSTOM_OUTFIT_SLOT_ID)
 		initialize_id_card_data(choice)
@@ -2023,14 +1633,24 @@
 	return TRUE
 
 /datum/custom_outfit/proc/clear_slot(slot)
-	if(!(slot in slot_to_human_var))
+	if(!(slot in slot_to_human_var) || !edited_outfit.vars[slot])
 		return FALSE
+	remember_draft(snapshot_draft())
+	nested_storage_contents -= slot
 	edited_outfit.vars[slot] = null
-	if(slot == CUSTOM_OUTFIT_SLOT_ID)
+	for(var/dependent in slot_dependents[slot])
+		edited_outfit.vars[dependent] = null
+		nested_storage_contents -= dependent
+	if(slot == CUSTOM_OUTFIT_SLOT_UNIFORM || slot == CUSTOM_OUTFIT_SLOT_ID)
 		id_card_data = null
+	if(slot == CUSTOM_OUTFIT_SLOT_BELT || slot == CUSTOM_OUTFIT_SLOT_UNIFORM)
+		belt_dirty = TRUE
+		belt_contents.Cut()
+		nested_storage_contents[CUSTOM_OUTFIT_CONTAINER_BELT] = list()
 	if(slot == CUSTOM_OUTFIT_SLOT_BACK)
 		backpack_dirty = TRUE
 		edited_outfit.backpack_contents.Cut()
+		nested_storage_contents[CUSTOM_OUTFIT_CONTAINER_BACKPACK] = list()
 		reset_mod_configuration()
 	return TRUE
 
@@ -2109,22 +1729,39 @@
 	dental_editor.ui_interact(user)
 
 /datum/custom_outfit/proc/open_id_card_editor(mob/user)
+	if(!prepare_id_card())
+		return FALSE
 	if(QDELETED(id_card_editor))
 		id_card_editor = new /datum/custom_outfit_id_editor(src)
 	id_card_editor.ui_interact(user)
+	return TRUE
 
 /datum/custom_outfit/proc/on_dental_editor_closed()
+	if(QDELETED(src) || QDELETED(edited_outfit))
+		return
+	var/list/snapshot = snapshot_draft()
 	sync_dental_reagents()
-	dental_dirty = TRUE
+	if(json_encode(snapshot["reagent_volumes"]) != json_encode(reagent_volumes))
+		remember_draft(snapshot)
+		dental_dirty = TRUE
 	SStgui.update_uis(src)
 
 /datum/custom_outfit/proc/sync_dental_reagents()
-	reagent_volumes = list()
 	if(QDELETED(dental_holder) || !dental_holder.reagents)
 		return
+	reagent_volumes = list()
 	for(var/datum/reagent/reagent_instance in dental_holder.reagents.reagent_list)
 		if(reagent_instance.volume > 0)
 			reagent_volumes[reagent_instance.type] = reagent_instance.volume
+
+/datum/custom_outfit/proc/refresh_dental_holder()
+	if(QDELETED(dental_holder) || !dental_holder.reagents)
+		return
+	dental_holder.reagents.clear_reagents()
+	for(var/reagent_path, volume in reagent_volumes)
+		dental_holder.reagents.add_reagent(reagent_path, volume)
+	if(!QDELETED(dental_editor))
+		SStgui.update_uis(dental_editor)
 
 /obj/item/reagent_containers/food/pill/dental_implant
 	name = "зубной имплант"
@@ -2176,7 +1813,7 @@
 	if(QDELETED(linked_outfit))
 		return
 	var/list/data = list()
-	data["access_regions"] = get_accesslist_static_data(REGION_GENERAL, REGION_TAIPAN)
+	data["access_regions"] = get_custom_outfit_access_regions()
 	data["joblist"] = linked_outfit.get_joblist_for_tgui()
 	data["ranklist"] = linked_outfit.get_ranklist_for_tgui()
 	return data
@@ -2186,7 +1823,7 @@
 		return
 	var/list/data = list()
 	var/list/id_data = linked_outfit.id_card_data
-	if(islist(id_data))
+	if(linked_outfit.edited_outfit.id && islist(id_data))
 		data["id_card"] = linked_outfit.serialize_id_card_data()
 	else
 		data["id_card"] = null
@@ -2195,12 +1832,13 @@
 /datum/custom_outfit_id_editor/ui_act(action, list/params, datum/tgui/ui, datum/ui_state/state)
 	if(..())
 		return
-	if(QDELETED(linked_outfit))
+	if(QDELETED(linked_outfit) || !linked_outfit.edited_outfit.id || !linked_outfit.can_edit_id_card())
 		return FALSE
 	. = TRUE
 	var/mob/user = ui.user
 	if(!user)
 		return TRUE
+	var/list/before = linked_outfit.snapshot_draft()
 	linked_outfit.ensure_id_card_data()
 	var/list/id_data = linked_outfit.id_card_data
 
@@ -2280,7 +1918,7 @@
 
 		if("toggle_id_access")
 			var/access = text2num(params["access"])
-			if(!isnum(access))
+			if(!(access in get_custom_outfit_access_codes()))
 				. = FALSE
 			else if(access in id_data["access"])
 				id_data["access"] -= access
@@ -2288,26 +1926,17 @@
 				id_data["access"] += access
 
 		if("grant_id_all_access")
-			id_data["access"] = get_all_accesses()
+			id_data["access"] |= get_custom_outfit_access_codes()
 
 		if("clear_id_access")
 			id_data["access"] = list()
 
-		if("grant_region_access")
+		if("grant_region_access", "clear_region_access")
 			var/region_id = text2num(params["region"])
-			if(!isnum(region_id))
-				. = FALSE
-			else
-				linked_outfit.grant_access_in_region(region_id)
-
-		if("clear_region_access")
-			var/region_id = text2num(params["region"])
-			if(!isnum(region_id))
-				. = FALSE
-			else
-				linked_outfit.deny_access_in_region(region_id)
+			. = isnum(region_id) && linked_outfit.set_id_region_access(region_id, action == "grant_region_access")
 
 	if(. && !QDELETED(ui))
+		linked_outfit.remember_changed_draft(before)
 		linked_outfit.preview_dirty = TRUE
 		SStgui.try_update_ui(user, src, ui)
 		SStgui.update_uis(linked_outfit)
@@ -2376,6 +2005,7 @@
 	. = ..()
 	if(. || QDELETED(linked_outfit))
 		return
+	var/list/before = linked_outfit.snapshot_draft()
 	var/handled = TRUE
 	switch(action)
 		if("toggle_active")
@@ -2413,6 +2043,7 @@
 			LAZYCLEARLIST(linked_outfit.mod_deployed_parts)
 
 	if(handled)
+		linked_outfit.remember_changed_draft(before)
 		SStgui.try_update_ui(ui.user, src, ui)
 	SStgui.update_uis(linked_outfit)
 	return handled
@@ -2538,11 +2169,8 @@
 #undef CUSTOM_OUTFIT_ACTION_APPLY
 #undef CUSTOM_OUTFIT_ACTION_ADD_IMPLANT
 #undef CUSTOM_OUTFIT_ACTION_REMOVE_IMPLANT
-#undef CUSTOM_OUTFIT_ACTION_ADD_BACKPACK_ITEM
 #undef CUSTOM_OUTFIT_ACTION_REMOVE_BACKPACK_ITEM
-#undef CUSTOM_OUTFIT_ACTION_ADD_BELT_ITEM
 #undef CUSTOM_OUTFIT_ACTION_REMOVE_BELT_ITEM
-#undef CUSTOM_OUTFIT_ACTION_ADD_STORAGE_ITEM
 #undef CUSTOM_OUTFIT_ACTION_REMOVE_STORAGE_ITEM
 #undef CUSTOM_OUTFIT_ACTION_ADD_AUGMENTATION
 #undef CUSTOM_OUTFIT_ACTION_REMOVE_AUGMENTATION
@@ -2572,9 +2200,5 @@
 #undef CUSTOM_OUTFIT_SLOT_GLASSES
 #undef CUSTOM_OUTFIT_SLOT_ID
 #undef CUSTOM_OUTFIT_SLOT_PDA
-#undef CUSTOM_OUTFIT_SLOT_L_POCKET
-#undef CUSTOM_OUTFIT_SLOT_R_POCKET
 #undef CUSTOM_OUTFIT_SLOT_SUIT_STORE
-#undef CUSTOM_OUTFIT_SLOT_L_HAND
-#undef CUSTOM_OUTFIT_SLOT_R_HAND
 #undef CUSTOM_OUTFIT_SIMPLE_EQUIP_SLOTS
