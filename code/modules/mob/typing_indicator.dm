@@ -18,10 +18,10 @@ GLOBAL_LIST_EMPTY(thinking_indicator)
 		typing = FALSE
 		return FALSE
 
-	if(!client)
+	if(!client && !HAS_TRAIT(src, TRAIT_LLM_NPC))
 		return FALSE
 
-	if(stat != CONSCIOUS || is_muzzled() || (client.prefs.toggles & PREFTOGGLE_SHOW_TYPING))
+	if(stat != CONSCIOUS || is_muzzled() || (client?.prefs.toggles & PREFTOGGLE_SHOW_TYPING))
 		cut_overlay(GLOB.typing_indicator[bubble_icon])
 		typing = FALSE
 		return FALSE

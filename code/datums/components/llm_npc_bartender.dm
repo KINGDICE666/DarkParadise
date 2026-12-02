@@ -7,6 +7,10 @@
 #define BARTENDER_FORGIVE_TIME (2 MINUTES)
 #define BARTENDER_OFFENSE_MEMORY (1 MINUTES)
 #define BARTENDER_SERVED_LISTED 4
+#define BARTENDER_ROOM_LIMIT 80
+#define BARTENDER_COUNTER "counter"
+#define BARTENDER_BACKROOM "backroom"
+#define BARTENDER_HALL "hall"
 
 /datum/component/llm_npc/bartender
 	var/list/known_drinks = list()
@@ -62,6 +66,76 @@
 		return
 	log_llm("[npc]: guarding [length(staff_turfs)] turfs behind the counter of [home_area]")
 
+/datum/component/llm_npc/bartender/build_places()
+	if(!length(staff_turfs))
+		return ..()
+	add_place(BARTENDER_COUNTER, "behind your bar counter, your workplace", staff_turfs)
+	var/list/backroom = find_backroom()
+	if(length(backroom))
+		var/turf/backroom_turf = backroom[1]
+		add_place(BARTENDER_BACKROOM, "the staff room behind the bar door, [get_area(backroom_turf)]", backroom)
+	var/list/hall = list()
+	for(var/turf/simulated/floor/floor in home_area)
+		if(!staff_turfs[floor] && !backroom[floor] && staff_passable(floor))
+			hall[floor] = TRUE
+	add_place(BARTENDER_HALL, "the customers' side of [home_area]", hall)
+	home_place = BARTENDER_COUNTER
+
+/datum/component/llm_npc/bartender/proc/find_backroom()
+	var/list/backroom = list()
+	for(var/turf/staff_turf as anything in staff_turfs)
+		for(var/direction in GLOB.cardinal)
+			var/turf/door_turf = get_step(staff_turf, direction)
+			if(!door_turf)
+				continue
+			var/obj/machinery/door/airlock/door = locate() in door_turf
+			if(!door || door.check_access_list(list()) || !door.check_access_list(list(ACCESS_BAR)))
+				continue
+			for(var/turf/room_turf as anything in flood_room(get_step(door_turf, direction)))
+				backroom[room_turf] = TRUE
+	return backroom
+
+/datum/component/llm_npc/bartender/proc/flood_room(turf/start)
+	var/list/room = list()
+	if(!isfloorturf(start) || staff_turfs[start] || !room_passable(start))
+		return room
+	room[start] = TRUE
+	var/list/queue = list(start)
+	var/index = 1
+	while(index <= length(queue))
+		var/turf/current = queue[index]
+		index++
+		for(var/direction in GLOB.cardinal)
+			var/turf/next = get_step(current, direction)
+			if(!next || room[next] || staff_turfs[next] || !isfloorturf(next))
+				continue
+			if(!room_passable(next))
+				for(var/obj/machinery/door/door in next)
+					if(!istype(door, /obj/machinery/door/firedoor) && door.check_access_list(list()))
+						return list()
+				continue
+			room[next] = TRUE
+			queue += next
+			if(length(queue) > BARTENDER_ROOM_LIMIT)
+				return list()
+	return room
+
+/datum/component/llm_npc/bartender/proc/room_passable(turf/checked)
+	if(checked.density)
+		return FALSE
+	for(var/obj/thing in checked)
+		if(istype(thing, /obj/structure/window))
+			return FALSE
+		if(istype(thing, /obj/machinery/door) && !istype(thing, /obj/machinery/door/firedoor))
+			return FALSE
+	return TRUE
+
+/datum/component/llm_npc/bartender/proc/work_origin()
+	var/mob/living/npc = parent
+	if(!post || get_area(npc) == home_area)
+		return npc
+	return post
+
 /datum/component/llm_npc/bartender/proc/staff_passable(turf/checked)
 	if(checked.density)
 		return FALSE
@@ -78,7 +152,9 @@
 	return {"
 
 You are the bartender of this bar: stay in it, serve customers and keep it tidy. Talk about drinks, recommend some and tell what they are made of; you know the recipes of every drink on your menu.
-mix target=drink id from the menu item=person: make the drink and put it on the counter in front of that person, they take it themselves. Leave item empty to keep the drink in your hand. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
+Customers name drinks loosely, in any case and language: «молока» is Молоко, «отвертку» is the Отвёртка cocktail, not a tool. Pick the matching drink from your menu; every menu drink is served as it is, even a plain one like milk or juice.
+When asked to come back to the bar or behind the counter, go target=counter; the storeroom behind your counter is the backroom, the customers' side is the hall.
+mix target=drink id from the menu item=person amount=units: make the drink and put it on the counter in front of that person, they take it themselves. Leave item empty to keep the drink in your hand. amount is optional, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
 Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
 You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind your counter without bar access or attacks you is warned and then shot automatically, you only talk about it. Shoot by yourself only someone who attacks your customers or wrecks the bar."}
@@ -91,7 +167,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	prune_orders()
 	var/list/dispensers = find_dispensers()
 	if(!length(dispensers))
-		situation += "There are no drink dispensers near you, you cannot mix drinks now."
+		situation += "There are no working drink dispensers at your bar, you cannot mix drinks now."
 	else
 		var/list/available = available_reagents(dispensers)
 		var/has_shaker = !!find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
@@ -106,6 +182,8 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 			known_drinks[id] = drink
 			menu += "[id] [reagent.name]"
 		situation += "Drinks you can make: [menu.Join(", ")]."
+		if(work_origin() != parent)
+			situation += "You are away from your bar: mixing a drink takes you back to it first."
 		if(!has_shaker)
 			situation += "You have no shaker, so you can only make drinks that need no shaking."
 		if(!find_container(/obj/item/reagent_containers/cup/glass/drinkingglass) && !find_glass_vendor())
@@ -132,18 +210,38 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 		return ..()
 	if(raw_step["do"] != "mix")
 		return ..()
-	var/drink_id = raw_step["target"]
-	var/customer_id = raw_step["item"]
-	if(!find_drink(drink_id))
-		drink_id = raw_step["item"]
-		customer_id = raw_step["target"]
-	var/drink = find_drink(drink_id)
-	var/mob/living/customer = find_atom(customer_id)
+	var/mob/living/customer = find_atom(raw_step["item"])
+	if(!isliving(customer))
+		customer = find_atom(raw_step["target"])
 	if(!isliving(customer) || customer == parent)
 		customer = null
-	var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
-	var/list/order = list("drink" = reagent?.name, "who" = customer?.name || "yourself", "since" = world.time)
-	var/list/steps = plan_drink(drink, drink_id, TRUE, order)
+	var/list/portions = list()
+	var/list/names = list()
+	var/drink_id
+	var/list/units = raw_step["units"]
+	if(islist(units) && length(units))
+		for(var/part in units)
+			var/part_drink = find_drink(part)
+			var/part_amount = text2num("[units[part]]")
+			if(!part_drink || part_amount <= 0)
+				fail_plan("(there is no [part] on your menu)")
+				return list()
+			portions[part_drink] += part_amount
+	else
+		drink_id = raw_step["target"]
+		if(!find_drink(drink_id))
+			drink_id = raw_step["item"]
+		var/drink = find_drink(drink_id)
+		if(!drink)
+			fail_plan("(there is no such drink on your menu)")
+			return list()
+		var/amount = text2num("[raw_step["amount"]]")
+		portions[drink] = amount > 0 ? amount : BARTENDER_DRINK_VOLUME
+	for(var/drink in portions)
+		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+		names += portions[drink] == BARTENDER_DRINK_VOLUME ? reagent.name : "[portions[drink]]u [reagent.name]"
+	var/list/order = list("drink" = names.Join(" + "), "who" = customer?.name || "yourself", "since" = world.time)
+	var/list/steps = plan_drink(portions, drink_id, TRUE, order)
 	if(!length(steps))
 		return list()
 	if(customer)
@@ -227,7 +325,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 		if("vend")
 			return vend_glass(target)
 		if("mix")
-			plan.Insert(1, plan_drink(current_step["drink"], null, FALSE, current_step["order"]))
+			plan.Insert(1, plan_drink(current_step["portions"], null, FALSE, current_step["order"]))
 			return TRUE
 		if("serve")
 			return serve(target, item)
@@ -251,6 +349,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 		glass.pixel_y = (direction & NORTH) ? 8 : ((direction & SOUTH) ? -8 : 0)
 		counter.item_placed(glass)
 		npc.visible_message(span_notice("[npc] став[PLUR_IT_YAT(npc)] [glass.declent_ru(ACCUSATIVE)] на стойку перед [customer.declent_ru(INSTRUMENTAL)]."))
+		npc.face_atom(customer)
 		finish_order(order, customer, glass, "on the counter in front of them")
 		return TRUE
 	if(!npc.Adjacent(customer) || !npc.drop_item_ground(glass))
@@ -446,6 +545,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 /datum/component/llm_npc/bartender/proc/find_drink(id)
 	if(!istext(id) || !id)
 		return
+	id = short_id(id)
 	if(known_drinks[id])
 		return known_drinks[id]
 	for(var/known_id in known_drinks)
@@ -454,9 +554,8 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 			return known_drinks[known_id]
 
 /datum/component/llm_npc/bartender/proc/find_dispensers()
-	var/mob/living/npc = parent
 	var/list/dispensers = list()
-	for(var/obj/machinery/chem_dispenser/dispenser in range(BARTENDER_BAR_RANGE, npc))
+	for(var/obj/machinery/chem_dispenser/dispenser in range(BARTENDER_BAR_RANGE, work_origin()))
 		if(dispenser.is_drink && dispenser.is_operational())
 			dispensers += dispenser
 	return dispensers
@@ -480,7 +579,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 		if(istype(container, container_type) && !(container in reserved) && (allow_used || !container.reagents.total_volume))
 			return container
 	var/list/candidates = list()
-	for(var/obj/item/thing in range(BARTENDER_BAR_RANGE, npc))
+	for(var/obj/item/thing in range(BARTENDER_BAR_RANGE, work_origin()))
 		if(isstorage(thing))
 			candidates += thing.contents
 		else
@@ -494,8 +593,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	return best
 
 /datum/component/llm_npc/bartender/proc/find_glass_vendor()
-	var/mob/living/npc = parent
-	for(var/obj/machinery/vending/vendor in range(BARTENDER_BAR_RANGE, npc))
+	for(var/obj/machinery/vending/vendor in range(BARTENDER_BAR_RANGE, work_origin()))
 		if(vendor.is_operational() && glass_record(vendor))
 			return vendor
 
@@ -514,32 +612,40 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	vendor.vend(record, npc)
 	return TRUE
 
-/datum/component/llm_npc/bartender/proc/plan_drink(drink, drink_id, allow_vend = TRUE, list/order)
-	if(!drink)
-		fail_plan("(there is no such drink on your menu)")
-		return list()
-	var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+/datum/component/llm_npc/bartender/proc/plan_drink(list/portions, drink_id, allow_vend = TRUE, list/order)
 	var/list/dispensers = find_dispensers()
 	var/list/available = available_reagents(dispensers)
 	var/list/ingredients = list()
-	if(!add_ingredients(drink, BARTENDER_DRINK_VOLUME, available, ingredients, 0))
-		fail_plan("(you cannot make [reagent.name] here)")
-		return list()
+	var/needs_shaker = FALSE
+	for(var/drink in portions)
+		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+		if(!add_ingredients(drink, portions[drink], available, ingredients, 0))
+			fail_plan("(you cannot make [reagent.name] here)")
+			return list()
+		if(needs_shaking(drink, available, 0))
+			needs_shaker = TRUE
+	var/drink_name = order?["drink"] || "the drink"
 	var/obj/item/reagent_containers/glass = find_container(/obj/item/reagent_containers/cup/glass/drinkingglass)
 	if(!glass)
 		var/obj/machinery/vending/vendor = allow_vend && find_glass_vendor()
 		if(vendor)
 			return list(
 				list("do" = "vend", "target" = WEAKREF(vendor), "order" = order),
-				list("do" = "mix", "drink" = drink, "order" = order),
+				list("do" = "mix", "portions" = portions, "order" = order),
 			)
-		fail_plan("(there is no clean glass for [reagent.name])")
+		fail_plan("(there is no clean glass for [drink_name])")
+		return list()
+	var/total = 0
+	for(var/ingredient in ingredients)
+		total += max(1, round(ingredients[ingredient], 1))
+	if(total > glass.reagents.maximum_volume)
+		fail_plan("([drink_name] is [total]u, more than a glass holds: [glass.reagents.maximum_volume]u)")
 		return list()
 	var/obj/item/reagent_containers/shaker
-	if(needs_shaking(drink, available, 0))
+	if(needs_shaker)
 		shaker = find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
 		if(!shaker)
-			fail_plan("(there is no shaker to make [reagent.name])")
+			fail_plan("(there is no shaker to make [drink_name])")
 			return list()
 	if(drink_id)
 		known_atoms[drink_id] = WEAKREF(glass)
@@ -602,3 +708,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 #undef BARTENDER_FORGIVE_TIME
 #undef BARTENDER_OFFENSE_MEMORY
 #undef BARTENDER_SERVED_LISTED
+#undef BARTENDER_ROOM_LIMIT
+#undef BARTENDER_COUNTER
+#undef BARTENDER_BACKROOM
+#undef BARTENDER_HALL

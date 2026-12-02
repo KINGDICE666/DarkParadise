@@ -1,4 +1,5 @@
 #define LLM_NPC_HEARING_RANGE 3
+#define LLM_NPC_TALK_RANGE 5
 #define LLM_NPC_SCAN_RANGE 5
 #define LLM_NPC_LOST_RANGE 12
 #define LLM_NPC_MAX_LISTED 12
@@ -38,6 +39,14 @@
 #define LLM_NPC_PANEL_ITEMS 20
 #define LLM_NPC_UI_ACTIONS_FILE "strings/llm_npc_ui_actions.json"
 #define LLM_NPC_STORAGE_LISTED 6
+#define LLM_NPC_TYPING_PER_CHAR 0.8
+#define LLM_NPC_TYPING_MIN (1 SECONDS)
+#define LLM_NPC_TYPING_MAX (6 SECONDS)
+#define LLM_NPC_GLANCE_CHANCE 85
+#define LLM_NPC_NEARBY_GLANCE_CHANCE 35
+#define LLM_NPC_REPLY_FACE_CHANCE 60
+#define LLM_NPC_LOOK_AROUND_CHANCE 30
+#define LLM_NPC_HOME_PLACE "home"
 
 /datum/component/llm_npc
 	var/persona
@@ -48,7 +57,6 @@
 	var/datum/weakref/leader_ref
 	var/datum/move_loop/has_target/jps/walk_loop
 	var/area/home_area
-	var/list/home_turfs
 	var/stroll_until = 0
 	var/last_activity = 0
 	var/cue
@@ -67,6 +75,12 @@
 	var/read_mark = 0
 	var/list/own_lines = list()
 	var/acting = FALSE
+	var/turf/post
+	var/list/places
+	var/list/place_descriptions = list()
+	var/home_place
+	var/addressed = FALSE
+	var/typing_since = 0
 	COOLDOWN_DECLARE(reply_cooldown)
 	COOLDOWN_DECLARE(idle_cooldown)
 	COOLDOWN_DECLARE(chatter_cooldown)
@@ -77,9 +91,11 @@
 		return COMPONENT_INCOMPATIBLE
 	src.persona = persona
 	src.home_area = home_area
+	post = get_turf(parent)
 	last_activity = world.time
 
 /datum/component/llm_npc/RegisterWithParent()
+	ADD_TRAIT(parent, TRAIT_LLM_NPC, UNIQUE_TRAIT_SOURCE(src))
 	parent.AddElement(/datum/element/relay_attackers)
 	RegisterSignal(parent, COMSIG_MOVABLE_HEAR, PROC_REF(on_hear))
 	RegisterSignal(parent, COMSIG_ATOM_WAS_ATTACKED, PROC_REF(on_attacked))
@@ -95,6 +111,8 @@
 	UnregisterSignal(SSdcs, COMSIG_GLOB_MOB_POINTED)
 	STOP_PROCESSING(SSprocessing, src)
 	stop_everything()
+	set_typing(FALSE)
+	REMOVE_TRAIT(parent, TRAIT_LLM_NPC, UNIQUE_TRAIT_SOURCE(src))
 
 /datum/component/llm_npc/proc/can_act()
 	var/mob/living/npc = parent
@@ -115,9 +133,14 @@
 	remember("[speaker.GetVoice()] ([addressing]): [message]")
 	if(addressing == LLM_NPC_OVERHEARD)
 		return
-	if(addressing != LLM_NPC_NEARBY)
+	if(addressing == LLM_NPC_NEARBY)
+		glance_at(speaker, LLM_NPC_NEARBY_GLANCE_CHANCE)
+	else
 		partner_ref = WEAKREF(speaker)
 		partner_until = world.time + LLM_NPC_PARTNER_TIME
+		addressed = TRUE
+		if(addressing == LLM_NPC_TO_YOU)
+			glance_at(speaker)
 	failure_reported = FALSE
 	followups = 0
 	poke()
@@ -142,7 +165,7 @@
 		return named ? LLM_NPC_RADIO : LLM_NPC_OVERHEARD
 	if(named)
 		return LLM_NPC_TO_YOU
-	if(get_dist(npc, speaker) > LLM_NPC_HEARING_RANGE)
+	if(get_dist(npc, speaker) > LLM_NPC_TALK_RANGE)
 		return LLM_NPC_OVERHEARD
 	var/others_around = FALSE
 	for(var/mob/living/carbon/human/other in view(LLM_NPC_HEARING_RANGE, speaker))
@@ -153,7 +176,33 @@
 		others_around = TRUE
 	if(partner_ref?.resolve() == speaker && world.time < partner_until)
 		return LLM_NPC_TO_YOU
-	return others_around ? LLM_NPC_NEARBY : LLM_NPC_TO_YOU
+	if(!others_around || (speaker.dir & get_dir(speaker, npc)))
+		return LLM_NPC_TO_YOU
+	return LLM_NPC_NEARBY
+
+/datum/component/llm_npc/proc/glance_at(atom/thing, chance = LLM_NPC_GLANCE_CHANCE)
+	if(prob(chance))
+		addtimer(CALLBACK(src, PROC_REF(turn_to), WEAKREF(thing)), rand(2, 8))
+
+/datum/component/llm_npc/proc/turn_to(datum/weakref/thing_ref)
+	var/mob/living/npc = parent
+	var/atom/thing = thing_ref.resolve()
+	if(!thing || !can_act() || acting || walk_loop || get_dist(npc, thing) > LLM_NPC_SCAN_RANGE)
+		return
+	npc.face_atom(thing)
+
+/datum/component/llm_npc/proc/set_typing(state)
+	var/mob/living/npc = parent
+	if(state)
+		typing_since = world.time
+	npc.set_typing_indicator(state)
+
+/datum/component/llm_npc/proc/typing_time(speech)
+	if(!istext(speech) || !length(speech))
+		return 0
+	var/mob/living/npc = parent
+	var/full_time = clamp(length_char(speech) * LLM_NPC_TYPING_PER_CHAR, LLM_NPC_TYPING_MIN, LLM_NPC_TYPING_MAX)
+	return full_time - (npc.typing ? world.time - typing_since : 0)
 
 /datum/component/llm_npc/proc/my_names()
 	var/mob/living/npc = parent
@@ -193,6 +242,8 @@
 	if(pointer == npc || !can_act() || get_dist(npc, pointer) > LLM_NPC_SCAN_RANGE || !(pointer in view(npc)))
 		return
 	see("[pointer.name] points at [pointed == npc ? "you" : pointed.declent_ru(ACCUSATIVE)]")
+	if(pointed == npc)
+		glance_at(pointer)
 
 /datum/component/llm_npc/proc/see(text)
 	if(!text)
@@ -213,6 +264,7 @@
 	npc.visible_message(span_notice("[giver.name] переда[PLUR_ET_YUT(giver)] [item.declent_ru(ACCUSATIVE)] [npc.name]."))
 	item.on_give(giver, npc)
 	remember("([giver.name] gave you [item.declent_ru(ACCUSATIVE)])")
+	glance_at(giver)
 	partner_ref = WEAKREF(giver)
 	partner_until = world.time + LLM_NPC_PARTNER_TIME
 	poke()
@@ -289,6 +341,9 @@
 	cue = null
 	unanswered = FALSE
 	waiting_reply = TRUE
+	if(addressed)
+		addressed = FALSE
+		set_typing(TRUE)
 	request_started = world.time
 	COOLDOWN_START(src, reply_cooldown, LLM_NPC_COOLDOWN)
 
@@ -315,7 +370,7 @@ Example of an answer: [json_encode(example)]
 Steps:
 follow target=person: keep walking after them until told to stop.
 stop: stop walking, following and pulling.
-go target=anything: walk up to it.
+go target=anything or a place: walk up to it, or into a place from your "Places" list (target is the place name, like "counter").
 take target=item: pick it up into your hands from the floor, a table, a box or a bag, or take off a worn item.
 drop target=item in hand: put it on the floor.
 give target=person item=item: hand the item to them.
@@ -338,9 +393,14 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 
 	var/mob/living/npc = parent
 	known_atoms = list()
-	var/list/situation = list("You are [npc.name]. [persona]")
-	if(home_area)
-		situation += "Your place is [home_area.name], you are [get_area(npc) == home_area ? "there" : "away from it"] now."
+	var/static/list/gender_words = list(MALE = "a man", FEMALE = "a woman")
+	var/list/situation = list("You are [npc.name], [gender_words[npc.gender] || "neither a man nor a woman"]: speak of yourself in the matching Russian grammatical gender. [persona]")
+	var/list/place_lines = list()
+	for(var/place in get_places())
+		place_lines += "[place] ([place_descriptions[place]])"
+	if(length(place_lines))
+		var/here = place_of(npc)
+		situation += "Places: [place_lines.Join(", ")]. You are [here ? "in the [here]" : "away from them, in [get_area(npc)]"] now."
 	situation += "Your hands: left: [list_atom(npc.l_hand, "i") || "empty"]; right: [list_atom(npc.r_hand, "i") || "empty"]; active hand: [npc.hand ? "left" : "right"]."
 
 	var/list/worn = list()
@@ -391,6 +451,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			if(job)
 				details += job
 		details += describe_distance(someone)
+		var/someone_place = place_of(someone)
+		if(someone_place)
+			details += "in the [someone_place]"
 		var/obj/item/held = someone.get_active_hand()
 		if(held)
 			details += "holding [held.declent_ru(ACCUSATIVE)]"
@@ -525,7 +588,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		return
 	if(cmptext(id, "self"))
 		return parent
-	var/datum/weakref/thing_ref = known_atoms[id]
+	var/datum/weakref/thing_ref = known_atoms[short_id(id)]
 	if(thing_ref)
 		return thing_ref.resolve()
 	for(var/known_id in known_atoms)
@@ -534,15 +597,88 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(thing && (cmptext(thing.name, id) || cmptext(thing.declent_ru(NOMINATIVE), id)))
 			return thing
 
+/datum/component/llm_npc/proc/short_id(id)
+	var/static/regex/leading_id = regex(@"^\s*([a-z]\d+)(\s|$)", "i")
+	if(leading_id.Find(id))
+		return lowertext(leading_id.group[1])
+	return id
+
+/datum/component/llm_npc/proc/get_places()
+	if(isnull(places))
+		places = list()
+		build_places()
+	return places
+
+/datum/component/llm_npc/proc/build_places()
+	if(!home_area)
+		return
+	var/list/turfs = list()
+	for(var/turf/simulated/floor/floor in home_area)
+		turfs[floor] = TRUE
+	add_place(LLM_NPC_HOME_PLACE, "[home_area], your place", turfs)
+	home_place = LLM_NPC_HOME_PLACE
+
+/datum/component/llm_npc/proc/add_place(place, description, list/turfs)
+	if(!length(turfs))
+		return
+	places[place] = turfs
+	place_descriptions[place] = description
+
+/datum/component/llm_npc/proc/place_of(atom/thing)
+	var/turf/thing_turf = get_turf(thing)
+	for(var/place in get_places())
+		var/list/turfs = places[place]
+		if(turfs[thing_turf])
+			return place
+
+/datum/component/llm_npc/proc/find_place(text)
+	if(!istext(text))
+		return
+	text = lowertext(trim(text))
+	for(var/place in get_places())
+		if(findtext(text, place))
+			return place
+
+/datum/component/llm_npc/proc/place_turf(place, random = FALSE)
+	var/list/turfs = get_places()[place]
+	if(!length(turfs))
+		return
+	if(random)
+		for(var/attempt in 1 to 10)
+			var/turf/candidate = pick(turfs)
+			if(!candidate.is_blocked_turf(exclude_mobs = TRUE))
+				return candidate
+		return
+	if(place == home_place && turfs[post] && !post.is_blocked_turf(exclude_mobs = TRUE))
+		return post
+	var/mob/living/npc = parent
+	var/turf/best
+	for(var/turf/candidate as anything in turfs)
+		if(candidate.is_blocked_turf(exclude_mobs = TRUE))
+			continue
+		if(!best || get_dist(npc, candidate) < get_dist(npc, best))
+			best = candidate
+	return best
+
 /datum/component/llm_npc/proc/on_reply(reply, retry = FALSE)
-	waiting_reply = FALSE
 	log_llm("[parent]: replied in [round((world.time - request_started) / 10, 0.1)] s[last_tokens ? " ([last_tokens])" : ""]: [reply ? copytext(reply, 1, 1000) : "nothing"]")
 	last_tokens = null
 	if(retry)
 		log_llm("[parent]: no provider answered in time, asking again")
 		unanswered = TRUE
-	if(reply && can_act())
-		perform(parse_decision(reply))
+	var/list/decision = reply && can_act() ? parse_decision(reply) : null
+	var/typing_left = islist(decision) ? typing_time(decision["say"]) : 0
+	if(typing_left <= 0)
+		finish_reply(decision)
+		return
+	set_typing(TRUE)
+	addtimer(CALLBACK(src, PROC_REF(finish_reply), decision), typing_left)
+
+/datum/component/llm_npc/proc/finish_reply(list/decision)
+	waiting_reply = FALSE
+	set_typing(FALSE)
+	if(decision && can_act())
+		perform(decision)
 	if(unanswered)
 		think()
 
@@ -573,6 +709,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(speech && fresh_line(speech))
 			var/radio = decision["radio"]
 			var/over_radio = radio && radio != "false"
+			var/mob/living/partner = partner_ref?.resolve()
+			if(partner && !over_radio && !walk_loop && get_dist(npc, partner) <= LLM_NPC_TALK_RANGE && prob(LLM_NPC_REPLY_FACE_CHANCE))
+				npc.face_atom(partner)
 			npc.say(over_radio ? ";[speech]" : speech)
 			remember("[npc.name][over_radio ? " (radio)" : ""]: [speech]", own = TRUE)
 			if(partner_ref)
@@ -637,6 +776,13 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(!machine || !istext(button))
 			return list()
 		return list(list("do" = "operate", "target" = WEAKREF(machine), "button" = button, "params" = islist(params) ? params : list()))
+	if(raw_step["do"] == "go" && !find_atom(raw_step["target"]))
+		var/place = find_place(raw_step["target"])
+		var/turf/destination = place && place_turf(place)
+		if(!destination)
+			fail_plan("(there is no place called [raw_step["target"]] you can go to)")
+			return list()
+		return list(list("do" = "go", "target" = WEAKREF(destination), "place" = place))
 	var/list/step = make_step(raw_step["do"], find_atom(raw_step["target"]), find_atom(raw_step["item"]))
 	if(step)
 		return list(step)
@@ -724,12 +870,13 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		current_step = list("do" = "take", "target" = item_ref, "order" = current_step["order"], "reload" = current_step["reload"])
 		target = item
 
+	var/place = current_step["place"]
 	var/atom/destination = step_destination(current_step, target)
-	if(!destination || (current_step["do"] in list("point", "shoot")) || destination.IsReachableBy(npc))
+	if(place ? place_of(npc) == place : (!destination || (current_step["do"] in list("point", "shoot")) || destination.IsReachableBy(npc)))
 		INVOKE_ASYNC(src, PROC_REF(run_step))
 		return
 	current_step["destination"] = WEAKREF(destination)
-	walk_up_to(destination)
+	walk_up_to(destination, place ? 0 : 1)
 
 /datum/component/llm_npc/proc/step_destination(list/step, atom/target)
 	var/mob/living/npc = parent
@@ -764,6 +911,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 
 /datum/component/llm_npc/proc/describe_done(action, atom/target, obj/item/item)
 	switch(action)
+		if("go")
+			if(current_step["place"] && !current_step["idle"])
+				return "went to the [current_step["place"]]"
 		if("give")
 			return "gave [item ? item.declent_ru(ACCUSATIVE) : "it"] to [target?.name]"
 		if("put")
@@ -1043,8 +1193,15 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/away = home_area && get_area(npc) != home_area
 	if(away)
 		if(world.time > stroll_until)
-			go_to(random_home_turf())
+			go_to(place_turf(home_place), home_place)
 		return
+	if(prob(LLM_NPC_LOOK_AROUND_CHANCE))
+		var/list/faces = list()
+		for(var/mob/living/carbon/human/someone in oview(LLM_NPC_SCAN_RANGE, npc))
+			if(someone.stat == CONSCIOUS)
+				faces += someone
+		if(length(faces))
+			glance_at(pick(faces), 100)
 	if(prob(LLM_NPC_CHATTER_CHANCE) && COOLDOWN_FINISHED(src, chatter_cooldown) && !waiting_reply && locate(/mob/living/carbon/human) in oview(LLM_NPC_SCAN_RANGE, npc))
 		COOLDOWN_START(src, chatter_cooldown, LLM_NPC_CHATTER_COOLDOWN)
 		cue = "(Nobody has talked to you for a while. You may greet someone, say something in character or do a small task of your job, or stay silent.)"
@@ -1060,26 +1217,14 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			go_to(destination)
 		return
 	if(prob(LLM_NPC_SHUFFLE_CHANCE))
-		go_to(random_home_turf())
+		go_to(place_turf(home_place, random = TRUE))
 
-/datum/component/llm_npc/proc/go_to(turf/destination)
+/datum/component/llm_npc/proc/go_to(turf/destination, place)
 	if(!destination)
 		return
 	report_failures = FALSE
-	plan = list(list("do" = "go", "target" = WEAKREF(destination)))
+	plan = list(list("do" = "go", "target" = WEAKREF(destination), "place" = place, "idle" = TRUE))
 	next_step()
-
-/datum/component/llm_npc/proc/random_home_turf()
-	if(!home_turfs)
-		home_turfs = list()
-		for(var/turf/simulated/floor/floor in home_area)
-			home_turfs += floor
-	if(!length(home_turfs))
-		return
-	for(var/attempt in 1 to 10)
-		var/turf/candidate = pick(home_turfs)
-		if(!candidate.is_blocked_turf(exclude_mobs = TRUE))
-			return candidate
 
 /datum/component/llm_npc/proc/random_stroll_turf()
 	var/mob/living/npc = parent
@@ -1114,7 +1259,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/datum/weakref/target_ref = step["target"]
 	var/datum/weakref/item_ref = step["item"]
 	var/atom/thing = target_ref?.resolve() || item_ref?.resolve()
-	var/failure = "you failed to [step["do"]][thing ? " [thing.declent_ru(NOMINATIVE)]" : ""]: [reason]"
+	var/failure = "you failed to [step["do"]][step["place"] ? " to the [step["place"]]" : (thing ? " [thing.declent_ru(NOMINATIVE)]" : "")]: [reason]"
 	remember("([failure])")
 	log_llm("[parent]: [failure]")
 	if(length(plan))
@@ -1166,7 +1311,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return TRUE
 	return FALSE
 
-/datum/component/llm_npc/proc/walk_up_to(atom/destination)
+/datum/component/llm_npc/proc/walk_up_to(atom/destination, minimum_distance = 1)
 	stop_walking()
 	var/mob/living/npc = parent
 	walk_loop = GLOB.move_manager.jps_move(npc,
@@ -1175,7 +1320,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		timeout = current_step ? LLM_NPC_WALK_TIMEOUT : INFINITY,
 		repath_delay = LLM_NPC_REPATH_DELAY,
 		max_path_length = AI_MAX_PATH_LENGTH,
-		minimum_distance = 1,
+		minimum_distance = minimum_distance,
 		access = npc.get_access(),
 		simulated_only = TRUE,
 		skip_first = TRUE,
@@ -1203,7 +1348,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		stop_everything()
 		return MOVELOOP_SKIP_STEP
 	if(current_step)
-		if(source.target.IsReachableBy(npc))
+		if(reached(source.target))
 			qdel(source)
 			return MOVELOOP_SKIP_STEP
 		return
@@ -1225,11 +1370,15 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	if(!current_step || acting)
 		return
 	var/datum/weakref/destination_ref = current_step["destination"] || current_step["target"]
-	var/atom/destination = destination_ref?.resolve()
-	if(destination?.IsReachableBy(parent))
+	if(reached(destination_ref?.resolve()))
 		INVOKE_ASYNC(src, PROC_REF(run_step))
 		return
 	fail_step("could not get there")
+
+/datum/component/llm_npc/proc/reached(atom/destination)
+	if(current_step["place"])
+		return place_of(parent) == current_step["place"]
+	return destination?.IsReachableBy(parent)
 
 /datum/component/llm_npc/proc/set_leader(mob/living/leader)
 	var/mob/living/old_leader = leader_ref?.resolve()
@@ -1310,3 +1459,12 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_STORAGE_LISTED
 #undef LLM_NPC_RETRY_DELAY
 #undef LLM_NPC_OWN_LINES
+#undef LLM_NPC_TALK_RANGE
+#undef LLM_NPC_TYPING_PER_CHAR
+#undef LLM_NPC_TYPING_MIN
+#undef LLM_NPC_TYPING_MAX
+#undef LLM_NPC_GLANCE_CHANCE
+#undef LLM_NPC_NEARBY_GLANCE_CHANCE
+#undef LLM_NPC_REPLY_FACE_CHANCE
+#undef LLM_NPC_LOOK_AROUND_CHANCE
+#undef LLM_NPC_HOME_PLACE
