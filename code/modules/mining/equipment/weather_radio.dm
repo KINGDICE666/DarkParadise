@@ -1,6 +1,6 @@
 #define WEATHER_ALERT_CLEAR 0
 #define WEATHER_ALERT_INCOMING 1
-#define WEATHER_ALERT_IMMINENT_OR_ACTIVE 2
+#define WEATHER_ALERT_ACTIVE 2
 
 /***********************Mining radio**********************/
 /obj/item/radio/weather_monitor
@@ -13,6 +13,8 @@
 	light_range = 1.6
 	/// Currently displayed warning level
 	var/warning_level = WEATHER_ALERT_CLEAR
+	/// Type path of the weather the radio is reporting.
+	var/datum/weather/reported_weather_type
 	/// Whether the incoming weather is actually going to harm you
 	var/is_weather_dangerous = TRUE
 	/// Overlay added when things are alright
@@ -46,9 +48,9 @@
 
 /obj/item/radio/weather_monitor/process()
 	var/previous_level = warning_level
-	var/previous_danger = is_weather_dangerous
+	var/previous_weather_type = reported_weather_type
 	set_current_alert_level()
-	if(previous_level == warning_level && previous_danger == is_weather_dangerous)
+	if(previous_level == warning_level && previous_weather_type == reported_weather_type)
 		return // No change
 	atom_say(get_warning_message())
 	update_icon(UPDATE_OVERLAYS)
@@ -61,7 +63,7 @@
 			. += state_normal
 		if(WEATHER_ALERT_INCOMING)
 			. += state_warning
-		if(WEATHER_ALERT_IMMINENT_OR_ACTIVE)
+		if(WEATHER_ALERT_ACTIVE)
 			. += is_weather_dangerous ? state_danger : state_warning
 
 /obj/item/radio/weather_monitor/proc/update_light_color()
@@ -70,65 +72,43 @@
 			light_color = LIGHT_COLOR_GREEN
 		if(WEATHER_ALERT_INCOMING)
 			light_color = LIGHT_COLOR_DIM_YELLOW
-		if(WEATHER_ALERT_IMMINENT_OR_ACTIVE)
-			light_color = LIGHT_COLOR_INTENSE_RED
+		if(WEATHER_ALERT_ACTIVE)
+			light_color = is_weather_dangerous ? LIGHT_COLOR_INTENSE_RED : LIGHT_COLOR_DIM_YELLOW
 	set_light_color(light_color)
 
-/obj/item/radio/weather_monitor/proc/get_warning_message() //damn tts
-	if(!is_weather_dangerous)
-		return "Приближающаяся буря не представляет угрозы."
+/obj/item/radio/weather_monitor/examine(mob/user)
+	. = ..()
+	. += span_notice(get_warning_message())
+
+/obj/item/radio/weather_monitor/proc/get_warning_message()
 	switch(warning_level)
 		if(WEATHER_ALERT_CLEAR)
-			return "Буря закончилась. Текущая погода не представляет угрозы."
+			return "Текущая погода на Лаваленде не представляет угрозы."
 		if(WEATHER_ALERT_INCOMING)
-			return "Приближается буря. Приступите к поиску убежища."
-		if(WEATHER_ALERT_IMMINENT_OR_ACTIVE)
-			return "Буря неизбежна. Немедленно найдите убежище."
-	return "Ошибка в просчёте погоды. Пожалуйста сообщите об ошибке в службу поддержки НТ."
-
-/obj/item/radio/weather_monitor/proc/time_till_storm()
-	var/list/mining_z_levels = levels_by_trait(ORE_LEVEL)
-	if(!length(mining_z_levels))
-		return // No problems if there are no mining z levels
-
-	for(var/datum/weather/check_weather as anything in SSweather.processing)
-		if(!check_weather.barometer_predictable || check_weather.stage == WIND_DOWN_STAGE || check_weather.stage == END_STAGE)
-			continue
-		for(var/mining_level in mining_z_levels)
-			if(mining_level in check_weather.impacted_z_levels)
-				warning_level = WEATHER_ALERT_IMMINENT_OR_ACTIVE
-				return 0
-
-	var/time_until_next = INFINITY
-	for(var/mining_level in mining_z_levels)
-		if(is_mining_level(mining_level))
-			var/next_time = SSweather.next_hit_by_zlevel["[mining_level]"] - world.time
-			if(next_time && next_time < time_until_next)
-				time_until_next = next_time
-	return time_until_next
+			return initial(reported_weather_type.mining_radio_forecast)
+		if(WEATHER_ALERT_ACTIVE)
+			return initial(reported_weather_type.mining_radio_warning)
 
 /obj/item/radio/weather_monitor/proc/set_current_alert_level()
-	var/time_until_next = time_till_storm()
-	if(isnull(time_until_next))
-		return // No problems if there are no mining z levels
-	if(time_until_next >= 1 MINUTES)
-		warning_level = WEATHER_ALERT_CLEAR
-		return
-	if(time_until_next >= 10 SECONDS)
-		warning_level = WEATHER_ALERT_INCOMING
-		return
-	// Weather is here, now we need to figure out if it is dangerous
-	warning_level = WEATHER_ALERT_IMMINENT_OR_ACTIVE
+	warning_level = WEATHER_ALERT_CLEAR
+	reported_weather_type = null
+	is_weather_dangerous = FALSE
 
-	for(var/datum/weather/check_weather as anything in SSweather.processing)
-		if(!check_weather.barometer_predictable || check_weather.stage == WIND_DOWN_STAGE || check_weather.stage == END_STAGE)
-			continue
-		var/list/mining_z_level = levels_by_trait(ORE_LEVEL)
-		for(var/mining_level in mining_z_level)
-			if(mining_level in check_weather.impacted_z_levels)
-				is_weather_dangerous = !check_weather.aesthetic
-				return
+	var/datum/weather/active_weather = SSweather.active_lavaland_weather
+	if(active_weather?.barometer_predictable && (active_weather.stage == STARTUP_STAGE || active_weather.stage == MAIN_STAGE))
+		warning_level = active_weather.stage == MAIN_STAGE ? WEATHER_ALERT_ACTIVE : WEATHER_ALERT_INCOMING
+		reported_weather_type = active_weather.type
+		is_weather_dangerous = !active_weather.aesthetic
+		return
+
+	if(!SSweather.lavaland_weather_enabled || active_weather || SSweather.lavaland_weather_forecast_at - world.time >= 1 MINUTES)
+		return
+	var/datum/weather/forecast = SSweather.next_lavaland_weather
+	if(forecast && initial(forecast.barometer_predictable))
+		warning_level = WEATHER_ALERT_INCOMING
+		reported_weather_type = forecast
+		is_weather_dangerous = !initial(forecast.aesthetic)
 
 #undef WEATHER_ALERT_CLEAR
 #undef WEATHER_ALERT_INCOMING
-#undef WEATHER_ALERT_IMMINENT_OR_ACTIVE
+#undef WEATHER_ALERT_ACTIVE

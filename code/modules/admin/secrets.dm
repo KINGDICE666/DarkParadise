@@ -78,7 +78,8 @@
 					<b>Change Security Level</b><br>
 					[security_levels_data]<br>
 					<b>Create Weather</b><br>
-					<a href='byond://?src=[UID()];secretsfun=weatherashstorm'>Weather - Ash Storm</a>&nbsp;&nbsp;
+					<a href='byond://?src=[UID()];secretsfun=lavaland_weather'>Start Lavaland Weather</a>&nbsp;&nbsp;
+					<a href='byond://?src=[UID()];secretsfun=toggle_lavaland_weather'>[SSweather.lavaland_weather_enabled ? "Disable" : "Enable"] Adverse Lavaland Weather</a>
 					<br>
 					<b>Reinforce Station</b><br>
 					<a href='byond://?src=[UID()];secretsfun=gammashuttle'>Move the Gamma Armory</a>&nbsp;&nbsp;

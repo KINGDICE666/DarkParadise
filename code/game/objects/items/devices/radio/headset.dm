@@ -96,6 +96,8 @@
 	return ..()
 
 /obj/item/radio/headset/is_listening()
+	if(SSweather.is_lavaland_headset_jammed(src))
+		return FALSE
 	if(ishuman(loc))
 		var/mob/living/carbon/human/H = loc
 		if(H.l_ear == src || H.r_ear == src)
@@ -104,6 +106,11 @@
 		return ..()
 
 	return FALSE
+
+/obj/item/radio/headset/talk_into(atom/movable/talking_movable, message, channel, list/spans, datum/language/language, list/message_mods)
+	if(SSweather.is_lavaland_headset_jammed(src))
+		return FALSE
+	return ..()
 
 /obj/item/radio/headset/attackby(obj/item/I, mob/user, params)
 	if(istype(I, /obj/item/encryptionkey))

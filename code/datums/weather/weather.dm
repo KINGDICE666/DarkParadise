@@ -19,6 +19,7 @@
 	var/endless = FALSE //If TRUE, the weather never winds down on its own - whoever started it must end it
 	var/weather_sound
 	var/weather_overlay
+	var/weather_icon = 'icons/effects/weather_effects.dmi'
 	var/weather_color = null
 
 	var/end_message = span_danger_alt("The wind relents its assault.") //Displayed once the wather is over
@@ -54,6 +55,10 @@
 
 	var/barometer_predictable = FALSE
 	var/next_hit_time = 0 //For barometers to know when the next storm will hit
+	/// Spoken by mining weather radios ahead of this weather.
+	var/mining_radio_forecast
+	/// Spoken by mining weather radios when this weather is active.
+	var/mining_radio_warning
 	/// Has special firing
 	var/self_fire = FALSE
 	var/weather_cooldown_upper = 10 MINUTES
@@ -86,13 +91,15 @@
 /datum/weather/proc/telegraph()
 	if(stage == STARTUP_STAGE)
 		return TRUE	// If weather already active, don't need to mark it as invalid. More at `/datum/controller/subsystem/weather/fire()`
-	SEND_GLOBAL_SIGNAL(COMSIG_WEATHER_TELEGRAPH(type), src)
 	generate_area_list()
 	if(!length(impacted_areas))
+		return FALSE
+	if(target_trait == ZTRAIT_ASHSTORM && !SSweather.begin_lavaland_weather(src))
 		return FALSE
 	stage = STARTUP_STAGE
 	weather_duration = rand(weather_duration_lower, weather_duration_upper)
 	SSweather.processing |= src
+	SEND_GLOBAL_SIGNAL(COMSIG_WEATHER_TELEGRAPH(type), src)
 	update_areas()
 	for(var/M in GLOB.player_list)
 		var/turf/mob_turf = get_turf(M)
@@ -101,6 +108,7 @@
 				to_chat(M, telegraph_message)
 			if(telegraph_sound)
 				SEND_SOUND(M, sound(telegraph_sound))
+	next_hit_time = world.time + telegraph_duration
 	addtimer(CALLBACK(src, PROC_REF(start)), telegraph_duration)
 	return TRUE
 
@@ -147,9 +155,14 @@
 	update_areas()
 	for(var/area/impacted_area as anything in impacted_areas)
 		SEND_SIGNAL(impacted_area, COMSIG_WEATHER_ENDED_IN_AREA(type), src)
+	if(target_trait == ZTRAIT_ASHSTORM)
+		SSweather.finish_lavaland_weather(src)
 
 /// Can this weather impact a mob?
 /datum/weather/proc/can_weather_act(mob/living/mob_to_check)
+	if(target_trait == ZTRAIT_ASHSTORM && isanimal(mob_to_check))
+		return FALSE
+
 	var/turf/mob_turf = get_turf(mob_to_check)
 	if(!mob_turf)
 		return FALSE
@@ -215,11 +228,14 @@
 		if(WIND_DOWN_STAGE)
 			weather_state = end_overlay
 
+	if(!weather_state)
+		return list()
+
 	// Use all possible offsets
 	// Yes this is a bit annoying, but it's too slow to calculate and store these from turfs, and it shouldn't (I hope) look weird
 	var/list/gen_overlay_cache = list()
 	for(var/offset in 0 to SSmapping.max_plane_offset)
-		var/mutable_appearance/new_weather_overlay = mutable_appearance('icons/effects/weather_effects.dmi', weather_state, overlay_layer, plane = overlay_plane, offset_const = offset)
+		var/mutable_appearance/new_weather_overlay = mutable_appearance(weather_icon, weather_state, overlay_layer, plane = overlay_plane, offset_const = offset)
 		new_weather_overlay.color = weather_color
 		gen_overlay_cache += new_weather_overlay
 

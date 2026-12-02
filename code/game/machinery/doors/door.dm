@@ -52,6 +52,8 @@
 	var/superconductivity = DOOR_HEAT_TRANSFER_COEFFICIENT
 
 /obj/machinery/door/Initialize(mapload)
+	if(mapload && istype(get_area(src), /area/lavaland))
+		ADD_TRAIT(src, TRAIT_ACID_RAIN_PROTECTED, ACID_RAIN_NATIVE_STRUCTURE)
 	. = ..()
 	set_init_door_layer()
 	update_dir()

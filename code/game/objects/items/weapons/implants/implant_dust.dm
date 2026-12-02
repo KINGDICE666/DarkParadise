@@ -10,7 +10,7 @@
 	implant_data = /datum/implant_fluff/dust
 
 /obj/item/implant/dust/death_trigger(mob/source, force)
-	activate("death")
+	INVOKE_ASYNC(src, PROC_REF(activate), "death")
 
 /obj/item/implant/dust/activate(cause)
 	if(!cause || !imp_in || cause == "emp")

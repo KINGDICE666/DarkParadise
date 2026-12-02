@@ -13,6 +13,9 @@
 	if(desc)
 		. += desc
 
+	if(HAS_TRAIT_FROM(src, TRAIT_ACID_RAIN_PROTECTED, ACID_RAIN_PLASTIC_COATING))
+		. += span_notice("Пластиковое покрытие защищает от кислотного дождя.")
+
 	var/list/tags_list = examine_tags(user)
 	var/list/post_descriptor = examine_post_descriptor(user)
 	var/post_desc_string = length(post_descriptor) ? " [jointext(post_descriptor, " ")]" : ""

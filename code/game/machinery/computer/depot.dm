@@ -422,8 +422,7 @@
 		if(mybeacon.enabled)
 			mybeacon.toggle()
 	if(portal_enabled)
-		portal_enabled = FALSE
-		update_portal()
+		close_portals()
 
 /obj/machinery/computer/syndicate_depot/teleporter/proc/findbeacon()
 	if(mybeacon)
@@ -469,8 +468,10 @@
 	return(L[desc])
 
 /obj/machinery/computer/syndicate_depot/teleporter/proc/update_portal()
-	if(portal_enabled && !myportal &&!myportal2)
+	if(portal_enabled && !myportal && !myportal2)
 		var/turf/tele_target = choosetarget()
+		if(QDELETED(src) || !portal_enabled)
+			return
 		log_debug("[last_opener] attempted to open a two-way portal using [src.name]")
 		if(!in_range(usr, src) || !tele_target || myportal || myportal2)
 			return
@@ -488,12 +489,12 @@
 		P2.name = "Mysterious portal"
 		log_debug("Second Portal: [P2] opened at ([tele_target.x],[tele_target.y],[tele_target.z])")
 	else if(!portal_enabled)
-		if(myportal)
-			qdel(myportal)
-			myportal = null
-		if(myportal2)
-			qdel(myportal2)
-			myportal2 = null
+		close_portals()
+
+/obj/machinery/computer/syndicate_depot/teleporter/proc/close_portals()
+	portal_enabled = FALSE
+	QDEL_NULL(myportal)
+	QDEL_NULL(myportal2)
 
 /obj/machinery/computer/syndicate_depot/teleporter/ui_data(mob/user)
 	findbeacon()

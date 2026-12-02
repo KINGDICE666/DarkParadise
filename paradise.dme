@@ -1229,6 +1229,7 @@
 #include "code\datums\status_effects\debuffs\genetic_damage.dm"
 #include "code\datums\weather\weather.dm"
 #include "code\datums\weather\weather_types\ash_storm.dm"
+#include "code\datums\weather\weather_types\lavaland.dm"
 #include "code\datums\weather\weather_types\blob_storm.dm"
 #include "code\datums\weather\weather_types\floor_is_lava.dm"
 #include "code\datums\weather\weather_types\hell.dm"
