@@ -127,7 +127,7 @@
 			log_and_message_admins("has removed the LLM brain from [key_name(src)]")
 			return
 
-		var/static/list/roles = list("By job on the ID", "Free", "Keeps to this area", "Bartender", "Scientist")
+		var/static/list/roles = list("By job on the ID", "Free", "Keeps to this area", "Bartender", "Bartender without the gun", "Scientist")
 		var/role = tgui_input_list(usr, "What does this character do?", "LLM Brain", roles)
 		if(!role || QDELETED(src))
 			return
@@ -136,6 +136,7 @@
 			to_chat(usr, "Role by job: [role].", confidential = TRUE)
 		var/static/list/default_personas = list(
 			"Bartender" = "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт.",
+			"Bartender without the gun" = "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт.",
 			"Scientist" = "Учёный научного отдела: увлечённый исследованиями, охотно печатает нужное экипажу и объясняет, что делает.",
 		)
 		var/default_persona = default_personas[role] || ""
@@ -155,6 +156,8 @@
 		switch(role)
 			if("Bartender")
 				added = AddComponent(/datum/component/llm_npc/bartender, persona)
+			if("Bartender without the gun")
+				added = AddComponent(/datum/component/llm_npc/bartender, persona, FALSE)
 			if("Scientist")
 				added = AddComponent(/datum/component/llm_npc/scientist, persona)
 			if("Keeps to this area")
@@ -191,6 +194,11 @@
 		for(var/word in job_roles)
 			if(findtext(job, word))
 				return job_roles[word]
+	for(var/obj/machinery/chem_dispenser/dispenser in range(7, src))
+		if(dispenser.is_drink)
+			return "Bartender without the gun"
+	if(locate(/obj/machinery/computer/rdconsole) in range(7, src))
+		return "Scientist"
 	return "Free"
 
 /mob/vv_auto_rename(new_name, list/ru_declensions)

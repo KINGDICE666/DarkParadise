@@ -58,6 +58,23 @@
 #define LLM_NPC_SHOVE "shove"
 #define LLM_NPC_STRIP "strip"
 #define LLM_NPC_GRAB "grab"
+#define LLM_NPC_MAX_NPC_CHAIN 2
+#define LLM_NPC_SUMMARY_BATCH 12
+#define LLM_NPC_SUMMARY_LENGTH 600
+#define LLM_NPC_FORGOTTEN_LIMIT 40
+#define LLM_NPC_HAZARD_COOLDOWN (10 SECONDS)
+#define LLM_NPC_HURT_COOLDOWN (3 MINUTES)
+#define LLM_NPC_CASUALTY_COOLDOWN (5 MINUTES)
+#define LLM_NPC_SAFE_RANGE 6
+#define LLM_NPC_TIPSY (60 SECONDS)
+#define LLM_NPC_VERY_DRUNK (100 SECONDS)
+#define LLM_NPC_LIKE 2
+#define LLM_NPC_DISLIKE -2
+#define LLM_NPC_MAX_ATTITUDE 5
+#define LLM_NPC_MIN_PRESSURE 60
+#define LLM_NPC_MAX_PRESSURE 400
+#define LLM_NPC_MIN_OXYGEN 16
+#define LLM_NPC_HURT_HEALTH 50
 
 /datum/component/llm_npc
 	var/persona
@@ -96,12 +113,25 @@
 	var/fights_back = TRUE
 	var/list/grudges = list()
 	var/urgent_until = 0
+	var/npc_chain = 0
+	var/summary
+	var/list/forgotten = list()
+	var/summarizing = 0
+	var/bad_replies = 0
+	var/step_feedback = FALSE
+	var/list/attitudes = list()
+	var/list/attitude_reasons = list()
+	var/last_alert
+	var/last_shuttle_mode
+	var/list/casualties_seen = list()
 	COOLDOWN_DECLARE(reply_cooldown)
 	COOLDOWN_DECLARE(idle_cooldown)
 	COOLDOWN_DECLARE(chatter_cooldown)
 	COOLDOWN_DECLARE(attack_notice_cooldown)
 	COOLDOWN_DECLARE(reflex_cooldown)
 	COOLDOWN_DECLARE(witness_cooldown)
+	COOLDOWN_DECLARE(hazard_cooldown)
+	COOLDOWN_DECLARE(hurt_cooldown)
 
 /datum/component/llm_npc/Initialize(persona, area/home_area)
 	if(!isliving(parent))
@@ -110,6 +140,8 @@
 	src.home_area = home_area
 	post = get_turf(parent)
 	last_activity = world.time
+	last_alert = SSsecurity_level.get_current_level_as_number()
+	last_shuttle_mode = "[SSshuttle.emergency?.mode]"
 
 /datum/component/llm_npc/RegisterWithParent()
 	ADD_TRAIT(parent, TRAIT_LLM_NPC, UNIQUE_TRAIT_SOURCE(src))
@@ -149,13 +181,15 @@
 	var/message = hearing_args[HEARING_RAW_MESSAGE]
 	if(!can_act() || !message)
 		return
-	if(!ismob(speaker) || speaker == npc || speaker.GetComponent(/datum/component/llm_npc))
+	if(!ismob(speaker) || speaker == npc)
 		return
+	var/from_npc = !!speaker.GetComponent(/datum/component/llm_npc)
+	npc_chain = from_npc ? npc_chain + 1 : 0
 
 	var/channel = hearing_args[HEARING_RADIO_FREQ] ? hearing_args[HEARING_RADIO_FREQ_NAME] || PUB_FREQ_NAME : null
 	var/addressing = addressing(speaker, message, channel)
 	remember("[heard.GetVoice()] ([channel ? "radio [channel], " : ""][addressing]): [message]")
-	if(addressing == LLM_NPC_OVERHEARD)
+	if(addressing == LLM_NPC_OVERHEARD || (from_npc && npc_chain > LLM_NPC_MAX_NPC_CHAIN))
 		return
 	reply_channel = channel
 	if(addressing == LLM_NPC_NEARBY)
@@ -299,6 +333,7 @@
 	npc.visible_message(span_notice("[giver.name] переда[PLUR_ET_YUT(giver)] [item.declent_ru(ACCUSATIVE)] [npc.name]."))
 	item.on_give(giver, npc)
 	remember("([giver.name] gave you [item.declent_ru(ACCUSATIVE)])")
+	change_attitude(giver, 1, "they gave you something")
 	glance_at(giver)
 	partner_ref = WEAKREF(giver)
 	partner_until = world.time + LLM_NPC_PARTNER_TIME
@@ -374,6 +409,15 @@
 		grudges[hostile.UID()] = grudge
 	grudge["count"]++
 	grudge["last"] = world.time
+	var/static/list/kind_offense = list(
+		LLM_NPC_HIT = list(-2, "they hit you"),
+		LLM_NPC_STRIP = list(-2, "they tried to take your things"),
+		LLM_NPC_GRAB = list(-1, "they grabbed you"),
+		LLM_NPC_SHOVE = list(-1, "they shoved you"),
+	)
+	var/list/offense = kind_offense[kind]
+	if(offense)
+		change_attitude(hostile, offense[1], offense[2])
 	var/list/held = list()
 	for(var/obj/item/thing in list(npc.l_hand, npc.r_hand))
 		held += WEAKREF(thing)
@@ -453,7 +497,9 @@
 		if(!thing || npc.is_in_hands(thing))
 			continue
 		if(hostile.is_in_hands(thing))
-			remember("([hostile.name] snatched [thing.declent_ru(ACCUSATIVE)] from you)")
+			remember("([hostile.name] snatched [thing.declent_ru(ACCUSATIVE)] from you: get it back or call security over the radio)")
+			change_attitude(hostile, -2, "they snatched [thing.declent_ru(ACCUSATIVE)] from you")
+			poke()
 			continue
 		if(!isturf(thing.loc) || thing.anchored || !npc.Adjacent(thing) || (npc.l_hand && npc.r_hand))
 			continue
@@ -471,9 +517,49 @@
 	else
 		memory += line
 	if(length(memory) > LLM_NPC_MEMORY_LINES)
+		forgotten += memory[1]
 		memory.Cut(1, 2)
 		read_mark = max(read_mark - 1, 0)
+		if(length(forgotten) > LLM_NPC_FORGOTTEN_LIMIT)
+			forgotten.Cut(1, 2)
+			if(summarizing > 1)
+				summarizing--
+		if(length(forgotten) >= LLM_NPC_SUMMARY_BATCH && !summarizing)
+			INVOKE_ASYNC(src, PROC_REF(summarize))
 	read_mark = min(read_mark, length(memory))
+
+/datum/component/llm_npc/proc/summarize()
+	if(summarizing)
+		return
+	var/mob/living/npc = parent
+	var/list/messages = list(
+		list("role" = "system", "content" = "You keep the memory of [npc.real_name], a character on a space station. Merge the old summary and the older events into one new summary in English, at most 4 short sentences: who is who, names, promises, debts, orders, conflicts, and what [npc.real_name] did. Drop greetings and small talk. Answer with one JSON object: {\"summary\": \"...\"}."),
+		list("role" = "user", "content" = "Old summary: [summary || "none"]\nOlder events:\n[forgotten.Join("\n")]"),
+	)
+	if(SSllm.request_reply(messages, src, "summary"))
+		summarizing = length(forgotten)
+
+/datum/component/llm_npc/proc/on_side_reply(purpose, reply)
+	if(purpose != "summary")
+		return
+	var/summarized = summarizing
+	summarizing = 0
+	var/list/data = reply ? parse_decision(reply) : null
+	var/new_summary = islist(data) ? data["summary"] : null
+	if(!istext(new_summary) || !length(trim(new_summary)))
+		log_llm("[parent]: memory summary failed")
+		return
+	summary = copytext_char(clean_line(new_summary), 1, LLM_NPC_SUMMARY_LENGTH)
+	forgotten.Cut(1, min(summarized, length(forgotten)) + 1)
+	log_llm("[parent]: memory summary: [summary]")
+
+/datum/component/llm_npc/proc/change_attitude(mob/living/someone, amount, reason)
+	var/key = someone?.real_name
+	if(!key)
+		return
+	attitudes[key] = clamp(attitudes[key] + amount, -LLM_NPC_MAX_ATTITUDE, LLM_NPC_MAX_ATTITUDE)
+	if(reason && (amount < 0 || attitudes[key] > 0))
+		attitude_reasons[key] = reason
 
 /datum/component/llm_npc/proc/think()
 	if(!unanswered || waiting_reply)
@@ -551,7 +637,7 @@ Your body reacts by itself when someone hits, shoves, grabs or robs you: you sho
 
 You walk up to things and pick up the needed items by yourself, so steps like "go" or "take" before another step are not needed. Items inside your bags are taken directly by their own id, never take the bag itself for that.
 The conversation is split in two: "Earlier" lines you have already reacted to, they are only context and you never answer them again; "New" lines happened since your last answer, react to them. Each line is marked: "to you" was said to you, "nearby" was said near you without your name and may be meant for someone else, "overheard" was not meant for you; "radio <channel>, ..." lines came over your headset from people who are not here, answer them over the radio. Answer "to you" lines. Answer a "nearby" line only when it is clearly meant for you (a request to someone of your job, a reply to what you just said); otherwise leave "say", "emote" and "actions" empty. Never answer "overheard" lines, they are only background. Lines in parentheses are events, not speech.
-Do what the people talking to you reasonably ask, right away, with steps, not only words. Never pretend in "say" or "emote" that you did something without the matching step; events in parentheses starting with "you" are what you really did. If something failed, say so honestly. Never repeat a phrase you already said, do not greet the same person twice. When several people talk at once, answer the one who speaks to you; insults, spam and nonsense you answer once briefly or ignore. If the new lines need no reaction, leave "say", "emote" and "actions" empty."}
+Do what the people talking to you reasonably ask, right away, with steps, not only words. Never pretend in "say" or "emote" that you did something without the matching step; events in parentheses starting with "you" are what you really did. If something failed, say so honestly. Never repeat a phrase you already said, do not greet the same person twice. React to what happens on the station like a real crew member: alarms, the shuttle, fires, hurt or dead people, your own wounds. When several people talk at once, answer the one who speaks to you; insults, spam and nonsense you answer once briefly or ignore. If the new lines need no reaction, leave "say", "emote" and "actions" empty."}
 
 	var/mob/living/npc = parent
 	known_atoms = list()
@@ -671,6 +757,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	if(health_percent < 90)
 		situation += "You are hurt: [health_percent]% health."
 	describe_role(situation)
+	if(summary)
+		situation += "Earlier in your shift: [summary]"
 	if(length(notes))
 		situation += "Things you remember: [notes.Join("; ")]."
 	var/list/recent_sights = list()
@@ -716,7 +804,16 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return
 
 /datum/component/llm_npc/proc/describe_person(mob/living/someone, list/details)
-	return
+	var/score = attitudes[someone.real_name]
+	if(score <= LLM_NPC_DISLIKE)
+		details += "you dislike them: [attitude_reasons[someone.real_name]]"
+	else if(score >= LLM_NPC_LIKE)
+		details += "you like them"
+	var/drunk = someone.get_drunkenness()
+	if(drunk >= LLM_NPC_VERY_DRUNK)
+		details += "very drunk"
+	else if(drunk >= LLM_NPC_TIPSY)
+		details += "tipsy"
 
 /datum/component/llm_npc/proc/list_atom(atom/thing, prefix)
 	if(!thing)
@@ -842,6 +939,12 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		log_llm("[parent]: no provider answered in time, asking again")
 		unanswered = TRUE
 	var/list/decision = reply && can_act() ? parse_decision(reply) : null
+	if(islist(decision))
+		bad_replies = 0
+	else if(reply && can_act() && !bad_replies++)
+		log_llm("[parent]: asking again after an unreadable answer")
+		cue = "(Your last answer could not be read. Answer again with exactly one JSON object in the described format.)"
+		unanswered = TRUE
 	var/typing_left = islist(decision) && world.time > urgent_until ? typing_time(decision["say"]) : 0
 	if(typing_left <= 0)
 		finish_reply(decision)
@@ -906,7 +1009,11 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	for(var/list/raw_step in actions)
 		if(!islist(raw_step))
 			continue
-		new_plan += make_steps(raw_step)
+		step_feedback = FALSE
+		var/list/steps = make_steps(raw_step)
+		if(!length(steps) && !step_feedback && istext(raw_step["do"]) && length(raw_step["do"]))
+			fail_plan("(you could not [raw_step["do"]][raw_step["target"] ? " [raw_step["target"]]" : ""]: there is no such step, or the id is wrong; use only ids from the lists)")
+		new_plan += steps
 		if(length(new_plan) >= LLM_NPC_MAX_STEPS)
 			break
 	if(!length(new_plan))
@@ -1105,7 +1212,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	if(!succeeded)
 		fail_step()
 		return
-	var/done = describe_done(step["do"], target_ref?.resolve(), item_ref?.resolve())
+	var/done = !step["quiet"] && describe_done(step["do"], target_ref?.resolve(), item_ref?.resolve())
 	if(done)
 		remember("(you [done])", own = TRUE)
 	current_step = null
@@ -1404,6 +1511,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return steps
 
 /datum/component/llm_npc/process(seconds_per_tick)
+	if(can_act())
+		check_surroundings()
 	if(!can_act() || acting || current_step || length(plan) || walk_loop || leader_ref)
 		return
 	if(!COOLDOWN_FINISHED(src, idle_cooldown) || world.time - last_activity < LLM_NPC_IDLE_AFTER)
@@ -1439,6 +1548,105 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	if(prob(LLM_NPC_SHUFFLE_CHANCE))
 		go_to(place_turf(home_place, random = TRUE))
 
+/datum/component/llm_npc/proc/check_surroundings()
+	check_station()
+	check_hazards()
+	check_casualties()
+	check_health()
+
+/datum/component/llm_npc/proc/station_event(text)
+	remember(text)
+	poke(rand(1 SECONDS, 6 SECONDS))
+
+/datum/component/llm_npc/proc/check_station()
+	var/level = SSsecurity_level.get_current_level_as_number()
+	if(level != last_alert)
+		last_alert = level
+		station_event("(the station alert level is now [SSsecurity_level.get_current_level_as_text()])")
+	var/obj/docking_port/mobile/emergency/shuttle = SSshuttle.emergency
+	var/mode = "[shuttle?.mode]"
+	if(mode == last_shuttle_mode)
+		return
+	last_shuttle_mode = mode
+	switch(mode)
+		if(SHUTTLE_CALL)
+			station_event("(the emergency shuttle was called, it arrives in [max(shuttle.timeLeft(1 MINUTES), 1)] minutes)")
+		if(SHUTTLE_RECALL)
+			station_event("(the emergency shuttle was recalled)")
+		if(SHUTTLE_DOCKED)
+			station_event("(the emergency shuttle has docked at the station, the crew is boarding it)")
+		if(SHUTTLE_ESCAPE)
+			station_event("(the emergency shuttle has left the station)")
+
+/datum/component/llm_npc/proc/air_danger(turf/place)
+	var/datum/gas_mixture/air = place?.get_readonly_air()
+	if(!air)
+		return "there is no air"
+	var/pressure = air.return_pressure()
+	if(pressure < LLM_NPC_MIN_PRESSURE)
+		return "the pressure is too low"
+	if(pressure > LLM_NPC_MAX_PRESSURE)
+		return "the pressure is too high"
+	var/temperature = air.temperature()
+	if(temperature < T0C - 10)
+		return "it is freezing"
+	if(temperature > T0C + 60)
+		return "it is burning hot"
+	var/total = air.total_moles()
+	if(total && air.toxins() / total * pressure > 0.5)
+		return "there is plasma in the air"
+	if(total && air.oxygen() / total * pressure < LLM_NPC_MIN_OXYGEN)
+		return "there is too little oxygen"
+
+/datum/component/llm_npc/proc/find_safe_turf()
+	var/mob/living/npc = parent
+	var/turf/best
+	for(var/turf/simulated/floor/floor in view(LLM_NPC_SAFE_RANGE, npc))
+		if(floor.is_blocked_turf(exclude_mobs = TRUE) || air_danger(floor))
+			continue
+		if(!best || get_dist(npc, floor) < get_dist(npc, best))
+			best = floor
+	return best
+
+/datum/component/llm_npc/proc/check_hazards()
+	var/mob/living/npc = parent
+	if(npc.on_fire && npc.can_resist())
+		npc.execute_resist()
+	if(!COOLDOWN_FINISHED(src, hazard_cooldown))
+		return
+	var/danger = npc.on_fire ? "you are on fire" : air_danger(get_turf(npc))
+	if(!danger)
+		return
+	COOLDOWN_START(src, hazard_cooldown, LLM_NPC_HAZARD_COOLDOWN)
+	var/turf/safe = npc.on_fire ? null : find_safe_turf()
+	remember("(danger: [danger][safe ? ", you move away from it" : ""])")
+	log_llm("[npc]: danger: [danger]")
+	if(safe && !acting)
+		stop_everything()
+		go_to(safe)
+	poke(1)
+
+/datum/component/llm_npc/proc/check_casualties()
+	var/mob/living/npc = parent
+	for(var/mob/living/carbon/human/someone in view(LLM_NPC_SCAN_RANGE, npc))
+		if(someone == npc || someone.stat == CONSCIOUS || someone.IsSleeping() || is_monkeybasic(someone))
+			continue
+		var/uid = someone.UID()
+		if(casualties_seen[uid] && world.time - casualties_seen[uid] < LLM_NPC_CASUALTY_COOLDOWN)
+			continue
+		casualties_seen[uid] = world.time
+		remember("([someone.name] lies [someone.stat == DEAD ? "dead" : "unconscious"], [describe_distance(someone)]; if nobody is helping, call the doctors over the radio and say where)")
+		glance_at(someone)
+		poke()
+
+/datum/component/llm_npc/proc/check_health()
+	var/mob/living/npc = parent
+	if(!npc.maxHealth || npc.health / npc.maxHealth * 100 > LLM_NPC_HURT_HEALTH || !COOLDOWN_FINISHED(src, hurt_cooldown))
+		return
+	COOLDOWN_START(src, hurt_cooldown, LLM_NPC_HURT_COOLDOWN)
+	remember("(you are badly hurt: [round(npc.health / npc.maxHealth * 100)]% health; ask for a doctor over the radio or get to the medbay)")
+	poke()
+
 /datum/component/llm_npc/proc/go_to(turf/destination, place)
 	if(!destination)
 		return
@@ -1466,6 +1674,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			plan -= list(queued)
 
 /datum/component/llm_npc/proc/fail_plan(text)
+	step_feedback = TRUE
 	remember(text)
 	log_llm("[parent]: [text]")
 	if(!failure_reported)
@@ -1702,3 +1911,20 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_SHOVE
 #undef LLM_NPC_STRIP
 #undef LLM_NPC_GRAB
+#undef LLM_NPC_MAX_NPC_CHAIN
+#undef LLM_NPC_SUMMARY_BATCH
+#undef LLM_NPC_SUMMARY_LENGTH
+#undef LLM_NPC_FORGOTTEN_LIMIT
+#undef LLM_NPC_HAZARD_COOLDOWN
+#undef LLM_NPC_HURT_COOLDOWN
+#undef LLM_NPC_CASUALTY_COOLDOWN
+#undef LLM_NPC_SAFE_RANGE
+#undef LLM_NPC_TIPSY
+#undef LLM_NPC_VERY_DRUNK
+#undef LLM_NPC_LIKE
+#undef LLM_NPC_DISLIKE
+#undef LLM_NPC_MAX_ATTITUDE
+#undef LLM_NPC_MIN_PRESSURE
+#undef LLM_NPC_MAX_PRESSURE
+#undef LLM_NPC_MIN_OXYGEN
+#undef LLM_NPC_HURT_HEALTH

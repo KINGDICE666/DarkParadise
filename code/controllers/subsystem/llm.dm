@@ -1,4 +1,5 @@
 #define LLM_RATE_LIMIT_PAUSE (15 MINUTES)
+#define LLM_BURST_LIMIT_PAUSE (30 SECONDS)
 #define LLM_LAST_PROVIDER_TIMEOUT (45 SECONDS)
 #define CLOUDFLARE_MODEL_PREFIX "@cf/"
 
@@ -19,6 +20,7 @@ SUBSYSTEM_DEF(llm)
 	var/index = 0
 	var/timer
 	var/finished = FALSE
+	var/purpose
 
 /datum/controller/subsystem/llm/get_stat_details()
 	return "P: [pending_requests] | T: [requests_this_round]/[CONFIG_GET(number/llm_round_request_limit)] | Tok: [prompt_tokens_this_round]+[reply_tokens_this_round][pause_left() ? " | paused" : ""]"
@@ -55,11 +57,17 @@ SUBSYSTEM_DEF(llm)
 		shortest = min(shortest, max(paused_until[provider["id"]] - world.time, 0))
 	return shortest
 
-/datum/controller/subsystem/llm/proc/pause_provider(list/provider, reason)
+/datum/controller/subsystem/llm/proc/pause_provider(list/provider, reason, pause = LLM_RATE_LIMIT_PAUSE)
 	var/was_paused = provider_paused(provider)
-	paused_until[provider["id"]] = world.time + LLM_RATE_LIMIT_PAUSE
+	paused_until[provider["id"]] = max(paused_until[provider["id"]], world.time + pause)
 	if(!was_paused)
-		log_llm("[provider["name"]]: [reason], pausing it until [time2text(world.realtime + LLM_RATE_LIMIT_PAUSE, "hh:mm")]")
+		log_llm("[provider["name"]]: [reason], pausing it until [time2text(world.realtime + pause, "hh:mm:ss")]")
+
+/datum/controller/subsystem/llm/proc/pause_for_429(list/provider, text)
+	if(findtext(text, "rate limit") || findtext(text, "too many requests"))
+		pause_provider(provider, "answered 429 (too many requests at once)", LLM_BURST_LIMIT_PAUSE)
+		return
+	pause_provider(provider, "answered 429 (daily quota spent or rate limited)")
 
 /datum/controller/subsystem/llm/proc/under_limits()
 	if(pending_requests >= CONFIG_GET(number/llm_max_pending_requests))
@@ -74,13 +82,16 @@ SUBSYSTEM_DEF(llm)
 			return TRUE
 	return FALSE
 
-/datum/controller/subsystem/llm/proc/request_reply(list/messages, datum/component/llm_npc/requester)
+/datum/controller/subsystem/llm/proc/request_reply(list/messages, datum/component/llm_npc/requester, purpose)
 	if(!can_request())
 		return FALSE
 	var/datum/llm_request/request = new
 	request.requester_ref = WEAKREF(requester)
 	request.who = "[requester.parent]"
 	request.messages = messages
+	request.purpose = purpose
+	if(CONFIG_GET(flag/llm_log_prompts))
+		log_llm("[request.who]: prompt[purpose ? " ([purpose])" : ""] [json_encode(messages)]")
 	request.providers = providers()
 	return try_next(request)
 
@@ -148,6 +159,9 @@ SUBSYSTEM_DEF(llm)
 /datum/controller/subsystem/llm/proc/finish(datum/llm_request/request, reply, retry = FALSE)
 	request.finished = TRUE
 	var/datum/component/llm_npc/requester = request.requester_ref.resolve()
+	if(request.purpose)
+		requester?.on_side_reply(request.purpose, reply)
+		return
 	requester?.on_reply(reply, retry)
 
 /datum/controller/subsystem/llm/proc/extract_reply(datum/http_response/response, datum/llm_request/request, list/provider, datum/component/llm_npc/requester)
@@ -155,12 +169,12 @@ SUBSYSTEM_DEF(llm)
 	if(response.errored)
 		log_llm("[source]: request failed: [response.error]")
 		if(findtext(response.error, "status code 429"))
-			pause_provider(provider, "answered 429 (daily quota spent or rate limited)")
+			pause_for_429(provider, lowertext(response.error))
 		return
 	if(response.status_code != 200)
 		log_llm("[source]: HTTP [response.status_code]: [copytext(response.body, 1, 500)]")
 		if(response.status_code == 429)
-			pause_provider(provider, "answered 429 (daily quota spent or rate limited)")
+			pause_for_429(provider, lowertext(response.body))
 		return
 
 	var/list/data
@@ -188,9 +202,11 @@ SUBSYSTEM_DEF(llm)
 	if(!istext(content) || !length(trim(content)))
 		log_llm("[source]: empty reply")
 		return
-	requester.last_tokens = source_info
+	if(!request.purpose)
+		requester.last_tokens = source_info
 	return content
 
 #undef LLM_RATE_LIMIT_PAUSE
+#undef LLM_BURST_LIMIT_PAUSE
 #undef LLM_LAST_PROVIDER_TIMEOUT
 #undef CLOUDFLARE_MODEL_PREFIX

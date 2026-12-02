@@ -186,6 +186,7 @@ Rules of your department: the research director is your boss, do what they ask f
 			. += "[tech.name] [levels[tech_id]]→[tech.level]"
 
 /datum/component/llm_npc/scientist/describe_person(mob/living/someone, list/details)
+	..()
 	prune_orders()
 	if(ishuman(someone) && is_boss(someone))
 		details += "your boss"
@@ -367,6 +368,7 @@ Rules of your department: the research director is your boss, do what they ask f
 		if("print")
 			return print_steps(raw_step, console)
 		if("lookup")
+			step_feedback = TRUE
 			lookup(raw_step["target"] || raw_step["item"], console)
 			follow_up()
 			return list()

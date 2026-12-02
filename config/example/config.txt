@@ -454,6 +454,8 @@ TOPIC_FILTERING_WHITELIST 127.0.0.1
 ## Requests per round across all NPCs; 0 disables requests
 #LLM_ROUND_REQUEST_LIMIT 2000
 #LLM_MAX_PENDING_REQUESTS 10
+## Write every full prompt into llm.log, for replaying them with tools/llm_npc/replay_prompts.py
+#LLM_LOG_PROMPTS
 
 # Number of players required for automatic gamemode change to extended. Doesn't work if set to zero or commented
 #AUTO_EXTENDED_PLAYERS_NUM 10

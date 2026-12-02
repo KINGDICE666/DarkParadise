@@ -29,3 +29,5 @@
 /datum/config_entry/number/llm_max_pending_requests
 	default = 10
 	min_val = 1
+
+/datum/config_entry/flag/llm_log_prompts

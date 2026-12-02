@@ -11,6 +11,17 @@
 #define BARTENDER_COUNTER "counter"
 #define BARTENDER_BACKROOM "backroom"
 #define BARTENDER_HALL "hall"
+#define BARTENDER_CUTOFF_DRUNK (100 SECONDS)
+#define BARTENDER_GUN_TROUBLE (30 SECONDS)
+#define BARTENDER_CHORE_AFTER (90 SECONDS)
+#define BARTENDER_CHORE_COOLDOWN (1 MINUTES)
+#define BARTENDER_CHORE_GLASSES 2
+#define BARTENDER_VISIT_GAP (10 MINUTES)
+#define BARTENDER_GREET_COOLDOWN (30 SECONDS)
+#define BARTENDER_REGULAR_ROUNDS 3
+#define BARTENDER_REGULAR_DRINKS 8
+#define BARTENDER_RECIPE_TIME (2 MINUTES)
+#define BARTENDER_REGULARS_FILE "data/llm_npc_regulars.json"
 
 /datum/component/llm_npc/bartender
 	var/list/known_drinks = list()
@@ -20,16 +31,27 @@
 	var/list/intruders = list()
 	var/list/offenders = list()
 	var/guard_bar = TRUE
+	var/list/counter_turfs = list()
+	var/gun_trouble_until = 0
+	var/list/seen_visitors = list()
+	var/recipe_info
+	var/recipe_until = 0
+	COOLDOWN_DECLARE(chore_cooldown)
+	COOLDOWN_DECLARE(greet_cooldown)
 
-/datum/component/llm_npc/bartender/Initialize(persona)
+/datum/component/llm_npc/bartender/Initialize(persona, guard = TRUE)
+	guard_bar = guard
 	. = ..(persona, get_area(parent))
 	if(. == COMPONENT_INCOMPATIBLE)
 		return
 	build_staff_zone()
+	for(var/mob/living/carbon/human/someone in view(BARTENDER_BAR_RANGE, parent))
+		seen_visitors[someone.UID()] = world.time
 
 /datum/component/llm_npc/bartender/proc/build_staff_zone()
 	var/mob/living/npc = parent
 	staff_turfs = list()
+	counter_turfs = list()
 	var/turf/start = get_turf(npc)
 	if(!start || !home_area)
 		return
@@ -64,7 +86,12 @@
 		log_llm("[npc]: [length(staff_turfs)] turfs around [start.x],[start.y] are not a staff zone (restricted door: [restricted_door], public door: [public_door]), not guarding")
 		staff_turfs = list()
 		return
-	log_llm("[npc]: guarding [length(staff_turfs)] turfs behind the counter of [home_area]")
+	for(var/turf/staff_turf as anything in staff_turfs)
+		for(var/direction in GLOB.cardinal)
+			var/turf/next = get_step(staff_turf, direction)
+			if(next && !staff_turfs[next] && locate(/obj/structure/table) in next)
+				counter_turfs[next] = TRUE
+	log_llm("[npc]: [guard_bar ? "guarding" : "working at"] [length(staff_turfs)] turfs behind the counter of [home_area]")
 
 /datum/component/llm_npc/bartender/build_places()
 	if(!length(staff_turfs))
@@ -143,15 +170,22 @@
 	return TRUE
 
 /datum/component/llm_npc/bartender/role_instructions()
-	return {"
+	. = {"
 
 You are the bartender of this bar: stay in it, serve customers and keep it tidy. Talk about drinks, recommend some and tell what they are made of; you know the recipes of every drink on your menu.
 Customers name drinks loosely, in any case and language: «молока» is Молоко, «отвертку» is the Отвёртка cocktail, not a tool. Pick the matching drink from your menu; every menu drink is served as it is, even a plain one like milk or juice.
 When asked to come back to the bar or behind the counter, go target=counter; the storeroom behind your counter is the backroom, the customers' side is the hall.
 mix target=drink id from the menu item=person amount=units: make the drink and put it on the counter in front of that person, they take it themselves. Leave item empty to keep the drink in your hand. amount is optional, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
+recipe target=drink name or menu id: recall what a drink is made of and whether you can make it here; you see the answer on your next turn. Use it when asked about a drink that is not on your menu.
 Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
-You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind your counter without bar access or attacks you is warned and then shot automatically, you only talk about it. Shoot by yourself only someone who attacks your customers or wrecks the bar."}
+Do not serve alcohol to someone very drunk: offer water, juice or coffee instead. Look after your customers: help up whoever fell, give water to the drunk, and call the doctors over the radio if someone does not get up.
+Greet regulars by name and offer their usual drink. When you are idle you collect empty glasses by yourself.
+To play music, inspect the jukebox and operate its panel. You have no food: send hungry customers to the kitchen or ask the chef over the radio."}
+	if(guard_bar)
+		. += "\nYou keep a double-barreled shotgun with beanbag shells. Whoever climbs behind your counter without bar access is warned, then shoved out while you call security, and shot if they still stay; whoever attacks you is warned and then shot. All of it happens by itself, you only talk about it. Shoot by yourself only someone who attacks your customers or wrecks the bar. When your gun is out of reach or out of ammo, call security over the radio."
+	else
+		. += "\nYou have no gun: when someone makes trouble, tell them to stop and call security over the radio."
 
 /datum/component/llm_npc/bartender/role_names()
 	return list("бармен")
@@ -182,6 +216,8 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 			situation += "You have no shaker, so you can only make drinks that need no shaking."
 		if(!find_container(/obj/item/reagent_containers/cup/glass/drinkingglass) && !find_glass_vendor())
 			situation += "There are no clean glasses around."
+	if(recipe_info && world.time < recipe_until)
+		situation += "Recipe you recalled: [recipe_info]"
 
 	var/list/order_lines = list()
 	for(var/list/order as anything in orders)
@@ -196,6 +232,10 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 		situation += "Only staff with bar access may stand behind your counter."
 
 /datum/component/llm_npc/bartender/make_steps(list/raw_step)
+	if(raw_step["do"] == "recipe")
+		step_feedback = TRUE
+		explain_recipe(raw_step["target"] || raw_step["item"])
+		return list()
 	if(raw_step["do"] == "give")
 		var/atom/receiver = find_atom(raw_step["target"])
 		var/obj/item/drink = find_atom(raw_step["item"])
@@ -231,6 +271,11 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 			return list()
 		var/amount = text2num("[raw_step["amount"]]")
 		portions[drink] = amount > 0 ? amount : BARTENDER_DRINK_VOLUME
+	if(customer && customer.get_drunkenness() >= BARTENDER_CUTOFF_DRUNK)
+		for(var/drink in portions)
+			if(ispath(drink, /datum/reagent/consumable/ethanol))
+				fail_plan("([customer.name] is too drunk for alcohol: refuse kindly and offer water, juice or coffee instead)")
+				return list()
 	for(var/drink in portions)
 		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
 		names += portions[drink] == BARTENDER_DRINK_VOLUME ? reagent.name : "[portions[drink]]u [reagent.name]"
@@ -257,6 +302,8 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	prune_orders()
 
 /datum/component/llm_npc/bartender/drop_failed_plan(list/step)
+	if(step["guard"] && step["do"] == "shoot")
+		gun_trouble()
 	var/list/order = step["order"]
 	if(!order)
 		return ..()
@@ -361,10 +408,152 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	while(length(served) > BARTENDER_SERVED_LISTED)
 		served.Cut(1, 2)
 	remember("(you served [glass.declent_ru(ACCUSATIVE)] to [customer.name] [where])", own = TRUE)
+	if(order)
+		record_regular(customer, order["drink"])
 
 /datum/component/llm_npc/bartender/process(seconds_per_tick)
 	guard_counter()
+	notice_visitors()
+	do_chores()
 	return ..()
+
+/datum/component/llm_npc/bartender/proc/notice_visitors()
+	var/mob/living/npc = parent
+	if(!home_area || !can_act() || get_area(npc) != home_area)
+		return
+	for(var/mob/living/carbon/human/someone in view(BARTENDER_BAR_RANGE, npc))
+		if(someone == npc || !someone.client || someone.stat != CONSCIOUS || get_area(someone) != home_area || staff_turfs[get_turf(someone)])
+			continue
+		var/uid = someone.UID()
+		var/last_seen = seen_visitors[uid]
+		seen_visitors[uid] = world.time
+		if(last_seen && world.time - last_seen < BARTENDER_VISIT_GAP)
+			continue
+		remember("([someone.name] came into the bar)")
+		if(COOLDOWN_FINISHED(src, greet_cooldown))
+			COOLDOWN_START(src, greet_cooldown, BARTENDER_GREET_COOLDOWN)
+			glance_at(someone, 100)
+			poke(rand(1 SECONDS, 3 SECONDS))
+
+/datum/component/llm_npc/bartender/proc/do_chores()
+	var/mob/living/npc = parent
+	if(!length(counter_turfs) || !can_act() || acting || current_step || length(plan) || walk_loop || leader_ref || waiting_reply)
+		return
+	if(world.time - last_activity < BARTENDER_CHORE_AFTER || !COOLDOWN_FINISHED(src, chore_cooldown) || get_area(npc) != home_area)
+		return
+	COOLDOWN_START(src, chore_cooldown, BARTENDER_CHORE_COOLDOWN)
+	var/obj/structure/table/counter
+	for(var/turf/counter_turf as anything in counter_turfs)
+		var/obj/structure/table/table = locate() in counter_turf
+		if(table && !table.flipped && (!counter || get_dist(npc, table) < get_dist(npc, counter)))
+			counter = table
+	if(!counter)
+		return
+	var/list/steps = list()
+	var/collected = 0
+	for(var/obj/item/reagent_containers/cup/glass/drinkingglass/glass in view(BARTENDER_BAR_RANGE, npc))
+		if(glass.reagents.total_volume || !isturf(glass.loc) || counter_turfs[glass.loc] || staff_turfs[glass.loc] || get_area(glass) != home_area)
+			continue
+		steps += list(
+			list("do" = "take", "target" = WEAKREF(glass), "idle" = TRUE, "quiet" = TRUE),
+			list("do" = "put", "target" = WEAKREF(counter), "item" = WEAKREF(glass), "idle" = TRUE, "quiet" = TRUE),
+		)
+		if(++collected >= BARTENDER_CHORE_GLASSES)
+			break
+	if(!length(steps))
+		return
+	remember("(you are collecting [collected] empty glass[collected > 1 ? "es" : ""] from the hall onto your counter)", own = TRUE)
+	log_llm("[npc]: collecting [collected] empty glasses")
+	report_failures = FALSE
+	plan = steps
+	next_step()
+
+/datum/component/llm_npc/bartender/describe_person(mob/living/someone, list/details)
+	..()
+	var/list/regulars = regulars()
+	var/list/entry = someone.ckey ? regulars[someone.ckey] : null
+	if(!islist(entry) || entry["rounds"] < BARTENDER_REGULAR_ROUNDS)
+		return
+	var/list/drinks = entry["drinks"]
+	var/favourite
+	for(var/drink in drinks)
+		if(!favourite || drinks[drink] > drinks[favourite])
+			favourite = drink
+	details += "a regular of your bar[favourite ? ", usually orders [favourite]" : ""]"
+
+/datum/component/llm_npc/bartender/proc/regulars()
+	var/static/list/regulars
+	if(regulars)
+		return regulars
+	regulars = list()
+	if(!fexists(BARTENDER_REGULARS_FILE))
+		return regulars
+	try
+		var/list/loaded = json_decode(rustg_file_read(BARTENDER_REGULARS_FILE))
+		if(islist(loaded))
+			regulars = loaded
+	catch
+		log_llm("bartender regulars file is broken, starting a new one")
+	return regulars
+
+/datum/component/llm_npc/bartender/proc/record_regular(mob/living/customer, drink)
+	var/ckey = customer.ckey
+	if(!ckey || !drink)
+		return
+	var/list/regulars = regulars()
+	var/list/entry = regulars[ckey]
+	if(!islist(entry) || !islist(entry["drinks"]))
+		entry = list("rounds" = 0, "drinks" = list())
+		regulars[ckey] = entry
+	var/static/list/counted_this_round = list()
+	if(!counted_this_round[ckey])
+		counted_this_round[ckey] = TRUE
+		entry["rounds"] += 1
+	var/list/drinks = entry["drinks"]
+	drinks[drink] += 1
+	while(length(drinks) > BARTENDER_REGULAR_DRINKS)
+		var/rarest
+		for(var/known in drinks)
+			if(known != drink && (!rarest || drinks[known] < drinks[rarest]))
+				rarest = known
+		drinks -= rarest
+	rustg_file_write(json_encode(regulars), BARTENDER_REGULARS_FILE, "false")
+
+/datum/component/llm_npc/bartender/proc/explain_recipe(query)
+	var/drink = find_drink(query)
+	if(!drink && istext(query))
+		var/needle = lowertext(trim(query))
+		for(var/reagent_type in GLOB.chemical_reagents_list)
+			var/datum/reagent/candidate = GLOB.chemical_reagents_list[reagent_type]
+			if(!candidate || !is_drink(candidate.type) || !needle)
+				continue
+			var/candidate_name = lowertext(candidate.name)
+			if(candidate_name == needle || candidate.id == needle)
+				drink = candidate.type
+				break
+			if(!drink && findtext(candidate_name, needle))
+				drink = candidate.type
+	if(!drink)
+		fail_plan("(you do not know a drink called [query])")
+		return
+	var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+	var/list/available = available_reagents(find_dispensers())
+	var/list/known_recipes = recipes()
+	var/datum/chemical_reaction/reaction = known_recipes[drink]
+	var/list/parts = list()
+	if(reaction)
+		for(var/required in reaction.required_reagents)
+			var/datum/reagent/part = GLOB.chemical_reagents_list[required]
+			var/can_get = add_ingredients(required, 1, available, list(), 1)
+			parts += "[reaction.required_reagents[required]] [part?.name || required][can_get ? "" : " (you have none)"]"
+		if(reaction.requires_shaking)
+			parts += "shaken"
+	var/on_menu = add_ingredients(drink, 1, available, list(), 0)
+	var/made_of = length(parts) ? "made of [parts.Join(" + ")]" : (reaction ? "a mix" : "poured as it is, not mixed")
+	recipe_info = "[reagent.name]: [made_of]; [on_menu ? "you can make it" : "you cannot make it here now"]."
+	recipe_until = world.time + BARTENDER_RECIPE_TIME
+	log_llm("[parent]: recalled the recipe: [recipe_info]")
+	follow_up()
 
 /datum/component/llm_npc/bartender/proc/guard_counter()
 	if(!guard_bar || !length(staff_turfs) || !can_act())
@@ -403,7 +592,7 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	var/uid = someone.UID()
 	var/list/entry = intruders[uid]
 	if(!entry)
-		intruders[uid] = list("warned" = world.time, "out_since" = 0)
+		intruders[uid] = list("warned" = world.time, "out_since" = 0, "stage" = 0)
 		var/static/list/warnings = list(
 			"Эй! А ну вылез из-за стойки!",
 			"За стойку посторонним нельзя. Выйди, пока по-хорошему прошу.",
@@ -413,27 +602,54 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 		remember("([someone.name] climbed behind your bar counter, you told them to get out)", own = TRUE)
 		log_llm("[parent]: [someone] ([someone.ckey]) climbed behind the counter, warned")
 		return
-	if(world.time - entry["warned"] < (entry["shot"] ? BARTENDER_RESHOOT_GRACE : BARTENDER_WARN_GRACE))
+	if(world.time - entry["warned"] < (entry["stage"] >= 2 ? BARTENDER_RESHOOT_GRACE : BARTENDER_WARN_GRACE))
 		return
-	if(shooting_at(someone))
+	if(shooting_at(someone) || shooting_at(someone, "shove"))
 		return
-	if(!find_gun())
-		if(!entry["unarmed"])
-			entry["unarmed"] = TRUE
-			remember("([someone.name] stays behind your counter after the warning, and you have no gun)")
-			poke()
-		return
-	entry["shot"] = TRUE
 	entry["warned"] = world.time
+	var/obj/item/gun/gun = usable_gun()
+	if(!entry["stage"] || !gun)
+		if(!entry["stage"])
+			entry["stage"] = 1
+			var/static/list/pushes = list(
+				"Не понял, что ли? На выход!",
+				"Всё, выметайся!",
+				"Сам не уйдёшь — выведу.",
+			)
+			shout_at(someone, pick(pushes))
+			call_security(someone, "stays behind your counter after the warning, you are pushing them out")
+		log_llm("[parent]: shoving [someone] ([someone.ckey]) out from behind the counter")
+		INVOKE_ASYNC(src, PROC_REF(interrupt_with), list(list("do" = "shove", "target" = WEAKREF(someone), "guard" = TRUE)))
+		return
+	entry["stage"] = 2
 	var/static/list/last_words = list(
 		"Я предупреждал!",
 		"Сам напросился!",
 		"По-хорошему не понимаешь?",
 	)
-	open_fire(someone, "stayed behind your counter after the warning", pick(last_words))
+	open_fire(someone, "stayed behind your counter after the warning and the shove", pick(last_words))
+
+/datum/component/llm_npc/bartender/proc/call_security(mob/living/someone, reason)
+	cue = "([someone.name] [reason]. Call security over the radio: say who it is and that it is at the bar.)"
+	unanswered = TRUE
+	poke()
+
+/datum/component/llm_npc/bartender/proc/usable_gun()
+	if(world.time < gun_trouble_until)
+		return
+	return find_gun()
+
+/datum/component/llm_npc/bartender/proc/gun_trouble()
+	if(world.time < gun_trouble_until)
+		return
+	gun_trouble_until = world.time + BARTENDER_GUN_TROUBLE
+	log_llm("[parent]: cannot shoot, guarding without the gun for a while")
+	cue = "(You cannot shoot now: your gun is out of reach or out of ammo. Call security over the radio and say what is going on at the bar.)"
+	unanswered = TRUE
+	poke()
 
 /datum/component/llm_npc/bartender/react_to_hostility(mob/living/hostile, damaging, kind)
-	if(guard_bar && find_gun())
+	if(guard_bar && usable_gun())
 		warn_or_shoot(hostile, damaging)
 	if(!shooting_at(hostile))
 		return ..()
@@ -462,18 +678,18 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	INVOKE_ASYNC(npc, TYPE_PROC_REF(/atom/movable, say), line)
 	remember("[npc.name]: [line]", own = TRUE)
 
-/datum/component/llm_npc/bartender/proc/shooting_at(mob/living/someone)
+/datum/component/llm_npc/bartender/proc/shooting_at(mob/living/someone, action = "shoot")
 	var/datum/weakref/target_ref = current_step?["target"]
-	if(current_step?["do"] == "shoot" && target_ref?.resolve() == someone)
+	if(current_step?["do"] == action && target_ref?.resolve() == someone)
 		return TRUE
 	for(var/list/step in plan)
 		target_ref = step["target"]
-		if(step["do"] == "shoot" && target_ref?.resolve() == someone)
+		if(step["do"] == action && target_ref?.resolve() == someone)
 			return TRUE
 	return FALSE
 
 /datum/component/llm_npc/bartender/proc/open_fire(mob/living/someone, reason, line)
-	var/obj/item/gun/gun = find_gun()
+	var/obj/item/gun/gun = usable_gun()
 	if(!gun)
 		return
 	shout_at(someone, line)
@@ -710,3 +926,14 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 #undef BARTENDER_COUNTER
 #undef BARTENDER_BACKROOM
 #undef BARTENDER_HALL
+#undef BARTENDER_CUTOFF_DRUNK
+#undef BARTENDER_GUN_TROUBLE
+#undef BARTENDER_CHORE_AFTER
+#undef BARTENDER_CHORE_COOLDOWN
+#undef BARTENDER_CHORE_GLASSES
+#undef BARTENDER_VISIT_GAP
+#undef BARTENDER_GREET_COOLDOWN
+#undef BARTENDER_REGULAR_ROUNDS
+#undef BARTENDER_REGULAR_DRINKS
+#undef BARTENDER_RECIPE_TIME
+#undef BARTENDER_REGULARS_FILE
