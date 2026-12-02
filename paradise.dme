@@ -899,6 +899,7 @@
 #include "code\datums\components\light_eater.dm"
 #include "code\datums\components\llm_npc.dm"
 #include "code\datums\components\llm_npc_bartender.dm"
+#include "code\datums\components\llm_npc_scientist.dm"
 #include "code\datums\components\locked_to_account.dm"
 #include "code\datums\components\logistics_interface.dm"
 #include "code\datums\components\lunge_attack.dm"

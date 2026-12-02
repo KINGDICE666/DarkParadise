@@ -127,11 +127,15 @@
 			log_and_message_admins("has removed the LLM brain from [key_name(src)]")
 			return
 
-		var/static/list/roles = list("Free", "Keeps to this area", "Bartender")
+		var/static/list/roles = list("Free", "Keeps to this area", "Bartender", "Scientist")
 		var/role = tgui_input_list(usr, "What does this character do?", "LLM Brain", roles)
 		if(!role || QDELETED(src))
 			return
-		var/default_persona = role == "Bartender" ? "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт." : ""
+		var/static/list/default_personas = list(
+			"Bartender" = "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт.",
+			"Scientist" = "Учёный научного отдела: увлечённый исследованиями, охотно печатает нужное экипажу и объясняет, что делает.",
+		)
+		var/default_persona = default_personas[role] || ""
 		var/persona = tgui_input_text(usr, "Who is this character? Job, personality, manner of speech.", "LLM Brain", default_persona, max_length = MAX_MESSAGE_LEN, multiline = TRUE)
 		if(!persona || QDELETED(src))
 			return
@@ -141,10 +145,15 @@
 			var/obj/item/gun/projectile/revolver/doublebarrel/shotgun = new(bartender.loc)
 			if(!bartender.equip_to_slot_if_possible(shotgun, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
 				bartender.put_in_hands(shotgun)
+		if(role == "Scientist" && ishuman(src) && tgui_alert(usr, "Dress them as a scientist?", "LLM Brain", list("Yes", "No")) == "Yes")
+			var/mob/living/carbon/human/scientist = src
+			scientist.equipOutfit(/datum/outfit/job/scientist)
 		var/added
 		switch(role)
 			if("Bartender")
 				added = AddComponent(/datum/component/llm_npc/bartender, persona)
+			if("Scientist")
+				added = AddComponent(/datum/component/llm_npc/scientist, persona)
 			if("Keeps to this area")
 				added = AddComponent(/datum/component/llm_npc, persona, get_area(src))
 			else

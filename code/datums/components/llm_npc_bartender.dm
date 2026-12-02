@@ -130,12 +130,6 @@
 			return FALSE
 	return TRUE
 
-/datum/component/llm_npc/bartender/proc/work_origin()
-	var/mob/living/npc = parent
-	if(!post || get_area(npc) == home_area)
-		return npc
-	return post
-
 /datum/component/llm_npc/bartender/proc/staff_passable(turf/checked)
 	if(checked.density)
 		return FALSE
@@ -438,9 +432,13 @@ You keep a double-barreled shotgun with beanbag shells. Whoever climbs behind yo
 	)
 	open_fire(someone, "stayed behind your counter after the warning", pick(last_words))
 
-/datum/component/llm_npc/bartender/react_to_hostility(mob/living/hostile, damaging)
-	if(!guard_bar || !find_gun())
-		return
+/datum/component/llm_npc/bartender/react_to_hostility(mob/living/hostile, damaging, kind)
+	if(guard_bar && find_gun())
+		warn_or_shoot(hostile, damaging)
+	if(!shooting_at(hostile))
+		return ..()
+
+/datum/component/llm_npc/bartender/proc/warn_or_shoot(mob/living/hostile, damaging)
 	var/uid = hostile.UID()
 	var/warned = offenders[uid]
 	if(warned && world.time - warned < BARTENDER_OFFENSE_MEMORY)

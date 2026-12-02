@@ -6,7 +6,7 @@
 #define LLM_NPC_MEMORY_LINES 24
 #define LLM_NPC_MAX_LINE_LENGTH 300
 #define LLM_NPC_MAX_STEPS 8
-#define LLM_NPC_REPLY_DELAY (1 SECONDS)
+#define LLM_NPC_REPLY_DELAY (0.5 SECONDS)
 #define LLM_NPC_COOLDOWN (2.5 SECONDS)
 #define LLM_NPC_RETRY_DELAY (5 SECONDS)
 #define LLM_NPC_OWN_LINES 6
@@ -46,6 +46,18 @@
 #define LLM_NPC_REPLY_FACE_CHANCE 60
 #define LLM_NPC_LOOK_AROUND_CHANCE 30
 #define LLM_NPC_HOME_PLACE "home"
+#define LLM_NPC_REFLEX_MIN 3
+#define LLM_NPC_REFLEX_MAX 6
+#define LLM_NPC_REFLEX_COOLDOWN (1 SECONDS)
+#define LLM_NPC_REGRAB_RESIST (2.2 SECONDS)
+#define LLM_NPC_GRUDGE_TIME (1 MINUTES)
+#define LLM_NPC_BACK_OFF_HEALTH 50
+#define LLM_NPC_URGENT_TIME (10 SECONDS)
+#define LLM_NPC_WITNESS_COOLDOWN (15 SECONDS)
+#define LLM_NPC_HIT "hit"
+#define LLM_NPC_SHOVE "shove"
+#define LLM_NPC_STRIP "strip"
+#define LLM_NPC_GRAB "grab"
 
 /datum/component/llm_npc
 	var/persona
@@ -81,10 +93,15 @@
 	var/reply_channel
 	var/addressed = FALSE
 	var/typing_since = 0
+	var/fights_back = TRUE
+	var/list/grudges = list()
+	var/urgent_until = 0
 	COOLDOWN_DECLARE(reply_cooldown)
 	COOLDOWN_DECLARE(idle_cooldown)
 	COOLDOWN_DECLARE(chatter_cooldown)
 	COOLDOWN_DECLARE(attack_notice_cooldown)
+	COOLDOWN_DECLARE(reflex_cooldown)
+	COOLDOWN_DECLARE(witness_cooldown)
 
 /datum/component/llm_npc/Initialize(persona, area/home_area)
 	if(!isliving(parent))
@@ -103,11 +120,16 @@
 	RegisterSignal(parent, COMSIG_CARBON_ITEM_OFFERED, PROC_REF(on_item_offered))
 	RegisterSignal(parent, COMSIG_MOB_STRIP_ATTEMPT, PROC_REF(on_strip_attempt))
 	RegisterSignal(parent, COMSIG_ATOM_ATTACK_HAND, PROC_REF(on_touched))
+	RegisterSignal(parent, COMSIG_LIVING_GET_PULLED, PROC_REF(on_pulled))
+	RegisterSignal(parent, COMSIG_ATOM_NO_LONGER_PULLED, PROC_REF(on_released))
 	RegisterSignal(SSdcs, COMSIG_GLOB_MOB_POINTED, PROC_REF(on_pointed))
 	START_PROCESSING(SSprocessing, src)
 
 /datum/component/llm_npc/UnregisterFromParent()
-	UnregisterSignal(parent, list(COMSIG_MOVABLE_HEAR, COMSIG_ATOM_WAS_ATTACKED, COMSIG_MOB_SAW_MESSAGE, COMSIG_CARBON_ITEM_OFFERED, COMSIG_MOB_STRIP_ATTEMPT, COMSIG_ATOM_ATTACK_HAND))
+	UnregisterSignal(parent, list(COMSIG_MOVABLE_HEAR, COMSIG_ATOM_WAS_ATTACKED, COMSIG_MOB_SAW_MESSAGE, COMSIG_CARBON_ITEM_OFFERED, COMSIG_MOB_STRIP_ATTEMPT, COMSIG_ATOM_ATTACK_HAND, COMSIG_LIVING_GET_PULLED, COMSIG_ATOM_NO_LONGER_PULLED))
+	var/mob/living/npc = parent
+	if(npc.pulledby)
+		UnregisterSignal(npc.pulledby, COMSIG_MOVABLE_SET_GRAB_STATE)
 	UnregisterSignal(SSdcs, COMSIG_GLOB_MOB_POINTED)
 	STOP_PROCESSING(SSprocessing, src)
 	stop_everything()
@@ -239,7 +261,14 @@
 
 	if(actor == parent || !ismob(actor) || !can_act())
 		return
-	see(html_decode(STRIP_HTML_FULL(message, LLM_NPC_MAX_LINE_LENGTH)))
+	var/sight = html_decode(STRIP_HTML_FULL(message, LLM_NPC_MAX_LINE_LENGTH))
+	see(sight)
+	if(!sight || !COOLDOWN_FINISHED(src, witness_cooldown) || !findtext(message, "danger'"))
+		return
+	COOLDOWN_START(src, witness_cooldown, LLM_NPC_WITNESS_COOLDOWN)
+	remember("(you see: [sight])")
+	glance_at(actor)
+	poke()
 
 /datum/component/llm_npc/proc/on_pointed(datum/source, mob/pointer, atom/pointed)
 	SIGNAL_HANDLER
@@ -281,24 +310,51 @@
 
 	if(!ismob(attacker) || attacker == parent || !can_act())
 		return
-	notice_hostility(attacker, "attacked you!", attack_flags & (ATTACKER_DAMAGING_ATTACK | ATTACKER_STAMINA_ATTACK))
+	var/damaging = attack_flags & (ATTACKER_DAMAGING_ATTACK | ATTACKER_STAMINA_ATTACK)
+	notice_hostility(attacker, damaging ? "attacked you!" : "shoved you!", damaging, damaging ? LLM_NPC_HIT : LLM_NPC_SHOVE)
 
 /datum/component/llm_npc/proc/on_touched(datum/source, mob/living/user, list/modifiers)
 	SIGNAL_HANDLER
 
 	if(!isliving(user) || user == parent || !can_act() || user.a_intent != INTENT_DISARM || LAZYACCESS(modifiers, RIGHT_CLICK))
 		return
-	notice_hostility(user, "tried to disarm you!", FALSE)
+	notice_hostility(user, "tried to disarm you!", FALSE, LLM_NPC_SHOVE)
 
 /datum/component/llm_npc/proc/on_strip_attempt(datum/source, mob/living/user, obj/item/item)
 	SIGNAL_HANDLER
 
 	if(!isliving(user) || user == parent || !can_act())
 		return
-	notice_hostility(user, "is trying to take [item.declent_ru(ACCUSATIVE)] off you!", FALSE)
+	notice_hostility(user, "is trying to take [item.declent_ru(ACCUSATIVE)] off you!", FALSE, LLM_NPC_STRIP)
 
-/datum/component/llm_npc/proc/notice_hostility(mob/living/hostile, what, damaging)
-	react_to_hostility(hostile, damaging)
+/datum/component/llm_npc/proc/on_pulled(datum/source, mob/living/puller)
+	SIGNAL_HANDLER
+
+	if(!isliving(puller) || puller == parent || !can_act())
+		return
+	RegisterSignal(puller, COMSIG_MOVABLE_SET_GRAB_STATE, PROC_REF(on_grab_state), override = TRUE)
+	if(puller.grab_state >= GRAB_AGGRESSIVE)
+		notice_hostility(puller, "grabbed you!", FALSE, LLM_NPC_GRAB)
+		return
+	glance_at(puller)
+	remember("([puller.name] started pulling you)")
+	poke()
+
+/datum/component/llm_npc/proc/on_grab_state(mob/living/puller, new_state)
+	SIGNAL_HANDLER
+
+	if(puller.pulling != parent || new_state < GRAB_AGGRESSIVE || !can_act())
+		return
+	notice_hostility(puller, "grabbed you!", FALSE, LLM_NPC_GRAB)
+
+/datum/component/llm_npc/proc/on_released(datum/source, atom/movable/puller)
+	SIGNAL_HANDLER
+
+	UnregisterSignal(puller, COMSIG_MOVABLE_SET_GRAB_STATE)
+
+/datum/component/llm_npc/proc/notice_hostility(mob/living/hostile, what, damaging, kind)
+	urgent_until = world.time + LLM_NPC_URGENT_TIME
+	react_to_hostility(hostile, damaging, kind)
 	if(!COOLDOWN_FINISHED(src, attack_notice_cooldown))
 		return
 	COOLDOWN_START(src, attack_notice_cooldown, LLM_NPC_ATTACK_NOTICE_COOLDOWN)
@@ -306,8 +362,104 @@
 	log_llm("[parent]: [hostile] ([hostile.ckey]) [what]")
 	poke(1)
 
-/datum/component/llm_npc/proc/react_to_hostility(mob/living/hostile, damaging)
-	return
+/datum/component/llm_npc/proc/react_to_hostility(mob/living/hostile, damaging, kind)
+	var/mob/living/npc = parent
+	for(var/uid in grudges.Copy())
+		var/list/old_grudge = grudges[uid]
+		if(world.time - old_grudge["last"] > LLM_NPC_GRUDGE_TIME)
+			grudges -= uid
+	var/list/grudge = grudges[hostile.UID()]
+	if(!grudge)
+		grudge = list("count" = 0)
+		grudges[hostile.UID()] = grudge
+	grudge["count"]++
+	grudge["last"] = world.time
+	var/list/held = list()
+	for(var/obj/item/thing in list(npc.l_hand, npc.r_hand))
+		held += WEAKREF(thing)
+	addtimer(CALLBACK(src, PROC_REF(reflex), WEAKREF(hostile), kind, held), rand(LLM_NPC_REFLEX_MIN, LLM_NPC_REFLEX_MAX))
+
+/datum/component/llm_npc/proc/reflex(datum/weakref/hostile_ref, kind, list/held)
+	var/mob/living/npc = parent
+	var/mob/living/hostile = hostile_ref.resolve()
+	if(!hostile || !can_act())
+		return
+	if(kind == LLM_NPC_GRAB)
+		resist_grab_of(hostile)
+		return
+	if(HAS_TRAIT(npc, TRAIT_INCAPACITATED) || IS_HORIZONTAL(npc))
+		return
+	take_back(held, hostile)
+	if(!COOLDOWN_FINISHED(src, reflex_cooldown) || !(hostile in view(LLM_NPC_SCAN_RANGE, npc)))
+		return
+	COOLDOWN_START(src, reflex_cooldown, LLM_NPC_REFLEX_COOLDOWN)
+	npc.face_atom(hostile)
+	if(!npc.Adjacent(hostile))
+		return
+	var/list/grudge = grudges[hostile.UID()]
+	var/health_percent = npc.maxHealth ? npc.health / npc.maxHealth * 100 : 100
+	if(health_percent <= LLM_NPC_BACK_OFF_HEALTH)
+		back_off(hostile)
+		return
+	if(kind == LLM_NPC_HIT && fights_back && !HAS_TRAIT(npc, TRAIT_PACIFISM) && strike(hostile, INTENT_HARM))
+		remember("(you hit [hostile.name] back)", own = TRUE)
+		return
+	if((kind != LLM_NPC_SHOVE || grudge?["count"] > 1 || prob(50)) && strike(hostile, INTENT_DISARM))
+		remember("(you shoved [hostile.name] away from you)", own = TRUE)
+		return
+	back_off(hostile)
+
+/datum/component/llm_npc/proc/strike(mob/living/target, intent, obj/item/weapon)
+	var/mob/living/npc = parent
+	if(npc.next_move > world.time || HAS_TRAIT(npc, TRAIT_HANDS_BLOCKED) || !npc.Adjacent(target))
+		return FALSE
+	if(weapon)
+		if(!hold_in_active_hand(weapon))
+			return FALSE
+	else if(npc.get_active_hand())
+		if(npc.get_inactive_hand())
+			return FALSE
+		npc.swap_hand()
+	var/old_intent = npc.a_intent
+	npc.a_intent = intent
+	npc.ClickOn(target)
+	npc.a_intent = old_intent
+	return TRUE
+
+/datum/component/llm_npc/proc/back_off(mob/living/hostile)
+	var/mob/living/npc = parent
+	if(npc.pulledby || !step_away(npc, hostile))
+		return
+	npc.face_atom(hostile)
+	remember("(you stepped back from [hostile.name])", own = TRUE)
+
+/datum/component/llm_npc/proc/resist_grab_of(mob/living/hostile)
+	var/mob/living/npc = parent
+	if(npc.pulledby != hostile || hostile.grab_state < GRAB_AGGRESSIVE)
+		return
+	if(!npc.can_resist())
+		addtimer(CALLBACK(src, PROC_REF(reflex), WEAKREF(hostile), LLM_NPC_GRAB, list()), max(npc.next_move - world.time, LLM_NPC_REFLEX_COOLDOWN))
+		return
+	npc.execute_resist()
+	if(npc.pulledby == hostile)
+		addtimer(CALLBACK(src, PROC_REF(reflex), WEAKREF(hostile), LLM_NPC_GRAB, list()), LLM_NPC_REGRAB_RESIST)
+		return
+	remember("(you broke free from [hostile.name])", own = TRUE)
+
+/datum/component/llm_npc/proc/take_back(list/held, mob/living/hostile)
+	var/mob/living/npc = parent
+	for(var/datum/weakref/thing_ref as anything in held)
+		var/obj/item/thing = thing_ref.resolve()
+		if(!thing || npc.is_in_hands(thing))
+			continue
+		if(hostile.is_in_hands(thing))
+			remember("([hostile.name] snatched [thing.declent_ru(ACCUSATIVE)] from you)")
+			continue
+		if(!isturf(thing.loc) || thing.anchored || !npc.Adjacent(thing) || (npc.l_hand && npc.r_hand))
+			continue
+		if(npc.put_in_hands(thing, ignore_anim = FALSE))
+			npc.changeNext_move(CLICK_CD_MELEE)
+			remember("(you snatched [thing.declent_ru(ACCUSATIVE)] back up from the floor)", own = TRUE)
 
 /datum/component/llm_npc/proc/remember(line, own = FALSE)
 	line = copytext_char(line, 1, LLM_NPC_MAX_LINE_LENGTH)
@@ -392,6 +544,10 @@ inspect target=anything: look at it closely: read it, see its state and the butt
 operate target=machine button=name params=object: press a button on the control panel of a machine you have looked at. Put the values the button needs into params, using the exact id or ref values from the panel state, for example [json_encode(operate_example)].
 To use a machine, first inspect it: you get another turn to press its buttons once you see the panel. After pressing buttons, finish the job yourself, for example take out what you made or eject your container.
 shoot target=person: shoot them with your gun until they fall, reloading by yourself. Only against someone who attacks you or others, never for words alone.
+hit target=person item=weapon or empty: hit them with your fist or the weapon. Only to defend yourself or others, never for words alone.
+shove target=person: push them away from you.
+resist: break free when someone holds or pulls you.
+Your body reacts by itself when someone hits, shoves, grabs or robs you: you shove them, hit back, break free or step back, and the events in parentheses tell you what you did. Then decide like a real person in your place: tell them off, call security over the radio, keep fighting, or get away. Never just stand there while someone attacks you or takes your things.
 
 You walk up to things and pick up the needed items by yourself, so steps like "go" or "take" before another step are not needed. Items inside your bags are taken directly by their own id, never take the bag itself for that.
 The conversation is split in two: "Earlier" lines you have already reacted to, they are only context and you never answer them again; "New" lines happened since your last answer, react to them. Each line is marked: "to you" was said to you, "nearby" was said near you without your name and may be meant for someone else, "overheard" was not meant for you; "radio <channel>, ..." lines came over your headset from people who are not here, answer them over the radio. Answer "to you" lines. Answer a "nearby" line only when it is clearly meant for you (a request to someone of your job, a reply to what you just said); otherwise leave "say", "emote" and "actions" empty. Never answer "overheard" lines, they are only background. Lines in parentheses are events, not speech.
@@ -612,6 +768,12 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		return lowertext(leading_id.group[1])
 	return id
 
+/datum/component/llm_npc/proc/work_origin()
+	var/mob/living/npc = parent
+	if(!post || !home_area || get_area(npc) == home_area)
+		return npc
+	return post
+
 /datum/component/llm_npc/proc/get_places()
 	if(isnull(places))
 		places = list()
@@ -676,7 +838,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		log_llm("[parent]: no provider answered in time, asking again")
 		unanswered = TRUE
 	var/list/decision = reply && can_act() ? parse_decision(reply) : null
-	var/typing_left = islist(decision) ? typing_time(decision["say"]) : 0
+	var/typing_left = islist(decision) && world.time > urgent_until ? typing_time(decision["say"]) : 0
 	if(typing_left <= 0)
 		finish_reply(decision)
 		return
@@ -823,12 +985,14 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return list()
 
 /datum/component/llm_npc/proc/make_step(action, atom/target, atom/item)
-	var/static/list/known_actions = list("stop", "follow", "go", "take", "drop", "give", "wear", "use", "put", "activate", "stash", "pull", "point", "shoot", "inspect")
+	var/static/list/known_actions = list("stop", "follow", "go", "take", "drop", "give", "wear", "use", "put", "activate", "stash", "pull", "point", "shoot", "inspect", "hit", "shove", "resist")
 	if(!(action in known_actions))
 		return
 	switch(action)
-		if("stop")
+		if("stop", "resist")
 			return list("do" = action)
+		if("shove")
+			item = null
 		if("shoot")
 			item = find_gun()
 			if(!item)
@@ -861,9 +1025,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return
 	else if(action != "drop" && !target)
 		return
-	if((action in list("follow", "go", "give", "pull", "shoot")) && target == parent)
+	if((action in list("follow", "go", "give", "pull", "shoot", "hit", "shove")) && target == parent)
 		return
-	if((action in list("follow", "give", "shoot")) && !isliving(target))
+	if((action in list("follow", "give", "shoot", "hit", "shove")) && !isliving(target))
 		return
 	return list("do" = action, "target" = WEAKREF(target), "item" = WEAKREF(item))
 
@@ -956,6 +1120,13 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return "put on [item?.declent_ru(ACCUSATIVE)]"
 		if("pull")
 			return "started pulling [target?.declent_ru(ACCUSATIVE)]"
+		if("hit")
+			return "hit [target?.name]"
+		if("shove")
+			return "shoved [target?.name]"
+		if("resist")
+			var/mob/living/npc = parent
+			return npc.pulledby ? "tried to break free, but are still held" : "are free"
 		if("operate")
 			return "pressed [current_step["button"]] on [target?.declent_ru(PREPOSITIONAL)]"
 
@@ -1025,6 +1196,14 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return ismovable(target) && npc.start_pulling(target)
 		if("point")
 			return npc.run_pointed(target)
+		if("hit")
+			return strike(target, INTENT_HARM, item)
+		if("shove")
+			return strike(target, INTENT_DISARM)
+		if("resist")
+			if(npc.pulledby || npc.buckled)
+				npc.execute_resist()
+			return TRUE
 	return FALSE
 
 /datum/component/llm_npc/proc/panel_buttons(atom/machine)
@@ -1290,6 +1469,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/list/step = current_step
 	current_step = null
 	drop_failed_plan(step)
+	if(step["idle"])
+		COOLDOWN_START(src, idle_cooldown, LLM_NPC_IDLE_CHECK * 3)
+		return
 	var/datum/weakref/target_ref = step["target"]
 	var/datum/weakref/item_ref = step["item"]
 	var/atom/thing = target_ref?.resolve() || item_ref?.resolve()
@@ -1501,3 +1683,15 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_REPLY_FACE_CHANCE
 #undef LLM_NPC_LOOK_AROUND_CHANCE
 #undef LLM_NPC_HOME_PLACE
+#undef LLM_NPC_REFLEX_MIN
+#undef LLM_NPC_REFLEX_MAX
+#undef LLM_NPC_REFLEX_COOLDOWN
+#undef LLM_NPC_REGRAB_RESIST
+#undef LLM_NPC_GRUDGE_TIME
+#undef LLM_NPC_BACK_OFF_HEALTH
+#undef LLM_NPC_URGENT_TIME
+#undef LLM_NPC_WITNESS_COOLDOWN
+#undef LLM_NPC_HIT
+#undef LLM_NPC_SHOVE
+#undef LLM_NPC_STRIP
+#undef LLM_NPC_GRAB
