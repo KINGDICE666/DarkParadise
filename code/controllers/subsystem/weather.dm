@@ -16,6 +16,9 @@ SUBSYSTEM_DEF(weather)
 	/// Reserved while area generation can yield, before the storm is visible.
 	var/datum/weather/pending_lavaland_weather
 	var/datum/weather/active_lavaland_weather
+	/// An admin's replacement waits for the current weather to finish winding down.
+	var/datum/weather/queued_lavaland_weather
+	var/list/queued_lavaland_z_levels
 	/// Type path chosen when the previous weather ends, so the radio can name the forecast.
 	var/datum/weather/next_lavaland_weather
 	/// The automatic event is scheduled separately from the earliest manual start.
@@ -50,6 +53,9 @@ SUBSYSTEM_DEF(weather)
 			var/cooldown = rand(weather.weather_cooldown_lower, weather.weather_cooldown_upper) + initial(weather.weather_duration_upper)
 			addtimer(CALLBACK(src, PROC_REF(make_eligible), z, possible_weather), cooldown, TIMER_UNIQUE)
 			next_hit_by_zlevel[z] = world.time + cooldown
+
+	if(lavaland_weather_enabled && queued_lavaland_weather && !active_lavaland_weather && !pending_lavaland_weather)
+		run_weather(queued_lavaland_weather, queued_lavaland_z_levels, admin_override = TRUE)
 
 	if(length(lavaland_weather_weights) && world.time >= lavaland_weather_forecast_at && can_start_lavaland_weather())
 		var/weather_to_start = next_lavaland_weather || pickweight(lavaland_weather_weights)
@@ -97,6 +103,16 @@ SUBSYSTEM_DEF(weather)
 	if(is_lavaland_weather)
 		if(!length(z_levels) || !lavaland_weather_enabled || (!admin_override && !can_start_lavaland_weather()))
 			return FALSE
+		if(admin_override)
+			if(active_lavaland_weather)
+				queued_lavaland_weather = weather_datum_type
+				var/list/replacement_z_levels = z_levels
+				queued_lavaland_z_levels = replacement_z_levels.Copy()
+				if(active_lavaland_weather.stage < WIND_DOWN_STAGE)
+					active_lavaland_weather.wind_down()
+				return TRUE
+			queued_lavaland_weather = null
+			queued_lavaland_z_levels = null
 
 	var/datum/weather/W = new weather_datum_type(z_levels)
 	if(is_lavaland_weather)
@@ -108,17 +124,15 @@ SUBSYSTEM_DEF(weather)
 		qdel(W)
 
 /datum/controller/subsystem/weather/proc/can_start_lavaland_weather()
-	return lavaland_weather_enabled && !pending_lavaland_weather && !active_lavaland_weather && world.time >= lavaland_weather_available_at
+	return lavaland_weather_enabled && !queued_lavaland_weather && !pending_lavaland_weather && !active_lavaland_weather && world.time >= lavaland_weather_available_at
 
 /datum/controller/subsystem/weather/proc/begin_lavaland_weather(datum/weather/starting_weather)
-	if(!lavaland_weather_enabled || pending_lavaland_weather != starting_weather)
+	if(!lavaland_weather_enabled || active_lavaland_weather || pending_lavaland_weather != starting_weather)
 		return FALSE
 
-	var/datum/weather/previous_weather = active_lavaland_weather
 	active_lavaland_weather = starting_weather
 	pending_lavaland_weather = null
 	next_lavaland_weather = null
-	previous_weather?.end()
 	return TRUE
 
 /datum/controller/subsystem/weather/proc/finish_lavaland_weather(datum/weather/finished_weather)
@@ -134,8 +148,10 @@ SUBSYSTEM_DEF(weather)
 	if(enabled)
 		return
 	pending_lavaland_weather = null
+	queued_lavaland_weather = null
+	queued_lavaland_z_levels = null
 	if(active_lavaland_weather && !active_lavaland_weather.aesthetic)
-		active_lavaland_weather.end()
+		active_lavaland_weather.wind_down()
 
 /datum/controller/subsystem/weather/proc/get_next_weather_time(z_level)
 	if(check_level_trait(z_level, ZTRAIT_ASHSTORM))

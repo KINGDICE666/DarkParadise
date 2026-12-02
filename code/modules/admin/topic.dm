@@ -3287,7 +3287,9 @@
 					to_chat(usr, span_warning("Lavaland weather could not start. Check that Lavaland is loaded and adverse weather is enabled."))
 					return
 				SSblackbox.record_feedback("tally", "admin_secrets_fun_used", 1, "Lavaland Weather - [selection]")
-				log_and_message_admins("started Lavaland weather: [selection]")
+				if(SSweather.queued_lavaland_weather)
+					to_chat(usr, span_notice("[selection] will start after the current weather winds down."))
+				log_and_message_admins("requested [selection] on Lavaland")
 			if("toggle_lavaland_weather")
 				var/enabled = !SSweather.lavaland_weather_enabled
 				SSweather.set_lavaland_weather_enabled(enabled)

@@ -11,7 +11,7 @@
 	weather_duration_upper = 120 SECONDS
 	weather_overlay = "ash_storm"
 
-	end_message = span_boldannounceic_alt("Буря отступила, оставив после себя лишь опалённую тишину. Можно выходить...")
+	end_message = span_boldannounceic_alt("Пепельная буря стихает. Пепел постепенно оседает на землю.")
 	end_overlay = "light_ash"
 
 	area_type = /area/lavaland/surface/outdoors
@@ -80,9 +80,8 @@
 	. = ..()
 
 /datum/weather/ash_storm/wind_down()
-	if(stage != MAIN_STAGE)
-		return
-	update_audio(WIND_DOWN_STAGE)
+	if(stage == MAIN_STAGE)
+		update_audio(WIND_DOWN_STAGE)
 	. = ..()
 
 /datum/weather/ash_storm/end()

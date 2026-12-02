@@ -1,6 +1,7 @@
 #define WEATHER_ALERT_CLEAR 0
 #define WEATHER_ALERT_INCOMING 1
 #define WEATHER_ALERT_ACTIVE 2
+#define WEATHER_ALERT_WINDING_DOWN 3
 
 /***********************Mining radio**********************/
 /obj/item/radio/weather_monitor
@@ -61,7 +62,7 @@
 	switch(warning_level)
 		if(WEATHER_ALERT_CLEAR)
 			. += state_normal
-		if(WEATHER_ALERT_INCOMING)
+		if(WEATHER_ALERT_INCOMING, WEATHER_ALERT_WINDING_DOWN)
 			. += state_warning
 		if(WEATHER_ALERT_ACTIVE)
 			. += is_weather_dangerous ? state_danger : state_warning
@@ -70,7 +71,7 @@
 	switch(warning_level)
 		if(WEATHER_ALERT_CLEAR)
 			light_color = LIGHT_COLOR_GREEN
-		if(WEATHER_ALERT_INCOMING)
+		if(WEATHER_ALERT_INCOMING, WEATHER_ALERT_WINDING_DOWN)
 			light_color = LIGHT_COLOR_DIM_YELLOW
 		if(WEATHER_ALERT_ACTIVE)
 			light_color = is_weather_dangerous ? LIGHT_COLOR_INTENSE_RED : LIGHT_COLOR_DIM_YELLOW
@@ -88,6 +89,8 @@
 			return initial(reported_weather_type.mining_radio_forecast)
 		if(WEATHER_ALERT_ACTIVE)
 			return initial(reported_weather_type.mining_radio_warning)
+		if(WEATHER_ALERT_WINDING_DOWN)
+			return strip_html(initial(reported_weather_type.end_message))
 
 /obj/item/radio/weather_monitor/proc/set_current_alert_level()
 	warning_level = WEATHER_ALERT_CLEAR
@@ -95,8 +98,14 @@
 	is_weather_dangerous = FALSE
 
 	var/datum/weather/active_weather = SSweather.active_lavaland_weather
-	if(active_weather?.barometer_predictable && (active_weather.stage == STARTUP_STAGE || active_weather.stage == MAIN_STAGE))
-		warning_level = active_weather.stage == MAIN_STAGE ? WEATHER_ALERT_ACTIVE : WEATHER_ALERT_INCOMING
+	if(active_weather?.barometer_predictable && active_weather.stage != END_STAGE)
+		switch(active_weather.stage)
+			if(STARTUP_STAGE)
+				warning_level = WEATHER_ALERT_INCOMING
+			if(MAIN_STAGE)
+				warning_level = WEATHER_ALERT_ACTIVE
+			if(WIND_DOWN_STAGE)
+				warning_level = WEATHER_ALERT_WINDING_DOWN
 		reported_weather_type = active_weather.type
 		is_weather_dangerous = !active_weather.aesthetic
 		return
@@ -112,3 +121,4 @@
 #undef WEATHER_ALERT_CLEAR
 #undef WEATHER_ALERT_INCOMING
 #undef WEATHER_ALERT_ACTIVE
+#undef WEATHER_ALERT_WINDING_DOWN
