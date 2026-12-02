@@ -626,6 +626,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			details += "dead"
 		else if(someone.body_position == LYING_DOWN)
 			details += "lying"
+		describe_person(someone, details)
 		lines += "[list_atom(someone, "p")] ([details.Join(", ")])"
 	situation += "People you see: [length(lines) ? lines.Join(", ") : "nobody"]."
 
@@ -712,6 +713,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return ""
 
 /datum/component/llm_npc/proc/describe_role(list/situation)
+	return
+
+/datum/component/llm_npc/proc/describe_person(mob/living/someone, list/details)
 	return
 
 /datum/component/llm_npc/proc/list_atom(atom/thing, prefix)
@@ -1315,11 +1319,17 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return length(parts) ? "{[parts.Join("; ")]}" : null
 
 /datum/component/llm_npc/proc/operate(atom/machine, button, list/params)
-	var/mob/living/npc = parent
 	if(!(button in panel_buttons(machine)))
 		remember("(you found no button [button] on [machine.declent_ru(PREPOSITIONAL)])")
 		return FALSE
 	fix_params(machine, params)
+	press(machine, button, params)
+	inspected_ref = WEAKREF(machine)
+	follow_up()
+	return TRUE
+
+/datum/component/llm_npc/proc/press(atom/machine, button, list/params)
+	var/mob/living/npc = parent
 	var/datum/tgui/panel = new(npc, machine, "llm_npc")
 	panel.status = UI_INTERACTIVE
 	try
@@ -1328,9 +1338,6 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		log_debug("LLM NPC [npc] failed to press [button] on [machine]: [error]")
 	qdel(panel)
 	SStgui.update_uis(machine)
-	inspected_ref = WEAKREF(machine)
-	follow_up()
-	return TRUE
 
 /datum/component/llm_npc/proc/find_gun()
 	var/mob/living/npc = parent

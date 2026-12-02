@@ -127,10 +127,13 @@
 			log_and_message_admins("has removed the LLM brain from [key_name(src)]")
 			return
 
-		var/static/list/roles = list("Free", "Keeps to this area", "Bartender", "Scientist")
+		var/static/list/roles = list("By job on the ID", "Free", "Keeps to this area", "Bartender", "Scientist")
 		var/role = tgui_input_list(usr, "What does this character do?", "LLM Brain", roles)
 		if(!role || QDELETED(src))
 			return
+		if(role == "By job on the ID")
+			role = llm_role_by_job()
+			to_chat(usr, "Role by job: [role].", confidential = TRUE)
 		var/static/list/default_personas = list(
 			"Bartender" = "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт.",
 			"Scientist" = "Учёный научного отдела: увлечённый исследованиями, охотно печатает нужное экипажу и объясняет, что делает.",
@@ -167,6 +170,28 @@
 		if(!check_rights(R_BUILDMODE))
 			return
 		togglebuildmode(src)
+
+/mob/proc/llm_role_by_job()
+	var/list/jobs = list(lowertext(mind?.assigned_role))
+	if(ishuman(src))
+		var/mob/living/carbon/human/human = src
+		jobs += lowertext(human.get_assignment("", ""))
+	var/static/list/job_roles = list(
+		"bartender" = "Bartender",
+		"бармен" = "Bartender",
+		"scientist" = "Scientist",
+		"research director" = "Scientist",
+		"учен" = "Scientist",
+		"учён" = "Scientist",
+		"научный руководитель" = "Scientist",
+	)
+	for(var/job in jobs)
+		if(!job)
+			continue
+		for(var/word in job_roles)
+			if(findtext(job, word))
+				return job_roles[word]
+	return "Free"
 
 /mob/vv_auto_rename(new_name, list/ru_declensions)
 	// Do not do parent's actions, as we *usually* do this differently.

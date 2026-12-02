@@ -1,11 +1,32 @@
 #define SCIENTIST_LAB_RANGE 7
-#define SCIENTIST_LISTED_DESIGNS 8
+#define SCIENTIST_LISTED_DESIGNS 5
 #define SCIENTIST_LISTED_ITEMS 5
+#define SCIENTIST_LISTED_LOOKUPS 4
+#define SCIENTIST_LISTED_SLIMES 8
 #define SCIENTIST_MAX_WAITS 90
 #define SCIENTIST_MAX_PRINT 10
+#define SCIENTIST_PERSON_LIMIT 12
+#define SCIENTIST_PERSON_WINDOW (10 MINUTES)
+#define SCIENTIST_IDLE_AFTER (40 SECONDS)
+#define SCIENTIST_RESEARCH_COOLDOWN (2 MINUTES)
+#define SCIENTIST_ANNOUNCE_COOLDOWN (5 MINUTES)
+#define SCIENTIST_MATERIALS_COOLDOWN (15 MINUTES)
+#define SCIENTIST_LOOKUP_TIME (2 MINUTES)
+#define SCIENTIST_RESERVE_PRINTS 3
+#define SCIENTIST_LAB "lab"
+#define SCIENTIST_DESK "desk"
 
 /datum/component/llm_npc/scientist
 	var/list/known_designs = list()
+	var/list/orders = list()
+	var/list/printed_for = list()
+	var/list/tried_scans = list()
+	var/list/good_scans = list()
+	var/list/looked_up = list()
+	var/looked_up_until = 0
+	COOLDOWN_DECLARE(research_cooldown)
+	COOLDOWN_DECLARE(announce_cooldown)
+	COOLDOWN_DECLARE(materials_cooldown)
 
 /datum/component/llm_npc/scientist/Initialize(persona)
 	return ..(persona, get_area(parent))
@@ -13,15 +34,53 @@
 /datum/component/llm_npc/scientist/role_instructions()
 	return {"
 
-You are a scientist of the research lab: you run the R&D console, the protolathe, the circuit imprinter and the destructive analyzer. Help the crew with what they ask from science, and when you are free, push research forward: print items that raise research levels, analyze them, then sync.
-print target=design id or name item=person amount=number: print the design on the protolathe or the circuit imprinter (the right machine is picked for you), wait for it and take it; with item set, hand it to that person. Every known design can be printed by its Russian name, not only the listed ones.
+You are a scientist of the research lab: you run the R&D console, the protolathe, the circuit imprinter, the destructive analyzer and the E.X.P.E.R.I-MENTOR. Help the crew with what they ask from science, and push research forward on your own when you are free.
+print target=design id or name item=person or name amount=number: print the design on the protolathe or the circuit imprinter (the right machine is picked for you), wait for it and hand it over: to the person if they are here, otherwise it is left on the front desk. Every known design can be printed by its Russian name, not only the listed ones. Orders queue up: you can take a new one while printing.
+lookup target=what: look up designs in the database: what they are, what they cost, which research levels they need. Use it before answering questions about designs.
 load target=protolathe or imprinter item=sheets amount=number: load material sheets into the machine; without amount the whole stack goes in.
-analyze target=item: put the item into the destructive analyzer and deconstruct it at the console to raise research levels. The item is destroyed: never analyze other people's things without their consent.
+analyze target=item: put the item into the destructive analyzer and deconstruct it at the console to raise research levels. The item is destroyed.
+experiment target=item: scan the item in the E.X.P.E.R.I-MENTOR; the right scan raises research, a wrong one can make the machine misbehave.
+copy_disk target=research field or design item=disk: write a research field onto a tech disk or a design onto a design disk. load_disk item=disk: upload a disk into your console.
 sync: sync research with the servers, so the whole station gets it.
-A research level rises when you analyze an item whose level in that field is equal to or higher than yours."}
+feed target=slime: drop a monkey from the slime console stock to that slime. To get extracts, pull a dead slime next to the slime processor, then use the processor and take the extracts. Monkey cubes are loaded by putting them into the slime console.
+A research level rises when you analyze or scan an item whose level in that field is equal to or higher than yours.
+Rules of your department: the research director is your boss, do what they ask first. Weapons and armor come out in lockboxes that only security can open: say so. Do not print a pile of things for one person; a few items each is fine. Never analyze, scan or give away other people's things without their consent, nor your own work gear (ID, headset, disks in use). When materials run out, say so and ask cargo or the miners for sheets over the radio."}
 
 /datum/component/llm_npc/scientist/role_names()
 	return list("учен", "учён")
+
+/datum/component/llm_npc/scientist/build_places()
+	if(!home_area)
+		return
+	var/list/lab = list()
+	for(var/turf/simulated/floor/floor in home_area)
+		lab[floor] = TRUE
+	var/list/desk = list()
+	for(var/obj/structure/table/table as anything in find_desks())
+		for(var/direction in GLOB.cardinal)
+			var/turf/side = get_step(table, direction)
+			if(lab[side] && !(locate(/obj/structure/table) in side) && !side.is_blocked_turf(exclude_mobs = TRUE))
+				desk[side] = TRUE
+	add_place(SCIENTIST_DESK, "behind the front desk window, where you hand out prints", desk)
+	add_place(SCIENTIST_LAB, "[home_area], your lab", lab)
+	home_place = SCIENTIST_LAB
+
+/datum/component/llm_npc/scientist/proc/find_desks()
+	. = list()
+	if(!home_area || !post)
+		return
+	for(var/obj/machinery/door/window/windoor in range(SCIENTIST_LAB_RANGE * 2, post))
+		var/obj/structure/table/table = locate() in get_turf(windoor)
+		if(table && !table.flipped && (get_area(windoor) == home_area || get_area(get_step(windoor, windoor.dir)) == home_area || get_area(get_step(windoor, REVERSE_DIR(windoor.dir))) == home_area))
+			. += table
+
+/datum/component/llm_npc/scientist/proc/nearest_desk()
+	var/mob/living/npc = parent
+	var/obj/structure/table/best
+	for(var/obj/structure/table/table as anything in find_desks())
+		if(!best || get_dist(npc, table) < get_dist(npc, best))
+			best = table
+	return best
 
 /datum/component/llm_npc/scientist/proc/find_console()
 	var/mob/living/npc = parent
@@ -32,6 +91,21 @@ A research level rises when you analyze an item whose level in that field is equ
 		if(!best || get_dist(npc, console) < get_dist(npc, best))
 			best = console
 	return best
+
+/datum/component/llm_npc/scientist/proc/find_experimentor()
+	for(var/obj/machinery/r_n_d/experimentor/experimentor in range(SCIENTIST_LAB_RANGE, work_origin()))
+		if(experimentor.is_operational())
+			return experimentor
+
+/datum/component/llm_npc/scientist/proc/find_slime_console()
+	var/mob/living/npc = parent
+	for(var/obj/machinery/computer/camera_advanced/xenobio/console in range(SCIENTIST_LAB_RANGE, npc))
+		if(console.is_operational())
+			return console
+
+/datum/component/llm_npc/scientist/proc/is_boss(mob/living/someone)
+	var/list/access = someone?.get_access()
+	return access == IGNORE_ACCESS || (islist(access) && (ACCESS_RD in access))
 
 /datum/component/llm_npc/scientist/proc/research_gain(item_path, datum/research/files)
 	var/obj/item/item_type = item_path
@@ -60,18 +134,83 @@ A research level rises when you analyze an item whose level in that field is equ
 			parts += "[CallMaterialName(material_id)] [round(amount / MINERAL_MATERIAL_AMOUNT, 0.1)]"
 	return length(parts) ? "[parts.Join(", ")] sheets" : "no materials"
 
+/datum/component/llm_npc/scientist/proc/describe_cost(datum/design/design, obj/machinery/r_n_d/machine)
+	var/list/costs = list()
+	var/coeff = machine ? machine.efficiency_coeff : 1
+	for(var/material_id in design.materials)
+		costs += "[CallMaterialName(material_id)] [round(design.materials[material_id] * coeff / MINERAL_MATERIAL_AMOUNT, 0.01)]"
+	return "[costs.Join(", ")] sheets"
+
 /datum/component/llm_npc/scientist/proc/design_machine(obj/machinery/computer/rdconsole/console, datum/design/design)
 	if((design.build_type & PROTOLATHE) && console.linked_lathe)
 		return console.linked_lathe
 	if((design.build_type & IMPRINTER) && console.linked_imprinter)
 		return console.linked_imprinter
 
+/datum/component/llm_npc/scientist/proc/research_candidates(obj/machinery/computer/rdconsole/console)
+	var/static/list/dangerous_prints = typecacheof(list(
+		/obj/item/gun,
+		/obj/item/ammo_box,
+		/obj/item/ammo_casing,
+		/obj/item/grenade,
+		/obj/item/transfer_valve,
+	))
+	var/datum/research/files = console.files
+	var/list/candidates = list()
+	for(var/design_id in files.known_designs)
+		var/datum/design/design = files.known_designs[design_id]
+		if(length(design.make_reagents) || design.locked || !design_machine(console, design) || is_type_in_typecache(design.build_path, dangerous_prints))
+			continue
+		var/list/gain = research_gain(design.build_path, files)
+		if(!length(gain))
+			continue
+		var/score = 0
+		for(var/tech_id in gain)
+			var/datum/tech/tech = files.known_tech[tech_id]
+			score += gain[tech_id] - tech.level + 1
+		candidates[design] = score
+	sortTim(candidates, GLOBAL_PROC_REF(cmp_numeric_dsc), associative = TRUE)
+	return candidates
+
+/datum/component/llm_npc/scientist/proc/research_levels(datum/research/files)
+	. = list()
+	for(var/tech_id in files.known_tech)
+		var/datum/tech/tech = files.known_tech[tech_id]
+		.[tech_id] = tech.level
+
+/datum/component/llm_npc/scientist/proc/raised_since(list/levels, datum/research/files)
+	. = list()
+	for(var/tech_id in files.known_tech)
+		var/datum/tech/tech = files.known_tech[tech_id]
+		if(tech.level > levels[tech_id])
+			. += "[tech.name] [levels[tech_id]]→[tech.level]"
+
+/datum/component/llm_npc/scientist/describe_person(mob/living/someone, list/details)
+	prune_orders()
+	if(ishuman(someone) && is_boss(someone))
+		details += "your boss"
+	for(var/list/order as anything in orders)
+		var/datum/weakref/customer_ref = order["customer"]
+		if(customer_ref?.resolve() == someone)
+			details += "waits for [order["name"]] from you"
+
 /datum/component/llm_npc/scientist/describe_role(list/situation)
 	known_designs = list()
 	var/obj/machinery/computer/rdconsole/console = find_console()
 	if(!console)
 		situation += "There is no working R&D console with linked machines at your lab, you cannot do research now."
-		return
+	else
+		describe_lab(situation, console)
+	if(length(orders))
+		var/list/lines = list()
+		for(var/list/order as anything in orders)
+			lines += "[order["name"]] for [order["who"]]"
+		situation += "Your print orders in progress: [lines.Join("; ")]."
+	if(length(looked_up) && world.time < looked_up_until)
+		situation += "Designs you looked up: [looked_up.Join("; ")]."
+	describe_xenobiology(situation)
+
+/datum/component/llm_npc/scientist/proc/describe_lab(list/situation, obj/machinery/computer/rdconsole/console)
 	var/datum/research/files = console.files
 	var/list/levels = list()
 	for(var/tech_id in files.known_tech)
@@ -83,31 +222,17 @@ A research level rises when you analyze an item whose level in that field is equ
 	var/obj/machinery/r_n_d/destructive_analyzer/analyzer = console.linked_destroy
 	if(analyzer)
 		situation += "[id_of(analyzer) || list_atom(analyzer, "o")][analyzer.busy ? " (working)" : ""]: [analyzer.loaded_item ? "holds [analyzer.loaded_item.declent_ru(ACCUSATIVE)]" : "empty"]."
+	var/obj/machinery/r_n_d/experimentor/experimentor = find_experimentor()
+	if(experimentor)
+		situation += "[id_of(experimentor) || list_atom(experimentor, "o")]: [COOLDOWN_FINISHED(experimentor, run_experiment) ? "ready" : "cooling down"][experimentor.loaded_item ? ", holds [experimentor.loaded_item.declent_ru(ACCUSATIVE)]" : ""]."
 
-	var/list/candidates = list()
-	for(var/design_id in files.known_designs)
-		var/datum/design/design = files.known_designs[design_id]
-		if(length(design.make_reagents) || !design_machine(console, design))
-			continue
-		var/list/gain = research_gain(design.build_path, files)
-		if(!length(gain))
-			continue
-		var/score = 0
-		for(var/tech_id in gain)
-			var/datum/tech/tech = files.known_tech[tech_id]
-			score += gain[tech_id] - tech.level + 1
-		candidates[design] = score
-	sortTim(candidates, GLOBAL_PROC_REF(cmp_numeric_dsc), associative = TRUE)
 	var/list/lines = list()
-	for(var/datum/design/design as anything in candidates)
+	for(var/datum/design/design as anything in research_candidates(console))
 		var/obj/machinery/r_n_d/machine = design_machine(console, design)
 		var/id = "b[length(known_designs) + 1]"
 		known_designs[id] = design
-		var/list/costs = list()
-		for(var/material_id in design.materials)
-			costs += "[CallMaterialName(material_id)] [round(design.materials[material_id] * machine.efficiency_coeff / MINERAL_MATERIAL_AMOUNT, 0.01)]"
 		var/affordable = console.get_max_build_amount(machine, design) >= 1
-		lines += "[id] [design.build_object_name] ([describe_gain(research_gain(design.build_path, files), files)]; [machine.declent_ru(NOMINATIVE)]; [costs.Join(", ")] sheets[affordable ? "" : ", not enough materials"])"
+		lines += "[id] [design.build_object_name] ([describe_gain(research_gain(design.build_path, files), files)]; [machine.declent_ru(NOMINATIVE)][affordable ? "" : "; not enough materials: [describe_cost(design, machine)]"])"
 		if(length(lines) >= SCIENTIST_LISTED_DESIGNS)
 			break
 	situation += "Designs that raise research when printed and analyzed: [length(lines) ? lines.Join("; ") : "none, research needs items from other departments now"]."
@@ -127,6 +252,26 @@ A research level rises when you analyze an item whose level in that field is equ
 			break
 	if(length(lines))
 		situation += "Items here that would raise research: [lines.Join(", ")]."
+
+/datum/component/llm_npc/scientist/proc/describe_xenobiology(list/situation)
+	var/mob/living/npc = parent
+	var/obj/machinery/computer/camera_advanced/xenobio/slime_console = find_slime_console()
+	var/list/lines = list()
+	for(var/mob/living/simple_animal/slime/slime in view(SCIENTIST_LAB_RANGE, npc))
+		var/list/state = list(slime.colour, slime.age_state.age == SLIME_BABY ? "baby" : "adult")
+		if(slime.stat == DEAD)
+			state += "dead"
+		else
+			state += slime.nutrition <= slime.get_hunger_nutrition() ? "hungry" : "fed"
+		lines += "[id_of(slime) || list_atom(slime, "p")] ([state.Join(", ")])"
+		if(length(lines) >= SCIENTIST_LISTED_SLIMES)
+			break
+	if(!slime_console && !length(lines))
+		return
+	if(slime_console)
+		situation += "[id_of(slime_console) || list_atom(slime_console, "o")] has [round(slime_console.monkeys)] monkeys in stock."
+	if(length(lines))
+		situation += "Slimes: [lines.Join(", ")]."
 
 /datum/component/llm_npc/scientist/proc/find_design(text, obj/machinery/computer/rdconsole/console)
 	if(!istext(text) || !text)
@@ -149,6 +294,53 @@ A research level rises when you analyze an item whose level in that field is equ
 			best = candidate
 	return best
 
+/datum/component/llm_npc/scientist/proc/lookup(text, obj/machinery/computer/rdconsole/console)
+	looked_up = list()
+	if(!istext(text) || !length(trim(text)))
+		return
+	text = lowertext(trim(text))
+	var/datum/research/files = console.files
+	var/list/matches = list()
+	for(var/datum/design/design as anything in files.possible_designs)
+		if(!(design.build_type & (PROTOLATHE | IMPRINTER)) || !islist(design.req_tech))
+			continue
+		var/design_name = lowertext(design.build_object_name || design.name)
+		if(findtext(design_name, text) || findtext(lowertext(design.name), text))
+			matches[design] = length_char(design_name)
+	sortTim(matches, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
+	for(var/datum/design/design as anything in matches)
+		var/list/needs = list()
+		for(var/tech_id in design.req_tech)
+			var/datum/tech/tech = files.known_tech[tech_id]
+			needs += "[tech?.name || tech_id] [design.req_tech[tech_id]] (you have [tech?.level || 0])"
+		var/known = files.known_designs[design.id]
+		var/obj/machinery/r_n_d/machine = design_machine(console, design)
+		var/list/parts = list(known ? "known, you can print it" : "not researched yet")
+		parts += machine ? machine.declent_ru(NOMINATIVE) : (design.build_type & PROTOLATHE ? "protolathe" : "circuit imprinter")
+		parts += describe_cost(design, machine)
+		if(length(needs))
+			parts += "needs [needs.Join(", ")]"
+		if(design.locked)
+			parts += "comes out in a lockbox for [get_access_desc(design.access_requirement[1])]"
+		var/description = design.build_object_desc || design.desc
+		if(description && description != "Desc")
+			parts += copytext_char(html_decode(STRIP_HTML_FULL(description, 120)), 1, 120)
+		looked_up += "[design.build_object_name || design.name]: [parts.Join("; ")]"
+		if(length(looked_up) >= SCIENTIST_LISTED_LOOKUPS)
+			break
+	if(!length(looked_up))
+		looked_up += "nothing called [text] in the database"
+	looked_up_until = world.time + SCIENTIST_LOOKUP_TIME
+
+/datum/component/llm_npc/scientist/proc/find_tech(text, datum/research/files)
+	if(!istext(text) || !text)
+		return
+	text = lowertext(trim(text))
+	for(var/tech_id in files.known_tech)
+		var/datum/tech/tech = files.known_tech[tech_id]
+		if(lowertext(tech_id) == text || findtext(lowertext(tech.name), text) || findtext(text, lowertext(tech.name)))
+			return tech
+
 /datum/component/llm_npc/scientist/make_steps(list/raw_step)
 	var/action = raw_step["do"]
 	if(action in list("put", "use"))
@@ -156,9 +348,16 @@ A research level rises when you analyze an item whose level in that field is equ
 		var/obj/item/item = find_atom(raw_step["item"])
 		if(istype(machine, /obj/machinery/r_n_d/destructive_analyzer) && isitem(item))
 			return analyze_steps(item)
+		if(istype(machine, /obj/machinery/r_n_d/experimentor) && isitem(item))
+			return experiment_steps(item)
 		if(istype(machine, /obj/machinery/r_n_d) && isstack(item))
 			action = "load"
-	if(!(action in list("print", "load", "analyze", "sync")))
+	if(action == "feed")
+		return feed_steps(find_atom(raw_step["target"]))
+	if(action == "experiment")
+		var/obj/item/thing = find_atom(raw_step["target"])
+		return experiment_steps(isitem(thing) ? thing : find_atom(raw_step["item"]))
+	if(!(action in list("print", "load", "analyze", "sync", "lookup", "copy_disk", "load_disk")))
 		return ..()
 	var/obj/machinery/computer/rdconsole/console = find_console()
 	if(!console)
@@ -167,13 +366,17 @@ A research level rises when you analyze an item whose level in that field is equ
 	switch(action)
 		if("print")
 			return print_steps(raw_step, console)
+		if("lookup")
+			lookup(raw_step["target"] || raw_step["item"], console)
+			follow_up()
+			return list()
 		if("load")
 			var/obj/machinery/r_n_d/machine = find_atom(raw_step["target"])
 			var/obj/item/stack/sheets = find_atom(raw_step["item"])
 			if(!isstack(sheets))
 				fail_plan("(you can load only material sheets)")
 				return list()
-			if(!istype(machine) || istype(machine, /obj/machinery/r_n_d/destructive_analyzer))
+			if(!istype(machine) || istype(machine, /obj/machinery/r_n_d/destructive_analyzer) || istype(machine, /obj/machinery/r_n_d/experimentor))
 				machine = console.linked_lathe || console.linked_imprinter
 			if(!machine)
 				return list()
@@ -189,44 +392,197 @@ A research level rises when you analyze an item whose level in that field is equ
 			return analyze_steps(thing)
 		if("sync")
 			return list(list("do" = "sync", "target" = WEAKREF(console)))
+		if("copy_disk", "load_disk")
+			return disk_steps(action, raw_step, console)
 
-/datum/component/llm_npc/scientist/proc/print_steps(list/raw_step, obj/machinery/computer/rdconsole/console)
-	var/datum/design/design = find_design(raw_step["target"], console)
-	var/mob/living/customer = find_atom(raw_step["item"])
+/datum/component/llm_npc/scientist/proc/is_work_gear(obj/item/thing)
+	var/mob/living/npc = parent
+	if(istype(thing, /obj/item/card/id) || istype(thing, /obj/item/pda) || istype(thing, /obj/item/radio/headset))
+		return TRUE
+	return (thing in npc.get_equipped_items()) && !npc.is_in_hands(thing)
+
+/datum/component/llm_npc/scientist/proc/belongs_to_someone_else(obj/item/thing)
+	var/mob/living/holder = get(thing, /mob/living)
+	return holder && holder != parent
+
+/datum/component/llm_npc/scientist/proc/print_steps(list/raw_step, obj/machinery/computer/rdconsole/console, datum/design/auto_design)
+	var/auto = !!auto_design
+	var/datum/design/design = auto_design || find_design(raw_step["target"], console)
+	var/for_whom = raw_step["item"]
 	if(!design)
 		design = find_design(raw_step["item"], console)
-		customer = find_atom(raw_step["target"])
+		for_whom = raw_step["target"]
 	if(!design)
-		fail_plan("(there is no design called [raw_step["target"]] in your R&D database)")
+		fail_plan("(there is no design called [raw_step["target"]] in your R&D database, look it up to see what it needs)")
 		return list()
-	if(!isliving(customer) || customer == parent)
-		customer = null
 	var/obj/machinery/r_n_d/machine = design_machine(console, design)
 	if(!machine)
 		fail_plan("(no linked machine can print [design.build_object_name])")
 		return list()
-	if(console.get_max_build_amount(machine, design) < 1)
-		fail_plan("(not enough materials in [machine.declent_ru(PREPOSITIONAL)] to print [design.build_object_name])")
-		return list()
 	var/amount = clamp(round(text2num("[raw_step["amount"]]")) || 1, 1, SCIENTIST_MAX_PRINT)
-	return list(
-		list("do" = "print", "target" = WEAKREF(console), "machine" = WEAKREF(machine), "design" = design.id, "amount" = amount),
-		list("do" = "collect", "target" = WEAKREF(machine), "design" = design.id, "customer" = WEAKREF(customer)),
-	)
+	if(console.get_max_build_amount(machine, design) < amount)
+		fail_plan("(not enough materials in [machine.declent_ru(PREPOSITIONAL)] to print [amount > 1 ? "[amount] x " : ""][design.build_object_name]: it needs [describe_cost(design, machine)] each, there is [describe_materials(machine)])")
+		return list()
+	var/mob/living/customer = find_atom(for_whom)
+	if(!isliving(customer) || customer == parent)
+		customer = null
+	var/who = customer?.name || customer_name(for_whom)
+	if(who && !is_boss(customer))
+		var/recent = printed_recently(who)
+		if(recent + amount > SCIENTIST_PERSON_LIMIT)
+			fail_plan("(you already printed [recent] items for [who] lately; politely refuse more unless the research director allows it)")
+			return list()
+	var/list/order
+	if(who)
+		order = list("name" = "[amount > 1 ? "[amount] x " : ""][design.build_object_name]", "who" = who, "customer" = WEAKREF(customer), "channel" = reply_channel, "since" = world.time)
+		orders += list(order)
+		for(var/i in 1 to amount)
+			printed_for[who] += list(world.time)
+	var/list/print = list("do" = "print", "target" = WEAKREF(console), "machine" = WEAKREF(machine), "design" = design.id, "amount" = amount, "locked" = design.locked)
+	var/list/collect = list("do" = "collect", "target" = WEAKREF(machine), "design" = design.id, "analyze" = auto)
+	if(order)
+		print["order"] = order
+		collect["order"] = order
+	return list(print, collect)
+
+/datum/component/llm_npc/scientist/proc/customer_name(text)
+	var/static/regex/bare_id = regex(@"^\s*[a-z]\d+\s*$", "i")
+	if(!istext(text) || !length(trim(text)) || cmptext(trim(text), "self") || bare_id.Find(text))
+		return
+	return copytext_char(trim(text), 1, 40)
+
+/datum/component/llm_npc/scientist/proc/printed_recently(who)
+	var/list/times = printed_for[who]
+	if(!times)
+		return 0
+	for(var/time in times.Copy())
+		if(world.time - time > SCIENTIST_PERSON_WINDOW)
+			times -= time
+	return length(times)
 
 /datum/component/llm_npc/scientist/proc/analyze_steps(obj/item/thing)
 	var/obj/machinery/computer/rdconsole/console = find_console()
 	var/obj/machinery/r_n_d/destructive_analyzer/analyzer = console?.linked_destroy
+	if(!isitem(thing))
+		fail_plan("(analyze needs an item)")
+		return list()
 	if(!analyzer)
 		fail_plan("(there is no destructive analyzer linked to the R&D console)")
 		return list()
 	if(!thing.origin_tech)
 		fail_plan("([thing.declent_ru(NOMINATIVE)] cannot be analyzed, it has no research value)")
 		return list()
+	if(is_work_gear(thing) || belongs_to_someone_else(thing))
+		fail_plan("([thing.declent_ru(NOMINATIVE)] is not yours to destroy)")
+		return list()
 	return list(
 		list("do" = "analyze", "target" = WEAKREF(analyzer), "item" = WEAKREF(thing)),
 		list("do" = "deconstruct", "target" = WEAKREF(console), "analyzer" = WEAKREF(analyzer), "item_uid" = thing.UID()),
 	)
+
+/datum/component/llm_npc/scientist/proc/experiment_steps(obj/item/thing)
+	var/obj/machinery/r_n_d/experimentor/experimentor = find_experimentor()
+	if(!isitem(thing))
+		fail_plan("(experiment needs an item)")
+		return list()
+	if(!experimentor || !experimentor.linked_console)
+		fail_plan("(there is no working E.X.P.E.R.I-MENTOR linked to a console here)")
+		return list()
+	if(!thing.origin_tech)
+		fail_plan("([thing.declent_ru(NOMINATIVE)] has no research value to scan)")
+		return list()
+	if(is_type_in_typecache(thing, experimentor.critical_items_typecache) || is_type_in_typecache(thing, experimentor.banned_typecache))
+		fail_plan("(scanning [thing.declent_ru(ACCUSATIVE)] in the E.X.P.E.R.I-MENTOR is far too dangerous, you refuse)")
+		return list()
+	if(is_work_gear(thing) || belongs_to_someone_else(thing))
+		fail_plan("([thing.declent_ru(NOMINATIVE)] is not yours to experiment on)")
+		return list()
+	return list(list("do" = "experiment", "target" = WEAKREF(experimentor), "item" = WEAKREF(thing)))
+
+/datum/component/llm_npc/scientist/proc/feed_steps(mob/living/simple_animal/slime/slime)
+	var/obj/machinery/computer/camera_advanced/xenobio/slime_console = find_slime_console()
+	if(!istype(slime) || slime.stat == DEAD)
+		fail_plan("(feed needs a living slime)")
+		return list()
+	if(!slime_console)
+		fail_plan("(there is no slime console near you)")
+		return list()
+	return list(list("do" = "feed", "target" = WEAKREF(slime_console), "slime" = WEAKREF(slime)))
+
+/datum/component/llm_npc/scientist/proc/disk_steps(action, list/raw_step, obj/machinery/computer/rdconsole/console)
+	var/obj/item/disk/disk = find_atom(raw_step["item"])
+	if(!istype(disk, /obj/item/disk/tech_disk) && !istype(disk, /obj/item/disk/design_disk))
+		disk = find_atom(raw_step["target"])
+	if(!istype(disk, /obj/item/disk/tech_disk) && !istype(disk, /obj/item/disk/design_disk))
+		fail_plan("(that needs a tech disk or a design disk)")
+		return list()
+	var/list/step = list("do" = action, "target" = WEAKREF(console), "item" = WEAKREF(disk))
+	if(action == "load_disk")
+		return list(step)
+	var/wanted = disk == find_atom(raw_step["target"]) ? raw_step["item"] : raw_step["target"]
+	if(istype(disk, /obj/item/disk/tech_disk))
+		var/datum/tech/tech = find_tech(wanted, console.files)
+		if(!tech)
+			fail_plan("(there is no research field called [wanted])")
+			return list()
+		step["button"] = "copy_tech"
+		step["id"] = tech.id
+		step["what"] = "[tech.name] [tech.level]"
+		return list(step)
+	var/datum/design/design = find_design(wanted, console)
+	if(!design || !console.can_copy_design(design))
+		fail_plan("(you cannot copy [wanted] onto a design disk)")
+		return list()
+	step["button"] = "copy_design"
+	step["id"] = design.id
+	step["what"] = design.build_object_name
+	return list(step)
+
+/datum/component/llm_npc/scientist/accept_plan(list/new_plan)
+	if(!length(new_plan))
+		return
+	var/list/first = new_plan[1]
+	if(first["order"] && orders_in_progress())
+		plan += new_plan
+		if(!acting && !current_step && !walk_loop)
+			next_step()
+		return
+	..()
+	prune_orders()
+
+/datum/component/llm_npc/scientist/drop_failed_plan(list/step)
+	var/list/order = step["order"]
+	if(!order)
+		return ..()
+	for(var/list/queued in plan.Copy())
+		if(queued["order"] == order)
+			plan -= list(queued)
+	orders -= list(order)
+
+/datum/component/llm_npc/scientist/next_step()
+	if(!acting && !current_step)
+		prune_orders()
+	return ..()
+
+/datum/component/llm_npc/scientist/proc/orders_in_progress()
+	if(current_step?["order"])
+		return TRUE
+	for(var/list/step in plan)
+		if(step["order"])
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/scientist/proc/prune_orders()
+	for(var/list/order as anything in orders.Copy())
+		if(current_step?["order"] == order)
+			continue
+		var/queued = FALSE
+		for(var/list/step in plan)
+			if(step["order"] == order)
+				queued = TRUE
+				break
+		if(!queued)
+			orders -= list(order)
 
 /datum/component/llm_npc/scientist/proc/wait_again()
 	current_step["waits"]++
@@ -256,24 +612,9 @@ A research level rises when you analyze an item whose level in that field is equ
 			npc.face_atom(console)
 			return console.start_machine(machine, current_step["design"], current_step["amount"], npc)
 		if("collect")
-			var/obj/machinery/r_n_d/machine = target
-			if(machine.busy)
-				return wait_again()
-			var/list/before = current_step["before"] || list()
-			var/list/made = list()
-			for(var/obj/item/thing in machine.loc)
-				if(!(thing.UID() in before))
-					made += thing
-			if(!length(made))
-				return FALSE
-			var/obj/item/first = made[1]
-			var/list/steps = list(list("do" = "take", "target" = WEAKREF(first)))
-			var/datum/weakref/customer_ref = current_step["customer"]
-			if(customer_ref?.resolve())
-				steps += list(list("do" = "give", "target" = customer_ref, "item" = WEAKREF(first)))
-			plan.Insert(1, steps)
-			remember("(you printed [length(made) > 1 ? "[length(made)] x " : ""][first.declent_ru(ACCUSATIVE)], it is at [machine.declent_ru(NOMINATIVE)])", own = TRUE)
-			return TRUE
+			return collect(target)
+		if("deliver")
+			return deliver(item)
 		if("load")
 			var/obj/machinery/r_n_d/machine = target
 			var/obj/item/stack/sheets = item
@@ -293,6 +634,12 @@ A research level rises when you analyze an item whose level in that field is equ
 			return item.loc == target
 		if("deconstruct")
 			return deconstruct(target)
+		if("experiment")
+			return experiment(target, item)
+		if("feed")
+			return feed(target)
+		if("copy_disk", "load_disk")
+			return use_disk(target, item)
 		if("sync")
 			var/obj/machinery/computer/rdconsole/console = target
 			if(!console.sync || !console.allowed(npc))
@@ -302,6 +649,57 @@ A research level rises when you analyze an item whose level in that field is equ
 			console.sync_research()
 			return TRUE
 	return ..()
+
+/datum/component/llm_npc/scientist/proc/collect(obj/machinery/r_n_d/machine)
+	if(machine.busy)
+		return wait_again()
+	var/list/before = current_step["before"] || list()
+	var/list/made = list()
+	for(var/obj/item/thing in machine.loc)
+		if(!(thing.UID() in before))
+			made += thing
+	if(!length(made))
+		return FALSE
+	var/obj/item/first = made[1]
+	var/list/order = current_step["order"]
+	var/list/steps = list()
+	if(current_step["analyze"])
+		steps = analyze_steps(first)
+	else if(order)
+		for(var/obj/item/thing as anything in made)
+			steps += list(list("do" = "deliver", "item" = WEAKREF(thing), "order" = order))
+	else
+		steps += list(list("do" = "take", "target" = WEAKREF(first)))
+	plan.Insert(1, steps)
+	var/locked = current_step["locked"] ? ", locked in a lockbox only security can open" : ""
+	remember("(you printed [length(made) > 1 ? "[length(made)] x " : ""][first.declent_ru(ACCUSATIVE)][locked])", own = TRUE)
+	return TRUE
+
+/datum/component/llm_npc/scientist/proc/deliver(obj/item/thing)
+	var/mob/living/npc = parent
+	var/list/order = current_step["order"]
+	if(!thing || !npc.is_in_hands(thing))
+		return FALSE
+	var/datum/weakref/customer_ref = order?["customer"]
+	var/mob/living/customer = customer_ref?.resolve()
+	if(customer && customer.stat != DEAD && get_dist(npc, customer) <= SCIENTIST_LAB_RANGE && (customer in view(SCIENTIST_LAB_RANGE, npc)))
+		plan.Insert(1, list(list("do" = "give", "target" = customer_ref, "item" = WEAKREF(thing), "order" = order)))
+		return TRUE
+	var/obj/structure/table/desk = nearest_desk()
+	var/who = order?["who"] || "the customer"
+	if(!desk)
+		remember("([thing.declent_ru(NOMINATIVE)] for [who] is ready, but they are not here and there is no front desk; you keep it in your hands)", own = TRUE)
+		follow_up()
+		return TRUE
+	if(!npc.Adjacent(desk))
+		plan.Insert(1, list(list("do" = "go", "target" = WEAKREF(desk), "order" = order), current_step))
+		return TRUE
+	if(!npc.transfer_item_to_loc(thing, desk.loc))
+		return FALSE
+	desk.item_placed(thing)
+	remember("(you left [thing.declent_ru(ACCUSATIVE)] on the front desk for [who][order?["channel"] ? ", who ordered it over the radio [order["channel"]]: tell them it is ready" : ": tell them it is ready"])", own = TRUE)
+	follow_up()
+	return TRUE
 
 /datum/component/llm_npc/scientist/proc/deconstruct(obj/machinery/computer/rdconsole/console)
 	var/mob/living/npc = parent
@@ -315,11 +713,7 @@ A research level rises when you analyze an item whose level in that field is equ
 			return FALSE
 		if(analyzer.busy)
 			return wait_again()
-		var/list/levels = list()
-		for(var/tech_id in console.files.known_tech)
-			var/datum/tech/tech = console.files.known_tech[tech_id]
-			levels[tech_id] = tech.level
-		current_step["levels"] = levels
+		current_step["levels"] = research_levels(console.files)
 		current_step["name"] = thing.declent_ru(ACCUSATIVE)
 		current_step["started"] = TRUE
 		npc.face_atom(console)
@@ -329,14 +723,166 @@ A research level rises when you analyze an item whose level in that field is equ
 	if(analyzer.busy)
 		return wait_again()
 	console.files.RefreshResearch()
-	var/list/levels = current_step["levels"]
-	var/list/raised = list()
-	for(var/tech_id in console.files.known_tech)
-		var/datum/tech/tech = console.files.known_tech[tech_id]
-		if(tech.level > levels[tech_id])
-			raised += "[tech.name] [levels[tech_id]]→[tech.level]"
+	var/list/raised = raised_since(current_step["levels"], console.files)
 	remember("(you analyzed [current_step["name"]]: [length(raised) ? "raised [raised.Join(", ")]" : "no research levels rose"])", own = TRUE)
+	research_raised(console, raised)
 	return TRUE
+
+/datum/component/llm_npc/scientist/proc/experiment(obj/machinery/r_n_d/experimentor/experimentor, obj/item/thing)
+	var/mob/living/npc = parent
+	if(!experimentor.linked_console)
+		return FALSE
+	if(!COOLDOWN_FINISHED(experimentor, run_experiment))
+		return wait_again()
+	if(experimentor.loaded_item != thing)
+		if(experimentor.loaded_item || !hold_in_active_hand(thing))
+			return FALSE
+		npc.ClickOn(experimentor)
+		if(experimentor.loaded_item != thing)
+			return FALSE
+	var/type_key = "[thing.type]"
+	var/scan = good_scans[type_key]
+	if(!scan)
+		var/list/options = experimentor.get_available_reactions() - tried_scans[type_key]
+		if(!length(options))
+			options = experimentor.get_available_reactions()
+			tried_scans[type_key] = list()
+		scan = pick(options)
+	var/datum/research/files = experimentor.linked_console.files
+	var/list/levels = research_levels(files)
+	var/thing_name = thing.declent_ru(ACCUSATIVE)
+	var/right = isrelic(thing) || experimentor.item_reactions[thing.type] == scan
+	var/datum/experimentor_result_handler/handler = experimentor.experimentor_result_handlers[scan]
+	npc.face_atom(experimentor)
+	experimentor.try_perform_experiment(scan)
+	if(right)
+		good_scans[type_key] = scan
+	else
+		LAZYADD(tried_scans[type_key], scan)
+	var/list/raised = raised_since(levels, files)
+	remember("(you ran a [handler?.name || scan] scan on [thing_name]: [right ? "the right scan" : "a wrong scan, it failed"][length(raised) ? ", raised [raised.Join(", ")]" : ""])", own = TRUE)
+	if(experimentor.loaded_item)
+		var/obj/item/scanned = experimentor.loaded_item
+		experimentor.item_eject()
+		if(!QDELETED(scanned) && isturf(scanned.loc))
+			plan.Insert(1, list(list("do" = "take", "target" = WEAKREF(scanned))))
+	research_raised(experimentor.linked_console, raised)
+	return TRUE
+
+/datum/component/llm_npc/scientist/proc/feed(obj/machinery/computer/camera_advanced/xenobio/slime_console)
+	var/mob/living/npc = parent
+	var/datum/weakref/slime_ref = current_step["slime"]
+	var/mob/living/simple_animal/slime/slime = slime_ref?.resolve()
+	if(!slime || slime.stat == DEAD)
+		return FALSE
+	var/turf/spot = get_turf(slime)
+	var/area/spot_area = get_area(spot)
+	if(!spot_area?.xenobiology_compatible || !(slime in view(SCIENTIST_LAB_RANGE, npc)))
+		remember("(the slime console cannot reach [slime.name])")
+		return FALSE
+	if(slime_console.monkeys < 1)
+		remember("(the slime console has no monkeys left; load monkey cubes into it)")
+		return FALSE
+	if(LAZYLEN(SSmobs.cubemonkeys) >= CONFIG_GET(number/cubemonkey_cap))
+		remember("(there are too many monkeys on the station already)")
+		return FALSE
+	npc.face_atom(slime_console)
+	var/mob/living/carbon/human/lesser/monkey/food = new(spot)
+	food.LAssailant = WEAKREF(npc)
+	SSmobs.cubemonkeys += food
+	slime_console.monkeys = round(slime_console.monkeys - 1, 0.1)
+	remember("(you dropped a monkey to [slime.name], [round(slime_console.monkeys)] left)", own = TRUE)
+	return TRUE
+
+/datum/component/llm_npc/scientist/proc/use_disk(obj/machinery/computer/rdconsole/console, obj/item/disk/disk)
+	var/mob/living/npc = parent
+	if(!console.allowed(npc) || !hold_in_active_hand(disk))
+		return FALSE
+	if(console.t_disk || console.d_disk)
+		remember("(the disk slot of [console.declent_ru(GENITIVE)] is taken)")
+		return FALSE
+	var/old_intent = npc.a_intent
+	npc.a_intent = INTENT_HELP
+	npc.ClickOn(console)
+	npc.a_intent = old_intent
+	if(console.t_disk != disk && console.d_disk != disk)
+		return FALSE
+	var/tech_disk = console.t_disk == disk
+	npc.face_atom(console)
+	if(current_step["do"] == "copy_disk")
+		press(console, current_step["button"], list("id" = current_step["id"]))
+		remember("(you wrote [current_step["what"]] onto [disk.declent_ru(ACCUSATIVE)])", own = TRUE)
+	else
+		var/list/levels = research_levels(console.files)
+		var/designs = length(console.files.known_designs)
+		console.griefProtection()
+		console.update_from_disk()
+		var/list/raised = raised_since(levels, console.files)
+		var/new_designs = length(console.files.known_designs) - designs
+		remember("(you uploaded [disk.declent_ru(ACCUSATIVE)] into the console: [length(raised) ? "raised [raised.Join(", ")]" : (new_designs > 0 ? "[new_designs] new designs" : "nothing new")])", own = TRUE)
+		research_raised(console, raised)
+	press(console, tech_disk ? "eject_tech" : "eject_design", list())
+	if(!npc.is_in_hands(disk) && isturf(disk.loc))
+		npc.put_in_hands(disk)
+	return TRUE
+
+/datum/component/llm_npc/scientist/proc/research_raised(obj/machinery/computer/rdconsole/console, list/raised)
+	if(!length(raised) || !console)
+		return
+	if(console.sync)
+		var/queued = FALSE
+		for(var/list/step in plan)
+			if(step["do"] == "sync")
+				queued = TRUE
+				break
+		if(!queued)
+			plan.Insert(1, list(list("do" = "sync", "target" = WEAKREF(console))))
+	log_llm("[parent]: research rose: [raised.Join(", ")]")
+	if(!COOLDOWN_FINISHED(src, announce_cooldown) || !(SCI_FREQ_NAME in headset_channels()))
+		return
+	COOLDOWN_START(src, announce_cooldown, SCIENTIST_ANNOUNCE_COOLDOWN)
+	cue = "(Research rose: [raised.Join(", ")]. Tell the science department about it in one short line over the radio channel [SCI_FREQ_NAME], and mention what it lets you print, if you know.)"
+	poke()
+
+/datum/component/llm_npc/scientist/process(seconds_per_tick)
+	research_initiative()
+	return ..()
+
+/datum/component/llm_npc/scientist/proc/research_initiative()
+	var/mob/living/npc = parent
+	if(!can_act() || acting || current_step || length(plan) || walk_loop || leader_ref || waiting_reply)
+		return
+	if(!COOLDOWN_FINISHED(src, research_cooldown) || world.time - last_activity < SCIENTIST_IDLE_AFTER)
+		return
+	if(home_area && get_area(npc) != home_area)
+		return
+	COOLDOWN_START(src, research_cooldown, SCIENTIST_RESEARCH_COOLDOWN)
+	var/obj/machinery/computer/rdconsole/console = find_console()
+	if(!console?.linked_destroy || !console.allowed(npc))
+		return
+	var/list/candidates = research_candidates(console)
+	var/datum/design/starved
+	for(var/datum/design/design as anything in candidates)
+		var/obj/machinery/r_n_d/machine = design_machine(console, design)
+		if(machine.busy)
+			continue
+		if(console.get_max_build_amount(machine, design) < SCIENTIST_RESERVE_PRINTS)
+			starved = starved || design
+			continue
+		var/list/steps = print_steps(list(), console, design)
+		if(!length(steps))
+			return
+		log_llm("[npc]: researching on my own: printing [design.build_object_name] to analyze")
+		report_failures = FALSE
+		accept_plan(steps)
+		return
+	if(!starved || !COOLDOWN_FINISHED(src, materials_cooldown) || !length(headset_channels()))
+		return
+	COOLDOWN_START(src, materials_cooldown, SCIENTIST_MATERIALS_COOLDOWN)
+	var/obj/machinery/r_n_d/machine = design_machine(console, starved)
+	cue = "(Research is stuck: [machine.declent_ru(NOMINATIVE)] lacks materials for [starved.build_object_name], it needs [describe_cost(starved, machine)] each and holds [describe_materials(machine)]. You may ask cargo or the miners for sheets over the radio, in one short line.)"
+	unanswered = TRUE
+	think()
 
 /datum/component/llm_npc/scientist/describe_done(action, atom/target, obj/item/item)
 	switch(action)
@@ -349,5 +895,17 @@ A research level rises when you analyze an item whose level in that field is equ
 #undef SCIENTIST_LAB_RANGE
 #undef SCIENTIST_LISTED_DESIGNS
 #undef SCIENTIST_LISTED_ITEMS
+#undef SCIENTIST_LISTED_LOOKUPS
+#undef SCIENTIST_LISTED_SLIMES
 #undef SCIENTIST_MAX_WAITS
 #undef SCIENTIST_MAX_PRINT
+#undef SCIENTIST_PERSON_LIMIT
+#undef SCIENTIST_PERSON_WINDOW
+#undef SCIENTIST_IDLE_AFTER
+#undef SCIENTIST_RESEARCH_COOLDOWN
+#undef SCIENTIST_ANNOUNCE_COOLDOWN
+#undef SCIENTIST_MATERIALS_COOLDOWN
+#undef SCIENTIST_LOOKUP_TIME
+#undef SCIENTIST_RESERVE_PRINTS
+#undef SCIENTIST_LAB
+#undef SCIENTIST_DESK
