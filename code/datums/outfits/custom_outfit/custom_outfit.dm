@@ -14,6 +14,13 @@
 #define CUSTOM_OUTFIT_ACTION_CLEAR "clear"
 #define CUSTOM_OUTFIT_ACTION_EDIT_ID "edit_id"
 #define CUSTOM_OUTFIT_ACTION_EDIT_MOD "edit_mod"
+#define CUSTOM_OUTFIT_ACTION_FAVORITE_SAVE "favorite_save"
+#define CUSTOM_OUTFIT_ACTION_UNDO "undo"
+#define CUSTOM_OUTFIT_ACTION_MOVE_ITEM "move_item"
+#define CUSTOM_OUTFIT_ACTION_SEARCH_CATALOG "search_inventory_catalog"
+#define CUSTOM_OUTFIT_ACTION_ADD_INVENTORY_ITEMS "add_inventory_items"
+#define CUSTOM_OUTFIT_ACTION_SET_ORGAN_REMOVED "set_organ_removed"
+#define CUSTOM_OUTFIT_ACTION_RESET_ORGAN "reset_organ"
 
 #define CUSTOM_OUTFIT_CHOICE_USE_ANYWAY "Use anyway"
 #define CUSTOM_OUTFIT_CHOICE_CANCEL "Cancel"
@@ -331,7 +338,7 @@
 		if(preview_dirty)
 			if(!preview_pending)
 				preview_pending = TRUE
-				addtimer(CALLBACK(src, PROC_REF(regenerate_preview_dummy)), 1)
+				addtimer(CALLBACK(src, PROC_REF(regenerate_preview_dummy)), 1 DECISECONDS)
 		data["character_preview_icon"] = preview_icon
 	else
 		data["target_name"] = null
@@ -355,8 +362,8 @@
 			save_to_client(user)
 			. = TRUE
 
-		if("favorite_save")
-			save_to_client(user, "favorite")
+		if(CUSTOM_OUTFIT_ACTION_FAVORITE_SAVE)
+			save_to_client(user, CUSTOM_OUTFIT_SAVE_DESTINATION_FAVORITE)
 			. = TRUE
 
 		if(CUSTOM_OUTFIT_ACTION_SAVE_ACK)
@@ -368,10 +375,10 @@
 			apply_outfit(user)
 			. = TRUE
 
-		if("undo")
+		if(CUSTOM_OUTFIT_ACTION_UNDO)
 			. = undo_draft()
 
-		if("move_item")
+		if(CUSTOM_OUTFIT_ACTION_MOVE_ITEM)
 			if(!move_draft_item(params["from"], params["to"], get_path_param(params)))
 				to_chat(user, span_notice("Слоты или содержимое изменились. Проверьте, можно ли переместить этот предмет."))
 			. = TRUE
@@ -383,14 +390,14 @@
 				remember_changed_draft(snapshot)
 			. = TRUE
 
-		if("search_inventory_catalog")
+		if(CUSTOM_OUTFIT_ACTION_SEARCH_CATALOG)
 			if(!isnum(params["request"]))
 				return FALSE
 			inventory_catalog_page = search_inventory_catalog(params["query"], params["page"], params["request"])
 			SStgui.try_update_ui(user, src, ui)
 			return TRUE
 
-		if("add_inventory_items")
+		if(CUSTOM_OUTFIT_ACTION_ADD_INVENTORY_ITEMS)
 			if(!add_inventory_items(params["container"], params["storage"], params["parent"], params["items"]))
 				to_chat(user, span_notice("Не удалось добавить предметы. Проверьте, что контейнер всё ещё на месте и количество не превышает лимит."))
 			SStgui.try_update_ui(user, src, ui)
@@ -430,14 +437,14 @@
 				remember_draft(snapshot)
 			. = TRUE
 
-		if("set_organ_removed")
+		if(CUSTOM_OUTFIT_ACTION_SET_ORGAN_REMOVED)
 			var/list/snapshot = snapshot_draft()
 			if(set_organ_removed(params["slot"], !!params["removed"]))
 				body_dirty = TRUE
 				remember_changed_draft(snapshot)
 			. = TRUE
 
-		if("reset_organ")
+		if(CUSTOM_OUTFIT_ACTION_RESET_ORGAN)
 			var/list/snapshot = snapshot_draft()
 			if(reset_internal_augmentation(params["slot"]))
 				body_dirty = TRUE
@@ -1713,6 +1720,24 @@
 	dummy.update_eyes()
 	dummy.regenerate_icons()
 
+/datum/custom_outfit/proc/regenerate_preview_dummy()
+	preview_pending = FALSE
+	var/mob/living/carbon/human/target = target_mob
+	if(QDELETED(src) || QDELETED(target) || !ishuman(target) || !target.dna?.species)
+		return
+	var/mob/living/carbon/human/dummy = new target.type
+	dummy.setDir(SOUTH)
+	copy_appearance(target, dummy)
+	apply_body_configuration(dummy, preview = TRUE)
+	var/datum/outfit/final_outfit = make_final_outfit()
+	dummy.equipOutfit(final_outfit)
+	var/icon/snapshot = getFlatIcon(dummy, SOUTH)
+	preview_icon = snapshot ? icon2base64(snapshot) : null
+	qdel(final_outfit)
+	qdel(dummy)
+	preview_dirty = FALSE
+	SStgui.update_uis(src)
+
 /datum/custom_outfit/proc/build_appearance_key(mob/living/carbon/human/human_target)
 	var/obj/item/organ/external/head/head_organ = human_target.get_organ(BODY_ZONE_HEAD)
 	var/obj/item/organ/internal/eyes/eyes_organ = human_target.get_int_organ(/obj/item/organ/internal/eyes)
@@ -2191,6 +2216,13 @@
 #undef CUSTOM_OUTFIT_ACTION_CLEAR
 #undef CUSTOM_OUTFIT_ACTION_EDIT_ID
 #undef CUSTOM_OUTFIT_ACTION_EDIT_MOD
+#undef CUSTOM_OUTFIT_ACTION_FAVORITE_SAVE
+#undef CUSTOM_OUTFIT_ACTION_UNDO
+#undef CUSTOM_OUTFIT_ACTION_MOVE_ITEM
+#undef CUSTOM_OUTFIT_ACTION_SEARCH_CATALOG
+#undef CUSTOM_OUTFIT_ACTION_ADD_INVENTORY_ITEMS
+#undef CUSTOM_OUTFIT_ACTION_SET_ORGAN_REMOVED
+#undef CUSTOM_OUTFIT_ACTION_RESET_ORGAN
 
 #undef CUSTOM_OUTFIT_CHOICE_USE_ANYWAY
 #undef CUSTOM_OUTFIT_CHOICE_CANCEL

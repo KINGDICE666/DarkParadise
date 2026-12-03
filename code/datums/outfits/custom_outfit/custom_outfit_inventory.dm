@@ -1,6 +1,5 @@
 #define CUSTOM_OUTFIT_INVENTORY_PAGE_SIZE 60
 
-/// Cache type metadata without creating any item instances for the picker.
 /datum/custom_outfit/proc/get_inventory_catalog()
 	var/static/list/catalog
 	if(catalog)
@@ -33,7 +32,6 @@
 		items += list(entry(path))
 	return list("request" = request, "items" = items, "has_more" = has_more)
 
-/// Stage the whole selection as one change, with no partial edits on invalid input.
 /datum/custom_outfit/proc/add_inventory_items(container_key, storage_path, parent_path, list/items)
 	if(QDELETED(target_mob) || !ishuman(target_mob) || !islist(items) || !length(items))
 		return FALSE
@@ -146,8 +144,6 @@
 /datum/custom_outfit/proc/can_relocate_draft_box(path, source_location, destination_location, list/destination)
 	if(!CUSTOM_OUTFIT_IS_STORAGE_PATH(path) || !destination?[path])
 		return TRUE
-	// Storage quantities group boxes of the same type. Do not merge rows that
-	// describe different contents, since the template cannot represent that.
 	var/key = "[path]"
 	var/list/source_boxes = nested_storage_contents[source_location]
 	var/list/dest_boxes = nested_storage_contents[destination_location]
@@ -204,8 +200,6 @@
 	item.move_to_null_space()
 	return TRUE
 
-/// Reuse live items when the draft started with them. Newly added items still
-/// come from the normal outfit application path.
 /datum/custom_outfit/proc/replay_inventory_moves(mob/living/carbon/human/target)
 	for(var/list/move as anything in inventory_moves)
 		var/source_location = move["from"]

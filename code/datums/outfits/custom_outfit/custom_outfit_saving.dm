@@ -1,5 +1,6 @@
 #define CUSTOM_OUTFIT_SAVE_FORMAT "ss1984_custom_outfit"
 #define CUSTOM_OUTFIT_SAVE_VERSION 4
+#define CUSTOM_OUTFIT_SAVE_MIN_VERSION 3
 
 /datum/custom_outfit/proc/get_save_data()
 	. = list()
@@ -58,7 +59,7 @@
 		"deployed_parts" = deployed_parts,
 	)
 
-/datum/custom_outfit/proc/save_to_client(mob/user, destination = "file")
+/datum/custom_outfit/proc/save_to_client(mob/user, destination = CUSTOM_OUTFIT_SAVE_DESTINATION_FILE)
 	if(!user.client)
 		return FALSE
 	save_request_id++
@@ -109,7 +110,7 @@
 		return FALSE
 	if(data["format"] != CUSTOM_OUTFIT_SAVE_FORMAT)
 		return FALSE
-	if(!(data["version"] in list(3, CUSTOM_OUTFIT_SAVE_VERSION)))
+	if(!isnum(data["version"]) || data["version"] < CUSTOM_OUTFIT_SAVE_MIN_VERSION || data["version"] > CUSTOM_OUTFIT_SAVE_VERSION)
 		return FALSE
 	if(!islist(data["outfit"]))
 		return FALSE
@@ -282,8 +283,6 @@
 				if(is_arm_cyberimp_path(path))
 					paths |= canonical_arm_implant(path)
 
-	// Before version 4, an arm implant used its type as its identity and could
-	// live in either the cybernetic implants or the internal augments list.
 	var/list/legacy_sides = save_data["arm_implant_sides"]
 	for(var/path in loaded_outfit.cybernetic_implants | new_internal)
 		if(!is_arm_cyberimp_path(path))
@@ -386,4 +385,5 @@
 
 #undef CUSTOM_OUTFIT_SAVE_FORMAT
 #undef CUSTOM_OUTFIT_SAVE_VERSION
+#undef CUSTOM_OUTFIT_SAVE_MIN_VERSION
 #undef CUSTOM_OUTFIT_LOAD_MAX_LENGTH

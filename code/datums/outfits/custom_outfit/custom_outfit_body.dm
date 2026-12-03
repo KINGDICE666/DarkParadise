@@ -41,7 +41,6 @@
 			return "КПБ"
 	return species_name
 
-/// Index the actual organs declared by each species, including shared organs.
 /datum/custom_outfit/proc/get_native_organ_origins()
 	var/static/list/origins
 	if(origins)
@@ -88,7 +87,8 @@
 	var/origin = source_species ? organ_species_label(initial(source_species.name)) : null
 	var/list/variants = origins[path]
 	if(!origin && length(variants))
-		origin = ("Люди" in variants) ? "Люди" : variants[1]
+		var/human_label = organ_species_label(SPECIES_HUMAN)
+		origin = (human_label in variants) ? human_label : variants[1]
 	if(!origin && (initial(path.status) & ORGAN_ROBOT))
 		origin = "Кибернетика"
 	item["organ_origin"] = origin
@@ -204,7 +204,6 @@
 		. = TRUE
 
 /datum/custom_outfit/proc/queue_cyberimplant(obj/item/organ/internal/cyberimp/path)
-	// Leg devices set their slot from their side during initialization.
 	var/body_zone = get_implant_zone(path)
 	var/slot = initial(path.slot)
 	var/conflict_role = cyberimplant_conflict_role(path)
@@ -455,7 +454,6 @@
 		if(!organ_path || existing?.type == organ_path || !target.get_organ(get_implant_zone(organ_path)))
 			continue
 		if(!desired[slot] || organ_path == /obj/item/organ/internal/brain/mmi_holder/posibrain)
-			// The positronic holder deletes itself if initialized without an owner.
 			var/obj/item/organ/internal/replacement = new organ_path(target)
 			if(replacement.owner == target && existing)
 				qdel(existing)
@@ -567,7 +565,6 @@
 	var/obj/item/organ/internal/cyberimp/brain/anti_sleep/implant = target.get_organ_slot(old_slot)
 	if(!istype(implant) || !(implant.type in installed) || initial(implant.slot) != INTERNAL_ORGAN_BRAIN_ANTISTUN || target.get_organ_slot(new_slot))
 		return
-	// Preserve the installed implant and its cooldown when toggling CNS Rebooter.
 	target.internal_organs_slot[old_slot] = null
 	implant.slot = new_slot
 	target.internal_organs_slot[new_slot] = implant
@@ -586,7 +583,6 @@
 			arm_implant.slot = "[body_zone]_device_[path]"
 		arm_implant.update_transform()
 	else if(use_separate_neural_slot && cyberimplant_conflict_role(path) == "neural_jumpstarter")
-		// The admin editor can keep both implants without changing their normal surgery slots.
 		implant.slot = CUSTOM_OUTFIT_NEURAL_JUMPSTARTER_SLOT
 	if(!implant.slot || target.get_organ_slot(implant.slot) || !implant.can_insert(null, target))
 		qdel(implant)

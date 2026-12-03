@@ -1,6 +1,13 @@
 #define CUSTOM_OUTFIT_REGION_USSP 10
 #define CUSTOM_OUTFIT_REGION_OTHER 11
 
+#define CUSTOM_OUTFIT_ACCESS_COLD_COLONY 90
+#define CUSTOM_OUTFIT_ACCESS_PIRATE_BASE 161
+#define CUSTOM_OUTFIT_ACCESS_PIRATE_BASE_SECURE 162
+#define CUSTOM_OUTFIT_ACCESS_PIRATE_TRANSIT 165
+#define CUSTOM_OUTFIT_ACCESS_AWAY_OUTPOST 201
+#define CUSTOM_OUTFIT_ACCESS_GRAVEYARD 666
+
 /proc/get_custom_outfit_access_regions()
 	var/static/list/regions
 	if(regions)
@@ -21,8 +28,8 @@
 		)),
 		custom_outfit_access_region(CUSTOM_OUTFIT_REGION_OTHER, "Другие локации", get_all_misc_access() | list(
 			ACCESS_FREE_GOLEMS, ACCESS_CAPTAIN_REAL, ACCESS_ARMORY_REAL, ACCESS_HERETIC,
-			// Some maps assign access directly without a corresponding ACCESS_* constant.
-			90, 161, 162, 165, 201, 666,
+			CUSTOM_OUTFIT_ACCESS_COLD_COLONY, CUSTOM_OUTFIT_ACCESS_PIRATE_BASE, CUSTOM_OUTFIT_ACCESS_PIRATE_BASE_SECURE,
+			CUSTOM_OUTFIT_ACCESS_PIRATE_TRANSIT, CUSTOM_OUTFIT_ACCESS_AWAY_OUTPOST, CUSTOM_OUTFIT_ACCESS_GRAVEYARD,
 		)),
 	)
 	regions += get_accesslist_static_data(REGION_GENERAL, REGION_COMMAND)
@@ -79,22 +86,20 @@
 			return "Оружейная «Кербероса»"
 		if(ACCESS_HERETIC)
 			return "Еретик"
-		if(90)
+		if(CUSTOM_OUTFIT_ACCESS_COLD_COLONY)
 			return "Холодная колония"
-		if(161)
+		if(CUSTOM_OUTFIT_ACCESS_PIRATE_BASE)
 			return "Пиратская база"
-		if(162)
-			return "Пиратская база (доступ 162)"
-		if(165)
+		if(CUSTOM_OUTFIT_ACCESS_PIRATE_BASE_SECURE)
+			return "Пиратская база, закрытая зона"
+		if(CUSTOM_OUTFIT_ACCESS_PIRATE_TRANSIT)
 			return "Пиратский торговый транзит"
-		if(201)
+		if(CUSTOM_OUTFIT_ACCESS_AWAY_OUTPOST)
 			return "Подземные аванпосты"
-		if(666)
-			return "Особый доступ (666)"
+		if(CUSTOM_OUTFIT_ACCESS_GRAVEYARD)
+			return "Кладбище и шаттл культа"
 	return get_region_access_desc(region_id, code) || "Доступ №[code]"
 
-/// Keep individual edits, bulk edits, and imported outfits in sync with the displayed catalog.
-/// A null region includes all known accesses.
 /proc/get_custom_outfit_access_codes(region_id = null)
 	. = list()
 	for(var/list/region as anything in get_custom_outfit_access_regions())
@@ -130,3 +135,9 @@
 
 #undef CUSTOM_OUTFIT_REGION_USSP
 #undef CUSTOM_OUTFIT_REGION_OTHER
+#undef CUSTOM_OUTFIT_ACCESS_COLD_COLONY
+#undef CUSTOM_OUTFIT_ACCESS_PIRATE_BASE
+#undef CUSTOM_OUTFIT_ACCESS_PIRATE_BASE_SECURE
+#undef CUSTOM_OUTFIT_ACCESS_PIRATE_TRANSIT
+#undef CUSTOM_OUTFIT_ACCESS_AWAY_OUTPOST
+#undef CUSTOM_OUTFIT_ACCESS_GRAVEYARD
