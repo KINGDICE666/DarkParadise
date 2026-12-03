@@ -643,7 +643,8 @@ ADMIN_VERB(debug_atom_init, R_DEBUG|R_VIEWRUNTIMES, "Display Initialize Log", "D
 		return
 	if(iscarbon(M))
 		var/state_value = M.dna.GetSEState(block)
-		M.force_gene_block(block, !state_value)
+		var/flags = (block == GLOB.monkeyblock && state_value) ? MUTCHK_SILENT_TRANSFORM : NONE
+		M.force_gene_block(block, !state_value, extra_flags = flags)
 		var/state_word = "[state_value?"on":"off"]"
 		var/blockname = GLOB.assigned_blocks[block]
 		message_admins("[key_name_admin(src)] has toggled [M.key]'s [blockname] block [state_word]!")

@@ -8,6 +8,15 @@
 #define CUSTOM_OUTFIT_CONTAINER_BACKPACK "backpack"
 #define CUSTOM_OUTFIT_CONTAINER_BELT "belt"
 
+#define CUSTOM_OUTFIT_SAVE_DESTINATION_FILE "file"
+#define CUSTOM_OUTFIT_SAVE_DESTINATION_FAVORITE "favorite"
+
+#define CUSTOM_OUTFIT_SLOT_L_POCKET "l_pocket"
+#define CUSTOM_OUTFIT_SLOT_R_POCKET "r_pocket"
+#define CUSTOM_OUTFIT_SLOT_L_HAND "l_hand"
+#define CUSTOM_OUTFIT_SLOT_R_HAND "r_hand"
+#define CUSTOM_OUTFIT_NEURAL_JUMPSTARTER_SLOT "brain_antisleep_custom_outfit"
+
 // ispath-based type check helpers
 #define CUSTOM_OUTFIT_IS_ITEM_PATH(path) ispath(path, /obj/item)
 #define CUSTOM_OUTFIT_IS_STORAGE_PATH(path) ispath(path, /obj/item/storage)

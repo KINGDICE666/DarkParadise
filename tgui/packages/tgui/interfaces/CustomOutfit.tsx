@@ -2,9 +2,8 @@ import { type ChangeEvent, useEffect, useRef, useState } from 'react';
 import {
   Box,
   Button,
+  DmIcon,
   Icon,
-  ImageButton,
-  Modal,
   Section,
   Stack,
   Tooltip,
@@ -12,7 +11,27 @@ import {
 import type { BooleanLike } from 'tgui-core/react';
 import { useBackend } from '../backend';
 import { Window } from '../layouts';
-import { CharacterPreview } from './common/CharacterPreview';
+import {
+  type BodyPickerTarget,
+  ImplantConflictWarning,
+  type OutfitBodyData,
+  OutfitBodyPanel,
+  OutfitBodyPicker,
+} from './CustomOutfit/BodyEditor';
+import { OutfitBodyPreview } from './CustomOutfit/BodyPreview';
+import { OutfitFavorites, useOutfitFavorites } from './CustomOutfit/Favorites';
+import {
+  type DraggedOutfitItem,
+  InventoryDragSource,
+  InventoryDropTarget,
+  type InventoryLocation,
+  movableSlots,
+} from './CustomOutfit/InventoryDrag';
+import {
+  type InventoryDestination,
+  OutfitInventoryPicker,
+} from './CustomOutfit/InventoryPicker';
+import { OutfitProstheticPicker } from './CustomOutfit/ProstheticPicker';
 
 type OutfitItem = {
   path?: string;
@@ -34,28 +53,33 @@ type ItemStack = {
   storage_items?: ItemStack[];
 };
 
-type Augmentation = {
-  zone: string;
-  zone_name: string;
-  status_name: string;
-  company?: string;
+type Reagent = { name: string; amount: number };
+type DraftChange = {
+  id: string;
+  label: string;
+  before?: string;
+  after?: string;
 };
 
-type Reagent = { name: string; amount: number };
-
-interface CustomOutfitData {
+interface CustomOutfitData extends OutfitBodyData {
   outfit?: Record<string, OutfitItem | undefined> & { id?: OutfitItem };
-  implants?: ItemStack[];
   backpack_items?: ItemStack[];
-  augmentations?: Augmentation[];
+  belt_items?: ItemStack[];
+  target_name?: string;
+  target_valid?: BooleanLike;
+  can_edit_id_card?: BooleanLike;
+  draft_changes?: DraftChange[];
+  can_undo?: BooleanLike;
+  can_fill_backpack?: BooleanLike;
+  can_fill_belt?: BooleanLike;
   has_dental_implant?: BooleanLike;
   dental_reagents?: Reagent[];
-  /** id of the live map view rendering the preview dummy */
-  character_preview_view?: string;
   /** JSON payload sent by the server for a client-side save */
   save_file_json?: string;
   /** Filename suggested by the server for the save */
   save_file_name?: string;
+  save_destination?: 'file' | 'favorite';
+  save_request_id?: number;
 }
 
 type SlotDef = {
@@ -71,45 +95,48 @@ const SLOT_DEPENDENCY: Record<string, string> = {
   suit_store: 'suit',
   belt: 'uniform',
   id: 'uniform',
+  pda: 'uniform',
   l_pocket: 'uniform',
   r_pocket: 'uniform',
 };
 
 const SLOT_ROWS: SlotDef[][] = [
   [
-    { name: 'Headgear', icon: 'hard-hat', slot: 'head' },
-    { name: 'Glasses', icon: 'glasses', slot: 'glasses' },
-    { name: 'Ears', icon: 'headphones-alt', slot: 'l_ear' },
+    { name: 'Головной убор', icon: 'hard-hat', slot: 'head' },
+    { name: 'Очки', icon: 'glasses', slot: 'glasses' },
+    { name: 'Левое ухо', icon: 'headphones-alt', slot: 'l_ear' },
   ],
   [
-    { name: 'Neck', icon: 'stethoscope', slot: 'neck' },
-    { name: 'Mask', icon: 'theater-masks', slot: 'mask' },
+    { name: 'Шея', icon: 'stethoscope', slot: 'neck' },
+    { name: 'Маска', icon: 'theater-masks', slot: 'mask' },
+    { name: 'Правое ухо', icon: 'headphones-alt', slot: 'r_ear' },
   ],
   [
-    { name: 'Uniform', icon: 'tshirt', slot: 'uniform' },
-    { name: 'Suit', icon: 'user-tie', slot: 'suit' },
-    { name: 'Gloves', icon: 'mitten', slot: 'gloves' },
+    { name: 'Униформа', icon: 'tshirt', slot: 'uniform' },
+    { name: 'Костюм', icon: 'user-tie', slot: 'suit' },
+    { name: 'Перчатки', icon: 'mitten', slot: 'gloves' },
   ],
   [
-    { name: 'Suit Storage', icon: 'briefcase-medical', slot: 'suit_store' },
-    { name: 'Back', icon: 'shopping-bag', slot: 'back' },
+    { name: 'Слот костюма', icon: 'briefcase-medical', slot: 'suit_store' },
+    { name: 'Спина', icon: 'shopping-bag', slot: 'back' },
     { name: 'ID', icon: 'id-card-o', slot: 'id' },
+    { name: 'КПК', icon: 'mobile-alt', slot: 'pda' },
   ],
   [
-    { name: 'Belt', icon: 'band-aid', slot: 'belt' },
-    { name: 'Left Hand', icon: 'hand-paper', slot: 'l_hand' },
-    { name: 'Right Hand', icon: 'hand-paper', slot: 'r_hand' },
+    { name: 'Пояс', icon: 'band-aid', slot: 'belt' },
+    { name: 'Левая рука', icon: 'hand-paper', slot: 'l_hand' },
+    { name: 'Правая рука', icon: 'hand-paper', slot: 'r_hand' },
   ],
   [
-    { name: 'Shoes', icon: 'socks', slot: 'shoes' },
+    { name: 'Обувь', icon: 'socks', slot: 'shoes' },
     {
-      name: 'Left Pocket',
+      name: 'Левый карман',
       icon: 'envelope-open-o',
       iconRot: 180,
       slot: 'l_pocket',
     },
     {
-      name: 'Right Pocket',
+      name: 'Правый карман',
       icon: 'envelope-open-o',
       iconRot: 180,
       slot: 'r_pocket',
@@ -120,26 +147,41 @@ const SLOT_ROWS: SlotDef[][] = [
 export const CustomOutfit = () => {
   const { act, data } = useBackend<CustomOutfitData>();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const lastSavedRef = useRef<string | null>(null);
+  const lastSavedRef = useRef<number | undefined>(undefined);
+  const favorites = useOutfitFavorites();
+  const pendingPreset = useRef('');
+  const [favoritesOpen, setFavoritesOpen] = useState(false);
+  const [presetSaving, setPresetSaving] = useState(false);
+  const [dragged, setDragged] = useState<DraggedOutfitItem | null>(null);
 
   // Server asked the client to save a file: download it locally and ack.
   useEffect(() => {
-    const json = data.save_file_json;
-    if (!json) {
-      // Payload cleared by the server after ack — allow saving the same data again.
-      lastSavedRef.current = null;
+    const { save_file_json: json, save_request_id: id } = data;
+    if (!json || !id || lastSavedRef.current === id) {
       return;
     }
-    if (lastSavedRef.current === json) {
-      return;
+    lastSavedRef.current = id;
+    if (data.save_destination === 'favorite') {
+      if (pendingPreset.current) {
+        favorites.saveOutfit(pendingPreset.current, json);
+        pendingPreset.current = '';
+        setPresetSaving(false);
+      }
+    } else {
+      const blob = new Blob([json], { type: 'application/json' });
+      Byond.saveBlob(
+        blob,
+        data.save_file_name || 'Custom Outfit.json',
+        '.json',
+      );
     }
-    lastSavedRef.current = json;
-    const blob = new Blob([json], {
-      type: 'application/json',
-    });
-    Byond.saveBlob(blob, data.save_file_name || 'Custom Outfit.json', '.json');
-    act('save_ack');
-  }, [data.save_file_json, data.save_file_name]);
+    act('save_ack', { id });
+  }, [
+    data.save_file_json,
+    data.save_file_name,
+    data.save_destination,
+    data.save_request_id,
+  ]);
 
   const onFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -156,21 +198,36 @@ export const CustomOutfit = () => {
     }
   };
 
-  const [chooserItem, setChooserItem] = useState<{
-    container: string;
-    item: ItemStack;
-  } | null>(null);
-  const [editingNested, setEditingNested] = useState<{
-    container: string;
-    path: string;
-  } | null>(null);
-
-  const hasBack = !!data.outfit?.back?.path;
-  const hasBelt = !!data.outfit?.belt?.path;
-  const implants = data.implants || [];
-  const backpackItems = data.backpack_items || [];
-  const beltItems = data.belt_items || [];
-  const augmentations = data.augmentations || [];
+  const [tab, setTab] = useState<'body' | 'backpack' | 'belt'>('body');
+  const [zone, setZone] = useState('');
+  const [bodyPicker, setBodyPicker] = useState<BodyPickerTarget | null>(null);
+  const [prostheticZone, setProstheticZone] = useState('');
+  const [inventoryDestination, setInventoryDestination] =
+    useState<InventoryDestination | null>(null);
+  const inventoryItems =
+    inventoryDestination?.container === 'backpack'
+      ? data.backpack_items
+      : data.belt_items;
+  const destinationItems = inventoryDestination?.parent
+    ? inventoryItems?.find((item) => item.path === inventoryDestination.parent)
+        ?.storage_items
+    : inventoryItems;
+  const moveItem = (to: InventoryLocation) => {
+    if (dragged && dragged.from !== to) {
+      act('move_item', { from: dragged.from, to, path: dragged.path });
+      setDragged(null);
+    }
+  };
+  const selectZone = (zone: string) => {
+    setZone(zone);
+    setTab('body');
+  };
+  const previewZones = [
+    ...(data.available_zones || []),
+    ...(data.augmentations || [])
+      .filter((item) => item.status === 'amputated')
+      .map((item) => item.zone),
+  ];
   const hasDental = data.has_dental_implant;
   const dentalList = data.dental_reagents || [];
   const dentalTooltip = hasDental
@@ -179,10 +236,8 @@ export const CustomOutfit = () => {
         .join('\n')
     : 'Добавить реагенты в зубной имплант';
 
-  const idOutfit = data.outfit?.id;
-
   return (
-    <Window title="Custom Outfit" width={1000} height={725} theme="admin">
+    <Window title="Custom Equipment" width={1120} height={730} theme="admin">
       <Window.Content>
         <Stack fill>
           <Stack.Item grow={5} basis={0}>
@@ -192,7 +247,13 @@ export const CustomOutfit = () => {
                   <Stack.Item key={rowIndex}>
                     <Stack>
                       {row.map((slot) => (
-                        <OutfitSlot key={slot.slot} {...slot} />
+                        <OutfitSlot
+                          key={slot.slot}
+                          {...slot}
+                          dragged={dragged}
+                          setDragged={setDragged}
+                          onDrop={moveItem}
+                        />
                       ))}
                     </Stack>
                   </Stack.Item>
@@ -203,10 +264,11 @@ export const CustomOutfit = () => {
 
           <Stack.Item grow={4} basis={0}>
             <Stack fill vertical>
-              <Stack.Item>
+              <Stack.Item grow>
                 <Section
                   fill
-                  title="Результат"
+                  scrollable
+                  title={data.target_name || 'Персонаж'}
                   buttons={
                     <>
                       <Button
@@ -216,10 +278,17 @@ export const CustomOutfit = () => {
                         onClick={() => fileInputRef.current?.click()}
                       />
                       <Button
-                        icon="plus"
+                        icon="save"
+                        disabled={presetSaving}
                         tooltip="Сохранить в файл"
                         tooltipPosition="left"
                         onClick={() => act('save')}
+                      />
+                      <Button
+                        icon="star"
+                        tooltip="Избранные комплекты"
+                        tooltipPosition="left"
+                        onClick={() => setFavoritesOpen(true)}
                       />
                       <input
                         ref={fileInputRef}
@@ -231,6 +300,7 @@ export const CustomOutfit = () => {
                       <Button
                         icon="check"
                         color="good"
+                        disabled={!data.target_valid}
                         tooltip="Применить снаряжение на персонажа"
                         tooltipPosition="left"
                         onClick={() => act('apply')}
@@ -238,8 +308,24 @@ export const CustomOutfit = () => {
                     </>
                   }
                 >
-                  <Stack fill vertical>
-                    <Stack.Item grow basis={0}>
+                  <Stack vertical>
+                    <Stack.Item>
+                      <OutfitBodyPreview
+                        icon={data.character_preview_icon}
+                        zone={zone}
+                        zones={previewZones}
+                        onSelect={selectZone}
+                      />
+                    </Stack.Item>
+                    <ImplantConflictWarning implants={data.implants || []} />
+                    <Stack.Item>
+                      <DraftReview
+                        changes={data.draft_changes || []}
+                        canUndo={!!data.can_undo}
+                        onUndo={() => act('undo')}
+                      />
+                    </Stack.Item>
+                    <Stack.Item>
                       <Button
                         fluid
                         mb={1}
@@ -249,32 +335,6 @@ export const CustomOutfit = () => {
                         tooltip={dentalTooltip}
                         onClick={() => act('dental_implant')}
                       />
-                      <Button
-                        fluid
-                        mb={1}
-                        icon="id-card"
-                        content="ID-карта"
-                        tooltipPosition="left"
-                        color={idOutfit?.id_card ? 'blue' : 'gray'}
-                        disabled={!idOutfit?.path}
-                        onClick={() => act('edit_id')}
-                      />
-                    </Stack.Item>
-                    <Stack.Item grow basis={0}>
-                      <Stack vertical fill>
-                        <Stack.Item grow align="center">
-                          {data.character_preview_view &&
-                          !chooserItem &&
-                          !editingNested ? (
-                            <CharacterPreview
-                              id={data.character_preview_view}
-                              height="400px"
-                            />
-                          ) : (
-                            <Box color="label">Нет данных</Box>
-                          )}
-                        </Stack.Item>
-                      </Stack>
                     </Stack.Item>
                   </Stack>
                 </Section>
@@ -282,192 +342,150 @@ export const CustomOutfit = () => {
             </Stack>
           </Stack.Item>
 
-          <Stack.Item grow={3} basis={0}>
+          <Stack.Item grow={4} basis={0}>
             <Stack fill vertical>
               <Stack.Item>
-                <Section title="Импланты">
-                  <ItemGrid
-                    items={implants}
-                    onAdd={() => act('add_implant')}
-                    onRemove={(item) =>
-                      act('remove_implant', { ref: item.path })
-                    }
-                    addTooltip="Добавить имплант"
-                  />
-                </Section>
-                <Section title="Аугментации">
-                  <Stack vertical>
-                    {augmentations?.map((item) => (
-                      <Stack.Item key={item.zone}>
+                <Stack align="center">
+                  <Stack.Item grow>
+                    <Button
+                      icon="user"
+                      selected={tab === 'body'}
+                      onClick={() => setTab('body')}
+                    >
+                      Тело
+                    </Button>
+                    <Box inline>
+                      <InventoryDropTarget
+                        location={
+                          data.can_fill_backpack ? 'backpack' : undefined
+                        }
+                        dragged={dragged}
+                        onDrop={moveItem}
+                      >
                         <Button
-                          key={item.zone}
-                          fluid
-                          color="transparent"
-                          icon="robot"
-                          content={`${item.zone_name} — ${item.status_name}${item.company ? ` (${item.company})` : ''}`}
-                          tooltip="Удалить аугментацию"
-                          tooltipPosition="bottom-start"
-                          onClick={() =>
-                            act('remove_augmentation', { zone: item.zone })
-                          }
-                        />
-                      </Stack.Item>
-                    ))}
+                          icon="shopping-bag"
+                          selected={tab === 'backpack'}
+                          onClick={() => setTab('backpack')}
+                        >
+                          Рюкзак
+                        </Button>
+                      </InventoryDropTarget>
+                    </Box>
+                    <Box inline>
+                      <InventoryDropTarget
+                        location={data.can_fill_belt ? 'belt' : undefined}
+                        dragged={dragged}
+                        onDrop={moveItem}
+                      >
+                        <Button
+                          icon="toolbox"
+                          selected={tab === 'belt'}
+                          onClick={() => setTab('belt')}
+                        >
+                          Пояс
+                        </Button>
+                      </InventoryDropTarget>
+                    </Box>
+                  </Stack.Item>
+                  {tab === 'body' && (
                     <Stack.Item>
                       <Button
-                        fluid
                         icon="plus"
-                        content="Добавить аугментацию"
-                        onClick={() => act('add_augmentation')}
+                        color="good"
+                        tooltip="Добавить импланты и органы"
+                        onClick={() => setBodyPicker({ zone: '' })}
                       />
                     </Stack.Item>
-                  </Stack>
-                </Section>
+                  )}
+                </Stack>
               </Stack.Item>
               <Stack.Item grow basis={0}>
-                <Section fill scrollable title="Рюкзак">
-                  <ItemGrid
-                    items={backpackItems}
-                    onAdd={() => act('add_backpack_item')}
-                    onRemove={(item) =>
-                      act('remove_backpack_item', { ref: item.path })
-                    }
-                    onStorageClick={(item) =>
-                      setChooserItem({ container: 'backpack', item })
-                    }
-                    addTooltip="Добавить предмет"
-                    addDisabled={!hasBack}
-                    addDisabledTooltip="Добавьте рюкзак"
+                {tab === 'body' ? (
+                  <OutfitBodyPanel
+                    zone={zone}
+                    onSelect={selectZone}
+                    onAdd={setBodyPicker}
+                    onEditProsthetic={setProstheticZone}
                   />
-                </Section>
-              </Stack.Item>
-              <Stack.Item grow basis={0}>
-                <Section fill scrollable title="Пояс">
-                  <ItemGrid
-                    items={beltItems}
-                    onAdd={() => act('add_belt_item')}
-                    onRemove={(item) =>
-                      act('remove_belt_item', { ref: item.path })
-                    }
-                    onStorageClick={(item) =>
-                      setChooserItem({ container: 'belt', item })
-                    }
-                    addTooltip="Добавить предмет"
-                    addDisabled={!hasBelt}
-                    addDisabledTooltip="Добавьте пояс"
+                ) : (
+                  <InventoryContents
+                    key={tab}
+                    container={tab}
+                    onAdd={setInventoryDestination}
+                    dragged={dragged}
+                    setDragged={setDragged}
+                    onDrop={moveItem}
                   />
-                </Section>
+                )}
               </Stack.Item>
             </Stack>
           </Stack.Item>
         </Stack>
-
-        {chooserItem && (
-          <Modal onEscape={() => setChooserItem(null)}>
-            <Section
-              title={`${chooserItem.item.name || 'Предмет'} — что сделать?`}
-              buttons={
-                <Button icon="times" onClick={() => setChooserItem(null)} />
-              }
-            >
-              <Stack>
-                <Stack.Item grow>
-                  <Button
-                    fluid
-                    icon="pencil"
-                    content="Редактировать содержимое"
-                    onClick={() => {
-                      setEditingNested({
-                        container: chooserItem.container,
-                        path: chooserItem.item.path,
-                      });
-                      setChooserItem(null);
-                    }}
-                  />
-                </Stack.Item>
-                <Stack.Item grow>
-                  <Button
-                    fluid
-                    color="bad"
-                    icon="trash"
-                    content="Удалить"
-                    onClick={() => {
-                      const action =
-                        chooserItem.container === 'backpack'
-                          ? 'remove_backpack_item'
-                          : 'remove_belt_item';
-                      act(action, { ref: chooserItem.item.path });
-                      setChooserItem(null);
-                    }}
-                  />
-                </Stack.Item>
-              </Stack>
-            </Section>
-          </Modal>
+        {bodyPicker && (
+          <OutfitBodyPicker
+            target={bodyPicker}
+            favoritePaths={favorites.implants}
+            favoritesReady={favorites.ready}
+            onToggleFavorite={favorites.toggleImplant}
+            onClose={() => setBodyPicker(null)}
+          />
         )}
-
-        {editingNested &&
-          (() => {
-            const containerItems =
-              editingNested.container === 'backpack'
-                ? backpackItems
-                : beltItems;
-            const parent = containerItems.find(
-              (entry) => entry.path === editingNested.path,
-            );
-            const parentName = parent?.name || 'Хранилище';
-            const children = parent?.storage_items || [];
-            return (
-              <Modal onEscape={() => setEditingNested(null)}>
-                <Section
-                  title={`Содержимое: ${parentName}`}
-                  buttons={
-                    <Button
-                      icon="times"
-                      onClick={() => setEditingNested(null)}
-                    />
-                  }
-                >
-                  <ItemGrid
-                    items={children}
-                    onAdd={() =>
-                      act('add_storage_item', {
-                        container: editingNested.container,
-                        parent: editingNested.path,
-                      })
-                    }
-                    onRemove={(item) =>
-                      act('remove_storage_item', {
-                        container: editingNested.container,
-                        parent: editingNested.path,
-                        ref: item.path,
-                      })
-                    }
-                    addTooltip="Добавить предмет"
-                  />
-                </Section>
-              </Modal>
-            );
-          })()}
+        {prostheticZone && (
+          <OutfitProstheticPicker
+            zone={prostheticZone}
+            onClose={() => setProstheticZone('')}
+          />
+        )}
+        {inventoryDestination && (
+          <OutfitInventoryPicker
+            destination={inventoryDestination}
+            storedItems={destinationItems || []}
+            onClose={() => setInventoryDestination(null)}
+          />
+        )}
+        {favoritesOpen && (
+          <OutfitFavorites
+            outfits={favorites.outfits}
+            ready={favorites.ready}
+            saving={presetSaving}
+            onSave={(name) => {
+              if (!pendingPreset.current) {
+                pendingPreset.current = name;
+                setPresetSaving(true);
+                act('favorite_save');
+              }
+            }}
+            onLoad={(json) => {
+              act('load_data', { json });
+              setFavoritesOpen(false);
+            }}
+            onRemove={favorites.removeOutfit}
+            onClose={() => setFavoritesOpen(false)}
+          />
+        )}
       </Window.Content>
     </Window>
   );
 };
 
-const OutfitSlot = (props: SlotDef) => {
+type InventoryDragProps = {
+  dragged: DraggedOutfitItem | null;
+  setDragged: (item: DraggedOutfitItem | null) => void;
+  onDrop: (to: InventoryLocation) => void;
+};
+
+const OutfitSlot = (props: SlotDef & InventoryDragProps) => {
   const { name, icon, iconRot = 0, slot } = props;
   const { act, data } = useBackend<CustomOutfitData>();
   const currItem = data.outfit?.[slot];
   const dependencySlot = SLOT_DEPENDENCY[slot];
   const parentItem = dependencySlot ? data.outfit?.[dependencySlot] : null;
   const locked = dependencySlot ? !parentItem?.path : false;
-
-  // If the parent slot was emptied, clear this dependent slot as well.
-  useEffect(() => {
-    if (locked && currItem?.path) {
-      act('clear', { slot });
-    }
-  }, [locked, currItem?.path]);
+  const source = locked ? undefined : movableSlots[slot];
+  const destination =
+    source ||
+    (slot === 'back' && data.can_fill_backpack ? 'backpack' : undefined) ||
+    (slot === 'belt' && data.can_fill_belt ? 'belt' : undefined);
 
   return (
     <Stack.Item grow basis={0}>
@@ -487,38 +505,87 @@ const OutfitSlot = (props: SlotDef) => {
           <Tooltip
             content={
               locked
-                ? `Нужен ${dependencySlot === 'suit' ? 'Suit' : 'Uniform'}`
+                ? dependencySlot === 'suit'
+                  ? 'Нужен костюм'
+                  : 'Нужна униформа'
                 : null
             }
             position="top"
           >
             <Box
+              position="relative"
               height="48px"
               backgroundColor="rgba(0,0,0,0.3)"
               style={{ borderRadius: '4px' }}
               opacity={locked ? 0.5 : 1}
-              onClick={locked ? undefined : () => act('click', { slot })}
             >
-              <Stack fill align="center" justify="center">
-                <Stack.Item>
-                  {currItem?.icon ? (
-                    <ImageButton
-                      imageSize={48}
-                      dmIcon={currItem.icon}
-                      dmIconState={currItem.icon_state}
-                      title={currItem.desc}
-                      onClick={() => act('clear', { slot })}
-                    />
-                  ) : (
-                    <Icon
-                      name={icon}
-                      rotation={iconRot}
-                      size={1.5}
-                      color="gray"
-                    />
-                  )}
-                </Stack.Item>
-              </Stack>
+              <InventoryDropTarget
+                location={destination}
+                dragged={props.dragged}
+                onDrop={props.onDrop}
+              >
+                <InventoryDragSource
+                  item={
+                    source && currItem?.path
+                      ? { from: source, path: currItem.path }
+                      : undefined
+                  }
+                  setDragged={props.setDragged}
+                >
+                  <Button
+                    fluid
+                    disabled={locked}
+                    color="transparent"
+                    tooltip={currItem?.name || name}
+                    onClick={() => act('click', { slot })}
+                    style={{ height: '48px', textAlign: 'center' }}
+                  >
+                    {currItem?.icon ? (
+                      <DmIcon
+                        width="36px"
+                        height="36px"
+                        icon={currItem.icon}
+                        icon_state={currItem.icon_state || ''}
+                      />
+                    ) : (
+                      <Icon
+                        name={icon}
+                        rotation={iconRot}
+                        size={1.5}
+                        color="gray"
+                      />
+                    )}
+                  </Button>
+                </InventoryDragSource>
+              </InventoryDropTarget>
+              {!!currItem?.path && !locked && (
+                <Box position="absolute" top="0" right="0">
+                  <Button
+                    icon="times"
+                    fontSize={0.75}
+                    color="transparent"
+                    tooltip="Очистить слот"
+                    onClick={() => act('clear', { slot })}
+                  />
+                </Box>
+              )}
+              {slot === 'id' && (
+                <Box position="absolute" bottom="0" right="0">
+                  <Button
+                    icon="key"
+                    fontSize={0.75}
+                    color="blue"
+                    aria-label="Настроить доступ ID-карты"
+                    tooltip={
+                      currItem?.path
+                        ? 'Настроить доступ ID-карты'
+                        : 'Добавить пустую ID-карту и настроить доступ'
+                    }
+                    disabled={!data.can_edit_id_card}
+                    onClick={() => act('edit_id')}
+                  />
+                </Box>
+              )}
             </Box>
           </Tooltip>
         </Stack.Item>
@@ -551,96 +618,176 @@ const OutfitSlot = (props: SlotDef) => {
   );
 };
 
-type ItemGridProps = {
-  items?: ItemStack[];
-  onAdd: () => void;
-  onRemove: (item: ItemStack) => void;
-  onStorageClick?: (item: ItemStack) => void;
-  addTooltip: string;
-  addDisabled?: boolean;
-  addDisabledTooltip?: string;
-};
+function InventoryContents(
+  props: {
+    container: 'backpack' | 'belt';
+    onAdd: (destination: InventoryDestination) => void;
+  } & InventoryDragProps,
+) {
+  const { act, data } = useBackend<CustomOutfitData>();
+  const { container } = props;
+  const [parentPath, setParentPath] = useState<string | null>(null);
+  const isBackpack = container === 'backpack';
+  const items = (isBackpack ? data.backpack_items : data.belt_items) || [];
+  const hasContainer = !!(isBackpack
+    ? data.can_fill_backpack
+    : data.can_fill_belt);
+  const storage = data.outfit?.[isBackpack ? 'back' : 'belt'];
+  const parent = items.find((item) => item.path === parentPath);
+  const shownItems = parent ? parent.storage_items || [] : items;
+  const removeAction = parent
+    ? 'remove_storage_item'
+    : isBackpack
+      ? 'remove_backpack_item'
+      : 'remove_belt_item';
+  const params = parent ? { container, parent: parent.path } : {};
 
-const ItemGrid = (props: ItemGridProps) => {
-  const {
-    items,
-    onAdd,
-    onRemove,
-    onStorageClick,
-    addTooltip,
-    addDisabled = false,
-    addDisabledTooltip = '',
-  } = props;
   return (
-    <Stack wrap>
-      {items?.map((item, index) => {
-        const count = Number(item.count) > 1 ? Number(item.count) : null;
-        const tooltip = count ? `${item.name} (x${count})` : item.name;
-        return (
-          <Stack.Item key={`${item.path}-${index}`} m={0.5}>
-            <Box
-              width="48px"
-              height="48px"
-              backgroundColor="rgba(0,0,0,0.3)"
-              style={{ borderRadius: '4px', position: 'relative' }}
-            >
-              <Stack fill align="center" justify="center">
-                <Stack.Item>
-                  <ImageButton
-                    imageSize={48}
-                    dmIcon={item.icon}
-                    dmIconState={item.icon_state}
-                    tooltip={tooltip}
-                    onClick={() =>
-                      item.is_storage && onStorageClick
-                        ? onStorageClick(item)
-                        : onRemove(item)
-                    }
-                  />
-                </Stack.Item>
-              </Stack>
-              {count !== null && (
-                <Box
-                  position="absolute"
-                  bottom="0px"
-                  right="0px"
-                  px={0.3}
-                  height="14px"
-                  minWidth="14px"
-                  textAlign="center"
-                  fontSize={0.6}
-                  lineHeight="14px"
-                  backgroundColor="#000"
-                  color="#fff"
-                  style={{ borderRadius: '7px 0 4px 0' }}
-                >
-                  {count}
-                </Box>
-              )}
+    <Section
+      fill
+      scrollable
+      title={
+        parent?.name || (isBackpack ? 'Содержимое рюкзака' : 'Содержимое пояса')
+      }
+      buttons={
+        <>
+          {parent && (
+            <Button
+              icon="arrow-left"
+              tooltip="К списку предметов"
+              onClick={() => setParentPath(null)}
+            />
+          )}
+          <Button
+            icon="plus"
+            tooltip="Добавить предмет"
+            disabled={!hasContainer || !storage?.path}
+            onClick={() => {
+              if (storage?.path) {
+                props.onAdd({
+                  container,
+                  storage: storage.path,
+                  parent: parent?.path,
+                  name:
+                    parent?.name ||
+                    storage.name ||
+                    (isBackpack ? 'Рюкзак' : 'Пояс'),
+                });
+              }
+            }}
+          />
+        </>
+      }
+    >
+      {!hasContainer && (
+        <Box color="label">Выберите снаряжение в левом столбце.</Box>
+      )}
+      {!parent &&
+        hasContainer &&
+        props.dragged &&
+        props.dragged.from !== container && (
+          <InventoryDropTarget
+            location={container}
+            dragged={props.dragged}
+            onDrop={props.onDrop}
+          >
+            <Box p={1} mb={1} textAlign="center">
+              Положить сюда
             </Box>
+          </InventoryDropTarget>
+        )}
+      {hasContainer && !shownItems.length && <Box color="label">Пусто</Box>}
+      <Stack vertical>
+        {shownItems.map((item) => (
+          <Stack.Item key={item.path}>
+            <Stack align="center">
+              <Stack.Item>
+                <InventoryDragSource
+                  item={
+                    parent ? undefined : { from: container, path: item.path }
+                  }
+                  setDragged={props.setDragged}
+                >
+                  <DmIcon
+                    icon={item.icon}
+                    icon_state={item.icon_state}
+                    width="30px"
+                    height="30px"
+                  />
+                </InventoryDragSource>
+              </Stack.Item>
+              <Stack.Item grow>
+                {item.is_storage && !parent ? (
+                  <Button
+                    fluid
+                    color="transparent"
+                    textAlign="left"
+                    icon="folder-open"
+                    onClick={() => setParentPath(item.path)}
+                  >
+                    {item.name}
+                  </Button>
+                ) : (
+                  item.name
+                )}
+              </Stack.Item>
+              <Stack.Item color="label">×{item.count || 1}</Stack.Item>
+              <Stack.Item>
+                <Button
+                  icon="minus"
+                  tooltip="Убрать предметы"
+                  onClick={() =>
+                    act(removeAction, { ...params, ref: item.path })
+                  }
+                />
+              </Stack.Item>
+            </Stack>
           </Stack.Item>
-        );
-      })}
-      <Stack.Item m={0.5}>
-        <Box
-          width="48px"
-          height="48px"
-          backgroundColor="rgba(0,0,0,0.3)"
-          style={{ borderRadius: '4px' }}
-        >
-          <Stack fill align="center" justify="center">
-            <Stack.Item>
-              <Button
-                icon="plus"
-                tooltip={addDisabled ? addDisabledTooltip : addTooltip}
-                tooltipPosition="bottom-start"
-                disabled={addDisabled}
-                onClick={onAdd}
-              />
-            </Stack.Item>
-          </Stack>
-        </Box>
-      </Stack.Item>
-    </Stack>
+        ))}
+      </Stack>
+    </Section>
   );
-};
+}
+
+function DraftReview(props: {
+  changes: DraftChange[];
+  canUndo: boolean;
+  onUndo: () => void;
+}) {
+  return (
+    <Section
+      title={`Было → станет · ${props.changes.length}`}
+      buttons={
+        <Button
+          icon="undo"
+          disabled={!props.canUndo}
+          tooltip="Отменить последнюю правку"
+          onClick={props.onUndo}
+        />
+      }
+    >
+      <div style={{ maxHeight: '230px', overflowY: 'auto' }}>
+        {!props.changes.length && <Box color="label">Изменений нет</Box>}
+        {props.changes.map((change) => {
+          const label =
+            SLOT_ROWS.flat().find((slot) => slot.slot === change.label)?.name ||
+            change.label;
+          return (
+            <Box key={change.id} mb={0.75}>
+              <Box color="label">{label}</Box>
+              <Box>
+                <Box inline color="label">
+                  {change.before || '—'}
+                </Box>
+                {' → '}
+                <Box inline color="good">
+                  {change.after || '—'}
+                </Box>
+              </Box>
+            </Box>
+          );
+        })}
+      </div>
+    </Section>
+  );
+}
