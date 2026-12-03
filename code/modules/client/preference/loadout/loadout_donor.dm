@@ -644,6 +644,18 @@
 	index_name = "zaza-lord swag bomber"
 	path = /obj/item/clothing/suit/storage/zazalord
 
+/datum/gear/donor/patrick_mascot
+	donator_tier = DONATOR_TIER_IV
+	index_name = "patrick mascot costume"
+	path = /obj/item/clothing/suit/mascot/patrick
+	slot = ITEM_SLOT_CLOTH_OUTER
+
+/datum/gear/donor/spongebob_mascot
+	donator_tier = DONATOR_TIER_IV
+	index_name = "spongebob mascot costume"
+	path = /obj/item/clothing/suit/mascot/spongebob
+	slot = ITEM_SLOT_CLOTH_OUTER
+
 /datum/gear/donor/meta_banhammer
 	donator_tier = 4
 	cost = 2

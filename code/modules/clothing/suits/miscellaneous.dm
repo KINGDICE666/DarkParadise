@@ -1244,6 +1244,43 @@
 	w_class = WEIGHT_CLASS_TINY
 	flags_inv = HIDEGLOVES|HIDEHEADSETS|HIDENAME|HIDEHAIR
 
+/obj/item/clothing/suit/mascot
+	abstract_type = /obj/item/clothing/suit/mascot
+	body_parts_covered = HEAD|UPPER_TORSO|LOWER_TORSO|ARMS|LEGS|HANDS|FEET
+	flags_inv = HIDEJUMPSUIT|HIDESHOES|HIDEGLOVES
+	allowed = list()
+	alternate_worn_layer = OVER_MASK_LAYER
+
+/obj/item/clothing/suit/mascot/patrick
+	name = "patrick mascot costume"
+	desc = "Ростовой костюм Патрика, розовой морской звезды в зелёных шортах."
+	icon_state = "patrick_mascot"
+
+/obj/item/clothing/suit/mascot/patrick/get_ru_names()
+	return alist(
+		NOMINATIVE = "ростовой костюм Патрика",
+		GENITIVE = "ростового костюма Патрика",
+		DATIVE = "ростовому костюму Патрика",
+		ACCUSATIVE = "ростовой костюм Патрика",
+		INSTRUMENTAL = "ростовым костюмом Патрика",
+		PREPOSITIONAL = "ростовом костюме Патрика",
+	)
+
+/obj/item/clothing/suit/mascot/spongebob
+	name = "spongebob mascot costume"
+	desc = "Ростовой костюм Губки Боба с большой квадратной головой и чёрными ботинками."
+	icon_state = "spongebob_mascot"
+
+/obj/item/clothing/suit/mascot/spongebob/get_ru_names()
+	return alist(
+		NOMINATIVE = "ростовой костюм Губки Боба",
+		GENITIVE = "ростового костюма Губки Боба",
+		DATIVE = "ростовому костюму Губки Боба",
+		ACCUSATIVE = "ростовой костюм Губки Боба",
+		INSTRUMENTAL = "ростовым костюмом Губки Боба",
+		PREPOSITIONAL = "ростовом костюме Губки Боба",
+	)
+
 /obj/item/clothing/suit/cyberpunk
 	name = "long cyberpunk black coat"
 	desc = "No one knows why it's called cyberpunk, but hey, it looks cool."
