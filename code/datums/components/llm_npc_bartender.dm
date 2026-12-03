@@ -11,6 +11,7 @@
 #define BARTENDER_COUNTER "counter"
 #define BARTENDER_BACKROOM "backroom"
 #define BARTENDER_HALL "hall"
+#define BARTENDER_COUNTER_FRONT 2
 #define BARTENDER_CUTOFF_DRUNK (100 SECONDS)
 #define BARTENDER_GUN_TROUBLE (30 SECONDS)
 #define BARTENDER_CHORE_AFTER (90 SECONDS)
@@ -101,7 +102,7 @@
 /datum/component/llm_npc/bartender/proc/faces_hall(turf/table_turf)
 	for(var/direction in GLOB.cardinal)
 		var/turf/side = get_step(table_turf, direction)
-		if(isfloorturf(side) && !staff_turfs[side] && get_area(side) == home_area && staff_passable(side))
+		if(isfloorturf(side) && !staff_turfs[side] && staff_passable(side))
 			return TRUE
 	return FALSE
 
@@ -117,6 +118,10 @@
 	for(var/turf/simulated/floor/floor in home_area)
 		if(!staff_turfs[floor] && !backroom[floor] && staff_passable(floor))
 			hall[floor] = TRUE
+	for(var/turf/counter_turf as anything in counter_turfs)
+		for(var/turf/simulated/floor/floor in range(BARTENDER_COUNTER_FRONT, counter_turf))
+			if(!staff_turfs[floor] && !backroom[floor] && staff_passable(floor))
+				hall[floor] = TRUE
 	add_place(BARTENDER_HALL, "the customers' side of [home_area]", hall)
 	home_place = BARTENDER_COUNTER
 
@@ -276,16 +281,8 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 			continue
 		if(!customer_name && field != "drink" && !find_atom(value))
 			customer_name = person_name(value)
-	var/mob/living/radio_partner = partner_ref?.resolve()
-	if(!isliving(radio_partner) || radio_partner == parent || !reply_channel || world.time >= partner_until)
-		radio_partner = null
-	if(customer && !customer.client && radio_partner && radio_partner != customer)
-		customer = radio_partner
 	if(customer)
 		customer_name = customer.name
-	else if(!customer_name && radio_partner)
-		customer = radio_partner
-		customer_name = radio_partner.name
 	var/count = clamp(round(text2num("[raw_step["count"]]")) || 1, 1, BARTENDER_MAX_COUNT)
 	var/flexible = FALSE
 	var/list/portions = list()
@@ -395,7 +392,10 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		return TRUE
 	if(get_dist(origin, customer) > BARTENDER_BAR_RANGE)
 		return TRUE
-	return home_area && get_area(customer) != home_area
+	return home_area && !in_bar(customer)
+
+/datum/component/llm_npc/bartender/proc/in_bar(atom/thing)
+	return get_area(thing) == home_area || place_of(thing) == BARTENDER_HALL
 
 /datum/component/llm_npc/bartender/proc/waiting_counter()
 	var/mob/living/npc = parent
@@ -529,7 +529,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	if(!home_area || !can_act() || get_area(npc) != home_area)
 		return
 	for(var/mob/living/carbon/human/someone in view(BARTENDER_BAR_RANGE, npc))
-		if(someone == npc || !someone.client || someone.stat != CONSCIOUS || get_area(someone) != home_area || staff_turfs[get_turf(someone)])
+		if(someone == npc || !someone.client || someone.stat != CONSCIOUS || !in_bar(someone) || staff_turfs[get_turf(someone)])
 			continue
 		var/uid = someone.UID()
 		var/last_seen = seen_visitors[uid]
@@ -1110,6 +1110,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 #undef BARTENDER_COUNTER
 #undef BARTENDER_BACKROOM
 #undef BARTENDER_HALL
+#undef BARTENDER_COUNTER_FRONT
 #undef BARTENDER_CUTOFF_DRUNK
 #undef BARTENDER_GUN_TROUBLE
 #undef BARTENDER_CHORE_AFTER

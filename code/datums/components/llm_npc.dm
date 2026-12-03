@@ -3,6 +3,7 @@
 #define LLM_NPC_SCAN_RANGE 5
 #define LLM_NPC_LOST_RANGE 12
 #define LLM_NPC_MAX_LISTED 12
+#define LLM_NPC_LISTED_REAGENTS 2
 #define LLM_NPC_MEMORY_LINES 24
 #define LLM_NPC_MAX_LINE_LENGTH 300
 #define LLM_NPC_MAX_STEPS 8
@@ -137,7 +138,6 @@
 	var/pending_since = 0
 	var/pending_cue
 	var/datum/weakref/pending_target
-	var/promise_nudged = FALSE
 	var/static/list/active_npcs = list()
 	COOLDOWN_DECLARE(reply_cooldown)
 	COOLDOWN_DECLARE(idle_cooldown)
@@ -220,7 +220,6 @@
 		if(!channel)
 			glance_at(speaker)
 	failure_reported = FALSE
-	promise_nudged = FALSE
 	followups = 0
 	heard_request(message, addressing == LLM_NPC_TO_YOU)
 	poke()
@@ -879,7 +878,20 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		return
 	var/id = "[prefix][length(known_atoms) + 1]"
 	known_atoms[id] = WEAKREF(thing)
-	return "[id] [thing.declent_ru(NOMINATIVE)]"
+	var/contents = istype(thing, /obj/item/reagent_containers/cup) ? describe_reagents(thing.reagents) : null
+	return "[id] [thing.declent_ru(NOMINATIVE)][contents ? " ([contents])" : ""]"
+
+/datum/component/llm_npc/proc/describe_reagents(datum/reagents/holder)
+	if(!holder?.total_volume)
+		return
+	var/list/parts = list()
+	for(var/datum/reagent/reagent as anything in holder.reagent_list)
+		parts += "[reagent.name] [round(reagent.volume)]u"
+		if(length(parts) >= LLM_NPC_LISTED_REAGENTS)
+			break
+	if(length(holder.reagent_list) > LLM_NPC_LISTED_REAGENTS)
+		parts += "more"
+	return parts.Join(", ")
 
 /datum/component/llm_npc/proc/id_of(atom/thing)
 	for(var/id in known_atoms)
@@ -1094,20 +1106,10 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(length(new_plan) >= LLM_NPC_MAX_STEPS)
 			break
 	if(!length(new_plan))
-		if(!length(actions))
-			check_promise(speech)
 		return
 	last_activity = world.time
 	report_failures = TRUE
 	accept_plan(new_plan)
-
-/datum/component/llm_npc/proc/check_promise(speech)
-	var/static/regex/promise = regex(@"(^|[^а-яё])(сейчас|щас|займусь|сделаю|начну|начинаю|налью|наливаю|принесу|напечата|печатаю|держи|вот тво|вот тебе|иду|бегу)", "i")
-	if(promise_nudged || !istext(speech) || !promise.Find(speech))
-		return
-	promise_nudged = TRUE
-	cue = "(You said «[speech]», but sent no step in \"actions\", so nothing happened. If you agreed to do it, send the steps now; if you cannot, say so.)"
-	unanswered = TRUE
 
 /datum/component/llm_npc/proc/urge(text, fallback, atom/towards)
 	var/mob/living/npc = parent
@@ -1463,7 +1465,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if("use")
 			if(item ? !hold_in_active_hand(item) : !free_active_hand())
 				return FALSE
-			if(ismob(target) && target != npc && item?.force)
+			if(ismob(target) && (isgun(item) || (target != npc && item?.force)))
 				return FALSE
 			npc.ClickOn(target)
 			return TRUE
@@ -2052,6 +2054,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_SCAN_RANGE
 #undef LLM_NPC_LOST_RANGE
 #undef LLM_NPC_MAX_LISTED
+#undef LLM_NPC_LISTED_REAGENTS
 #undef LLM_NPC_MEMORY_LINES
 #undef LLM_NPC_MAX_LINE_LENGTH
 #undef LLM_NPC_MAX_STEPS

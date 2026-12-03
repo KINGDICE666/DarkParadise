@@ -116,6 +116,8 @@ SUBSYSTEM_DEF(llm)
 	var/extra_options = {","reasoning":{"enabled":false}"}
 	if(findtext(model, CLOUDFLARE_MODEL_PREFIX) == 1)
 		extra_options = {","chat_template_kwargs":{"enable_thinking":false}"}
+	else if(CONFIG_GET(string/llm_provider_sort))
+		extra_options += {","provider":{"sort":[json_encode(CONFIG_GET(string/llm_provider_sort))]}"}
 	var/body = {"{
 		"model": [json_encode(model)],
 		"messages": [json_encode(request.messages)],

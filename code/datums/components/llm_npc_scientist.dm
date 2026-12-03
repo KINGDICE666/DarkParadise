@@ -18,7 +18,6 @@
 #define SCIENTIST_RUN_TIME (20 MINUTES)
 #define SCIENTIST_RUN_ROUNDS 40
 #define SCIENTIST_MAX_BORROWS 4
-#define SCIENTIST_ASK_WINDOW (30 SECONDS)
 #define SCIENTIST_BORROW_COOLDOWN (10 MINUTES)
 
 /datum/component/llm_npc/scientist
@@ -31,7 +30,6 @@
 	var/looked_up_until = 0
 	var/list/research_run
 	var/list/bad_sheets = list()
-	var/research_asked = 0
 	COOLDOWN_DECLARE(research_cooldown)
 	COOLDOWN_DECLARE(announce_cooldown)
 	COOLDOWN_DECLARE(materials_cooldown)
@@ -257,7 +255,7 @@ Rules of your department: the research director is your boss, do what they ask f
 			continue
 		var/datum/weakref/thing_ref = known_atoms[id]
 		var/obj/item/thing = thing_ref.resolve()
-		if(!thing)
+		if(!thing || is_work_gear(thing) || belongs_to_someone_else(thing))
 			continue
 		var/list/gain = research_gain(thing.type, files)
 		if(length(gain))
@@ -386,7 +384,6 @@ Rules of your department: the research director is your boss, do what they ask f
 			if(!console.linked_destroy || !(console.linked_lathe || console.linked_imprinter))
 				fail_plan("(a research run needs a protolathe or a circuit imprinter and a destructive analyzer linked to the R&D console)")
 				return list()
-			research_asked = 0
 			if(research_run || planned("research_run"))
 				step_feedback = TRUE
 				return list()
@@ -720,33 +717,6 @@ Rules of your department: the research director is your boss, do what they ask f
 		if(step["do"] == action)
 			return TRUE
 	return FALSE
-
-/datum/component/llm_npc/scientist/heard_request(message, to_me)
-	var/static/regex/research_request = regex(@"разбивк|разбор|разбир|прокач", "i")
-	if(to_me && research_request.Find(message))
-		research_asked = world.time
-
-/datum/component/llm_npc/scientist/perform(list/decision)
-	..()
-	start_requested_research()
-
-/datum/component/llm_npc/scientist/check_promise(speech)
-	if(start_requested_research())
-		return
-	return ..()
-
-/datum/component/llm_npc/scientist/proc/start_requested_research()
-	if(!research_asked || world.time - research_asked > SCIENTIST_ASK_WINDOW)
-		return FALSE
-	research_asked = 0
-	if(research_run || planned("research_run"))
-		return FALSE
-	var/list/steps = make_steps(list("do" = "research"))
-	if(!length(steps))
-		return FALSE
-	log_llm("[parent]: was asked for a research run, starting it")
-	accept_plan(steps)
-	return TRUE
 
 /datum/component/llm_npc/scientist/proc/collect(obj/machinery/r_n_d/machine)
 	if(machine.busy)
@@ -1156,5 +1126,4 @@ Rules of your department: the research director is your boss, do what they ask f
 #undef SCIENTIST_RUN_TIME
 #undef SCIENTIST_RUN_ROUNDS
 #undef SCIENTIST_MAX_BORROWS
-#undef SCIENTIST_ASK_WINDOW
 #undef SCIENTIST_BORROW_COOLDOWN

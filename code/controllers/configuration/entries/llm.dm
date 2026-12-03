@@ -11,6 +11,8 @@
 /datum/config_entry/string/llm_model
 	default = "openrouter/free"
 
+/datum/config_entry/string/llm_provider_sort
+
 /datum/config_entry/str_list/llm_fallback
 	protection = CONFIG_ENTRY_LOCKED | CONFIG_ENTRY_HIDDEN
 
