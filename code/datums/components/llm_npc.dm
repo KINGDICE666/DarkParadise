@@ -137,6 +137,8 @@
 	var/pending_since = 0
 	var/pending_cue
 	var/datum/weakref/pending_target
+	var/promise_nudged = FALSE
+	var/static/list/active_npcs = list()
 	COOLDOWN_DECLARE(reply_cooldown)
 	COOLDOWN_DECLARE(idle_cooldown)
 	COOLDOWN_DECLARE(chatter_cooldown)
@@ -158,6 +160,7 @@
 	last_shuttle_mode = "[SSshuttle.emergency?.mode]"
 
 /datum/component/llm_npc/RegisterWithParent()
+	active_npcs |= src
 	ADD_TRAIT(parent, TRAIT_LLM_NPC, UNIQUE_TRAIT_SOURCE(src))
 	parent.AddElement(/datum/element/relay_attackers)
 	RegisterSignal(parent, COMSIG_MOVABLE_HEAR, PROC_REF(on_hear))
@@ -177,6 +180,7 @@
 	if(npc.pulledby)
 		UnregisterSignal(npc.pulledby, COMSIG_MOVABLE_SET_GRAB_STATE)
 	UnregisterSignal(SSdcs, COMSIG_GLOB_MOB_POINTED)
+	active_npcs -= src
 	STOP_PROCESSING(SSprocessing, src)
 	stop_everything()
 	set_typing(FALSE)
@@ -216,8 +220,13 @@
 		if(!channel)
 			glance_at(speaker)
 	failure_reported = FALSE
+	promise_nudged = FALSE
 	followups = 0
+	heard_request(message, addressing == LLM_NPC_TO_YOU)
 	poke()
+
+/datum/component/llm_npc/proc/heard_request(message, to_me)
+	return
 
 /datum/component/llm_npc/proc/follow_up()
 	if(followups >= LLM_NPC_MAX_FOLLOWUPS)
@@ -235,6 +244,8 @@
 	var/mob/living/npc = parent
 	var/text = lowertext(message)
 	var/named = mentions(text, my_names())
+	if(!named && mentions_word(text, others_names(speaker)))
+		return LLM_NPC_OVERHEARD
 	if(channel)
 		if(named || (partner_ref?.resolve() == speaker && world.time < partner_until))
 			return LLM_NPC_TO_YOU
@@ -303,6 +314,27 @@
 		if(findtextEx(text, stem))
 			return TRUE
 	return FALSE
+
+/datum/component/llm_npc/proc/mentions_word(text, list/stems)
+	var/static/regex/letter = regex(@"[a-zа-яё]", "i")
+	for(var/stem in stems)
+		var/position = findtextEx(text, stem)
+		while(position)
+			if(position == 1 || !letter.Find(copytext_char(text, position - 1, position)))
+				return TRUE
+			position = findtextEx(text, stem, position + 1)
+	return FALSE
+
+/datum/component/llm_npc/proc/others_names(mob/speaker)
+	. = list()
+	var/list/mine = my_names()
+	for(var/datum/component/llm_npc/other as anything in active_npcs)
+		if(other == src || other.parent == speaker)
+			continue
+		var/mob/living/other_npc = other.parent
+		for(var/stem in name_stems(other_npc.real_name) + other.role_names())
+			if(!(stem in mine))
+				. |= stem
 
 /datum/component/llm_npc/proc/on_saw_message(datum/source, atom/actor, message)
 	SIGNAL_HANDLER
@@ -1058,10 +1090,20 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(length(new_plan) >= LLM_NPC_MAX_STEPS)
 			break
 	if(!length(new_plan))
+		if(!length(actions))
+			check_promise(speech)
 		return
 	last_activity = world.time
 	report_failures = TRUE
 	accept_plan(new_plan)
+
+/datum/component/llm_npc/proc/check_promise(speech)
+	var/static/regex/promise = regex(@"(^|[^а-яё])(сейчас|щас|займусь|сделаю|начну|начинаю|налью|наливаю|принесу|напечата|печатаю|держи|вот тво|вот тебе|иду|бегу)", "i")
+	if(promise_nudged || !istext(speech) || !promise.Find(speech))
+		return
+	promise_nudged = TRUE
+	cue = "(You said «[speech]», but sent no step in \"actions\", so nothing happened. If you agreed to do it, send the steps now; if you cannot, say so.)"
+	unanswered = TRUE
 
 /datum/component/llm_npc/proc/urge(text, fallback, atom/towards)
 	var/mob/living/npc = parent
@@ -1160,12 +1202,31 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	return TRUE
 
 /datum/component/llm_npc/proc/accept_plan(list/new_plan)
+	if(length(new_plan) && work_in_progress() && !stops_work(new_plan))
+		plan += new_plan
+		if(!acting && !current_step && !walk_loop)
+			next_step()
+		return
 	plan = new_plan
 	if(acting)
 		return
 	stop_walking()
 	current_step = null
 	next_step()
+
+/datum/component/llm_npc/proc/work_in_progress()
+	if(current_step?["order"] || current_step?["work"])
+		return TRUE
+	for(var/list/step in plan)
+		if(step["order"] || step["work"])
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/proc/stops_work(list/new_plan)
+	for(var/list/step in new_plan)
+		if(step["do"] == "stop")
+			return TRUE
+	return FALSE
 
 /datum/component/llm_npc/proc/interrupt_with(list/steps)
 	if(current_step && !acting)
@@ -1293,6 +1354,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/mob/living/npc = parent
 	if(isitem(target) && istype(target.loc, /obj/item/storage) && !(target in npc.get_all_gear()))
 		return target.loc
+	if(isitem(target) && istype(target.loc, /obj/structure/closet))
+		return target.loc
 	return target
 
 /datum/component/llm_npc/proc/run_step()
@@ -1359,6 +1422,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			if(npc.is_in_hands(target))
 				return TRUE
 			if(!free_active_hand())
+				return FALSE
+			var/obj/structure/closet/closet = target.loc
+			if(istype(closet) && (!npc.Adjacent(closet) || !closet.open(npc)))
 				return FALSE
 			var/obj/item/storage/box = target.loc
 			if(istype(box) && !(target in npc.get_all_gear()))
@@ -1786,7 +1852,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 
 /datum/component/llm_npc/proc/drop_failed_plan(list/step)
 	if(!step["reload"])
-		plan.Cut()
+		for(var/list/queued in plan.Copy())
+			if(step["order"] || step["work"] || !(queued["order"] || queued["work"]))
+				plan -= list(queued)
 		return
 	for(var/list/queued in plan.Copy())
 		if(queued["reload"])

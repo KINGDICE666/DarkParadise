@@ -248,24 +248,36 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		return ..()
 	if(raw_step["do"] != "mix")
 		return ..()
-	var/mob/living/customer = find_atom(raw_step["item"])
-	if(!isliving(customer))
-		customer = find_atom(raw_step["target"])
-	if(!isliving(customer) || customer == parent)
-		customer = null
-	var/customer_name = customer?.name
-	if(!customer)
-		customer_name = person_name(raw_step["item"])
-		if(customer_name && find_drink(customer_name))
-			customer_name = null
-		var/mob/living/radio_partner = partner_ref?.resolve()
-		if(!customer_name && reply_channel && isliving(radio_partner) && radio_partner != parent && world.time < partner_until)
-			customer = radio_partner
-			customer_name = radio_partner.name
+	var/mob/living/customer
+	var/customer_name
+	var/drink_id
+	for(var/field in list("drink", "target", "item"))
+		var/value = raw_step[field]
+		if(!istext(value) || !length(trim(value)))
+			continue
+		if(!drink_id && find_drink(value))
+			drink_id = value
+			continue
+		var/mob/living/someone = find_atom(value)
+		if(isliving(someone))
+			if(someone != parent && !customer)
+				customer = someone
+			continue
+		if(!customer_name && field != "drink" && !find_atom(value))
+			customer_name = person_name(value)
+	var/mob/living/radio_partner = partner_ref?.resolve()
+	if(!isliving(radio_partner) || radio_partner == parent || !reply_channel || world.time >= partner_until)
+		radio_partner = null
+	if(customer && !customer.client && radio_partner && radio_partner != customer)
+		customer = radio_partner
+	if(customer)
+		customer_name = customer.name
+	else if(!customer_name && radio_partner)
+		customer = radio_partner
+		customer_name = radio_partner.name
 	var/count = clamp(round(text2num("[raw_step["count"]]")) || 1, 1, BARTENDER_MAX_COUNT)
 	var/flexible = FALSE
 	var/list/portions = list()
-	var/drink_id
 	var/list/units = raw_step["units"]
 	if(islist(units) && length(units))
 		for(var/part in units)
@@ -276,14 +288,11 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 				return list()
 			portions[part_drink] += part_amount
 	else
-		drink_id = raw_step["target"]
-		if(!find_drink(drink_id))
-			drink_id = raw_step["item"]
 		var/drink = find_drink(drink_id)
 		if(!drink)
-			fail_plan("(there is no such drink on your menu)")
+			fail_plan("(mix needs a drink from your menu: put its id in target and the person in item, like {\"do\":\"mix\",\"target\":\"d3\",\"item\":\"p1\"}; if the drink is not on the menu, say so)")
 			return list()
-		var/amount = text2num("[raw_step["amount"]]")
+		var/amount = text2num("[raw_step["amount"] || (isnum(units) || istext(units) ? units : null)]")
 		if(count == 1 && amount >= 2 && amount <= BARTENDER_MAX_COUNT && amount == round(amount) && !(drink in available_reagents(find_dispensers())))
 			count = amount
 			amount = 0
@@ -316,12 +325,6 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	if(guarding())
 		log_llm("[parent]: busy guarding the bar, ignoring the new plan")
 		return
-	var/list/first = new_plan[1]
-	if(first["order"] && orders_in_progress())
-		plan += new_plan
-		if(!acting && !current_step && !walk_loop)
-			next_step()
-		return
 	..()
 	prune_orders()
 
@@ -335,14 +338,6 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		if(queued["order"] == order)
 			plan -= list(queued)
 	orders -= list(order)
-
-/datum/component/llm_npc/bartender/proc/orders_in_progress()
-	if(current_step?["order"])
-		return TRUE
-	for(var/list/step in plan)
-		if(step["order"])
-			return TRUE
-	return FALSE
 
 /datum/component/llm_npc/bartender/proc/guarding()
 	if(current_step?["guard"])
@@ -834,10 +829,21 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	id = short_id(id)
 	if(known_drinks[id])
 		return known_drinks[id]
+	var/wanted = drink_key(id)
+	if(!wanted)
+		return
 	for(var/known_id in known_drinks)
 		var/datum/reagent/reagent = GLOB.chemical_reagents_list[known_drinks[known_id]]
-		if(cmptext(reagent.name, id))
+		if(drink_key(reagent.name) == wanted)
 			return known_drinks[known_id]
+
+/datum/component/llm_npc/bartender/proc/drink_key(name)
+	var/list/stems = list()
+	for(var/word in splittext(replacetext(lowertext(trim(name)), "ё", "е"), " "))
+		var/word_length = length_char(word)
+		if(word_length)
+			stems += word_length > 4 ? copytext_char(word, 1, word_length) : word
+	return stems.Join(" ")
 
 /datum/component/llm_npc/bartender/proc/find_dispensers()
 	var/list/dispensers = list()

@@ -17,7 +17,9 @@
 #define SCIENTIST_DESK "desk"
 #define SCIENTIST_RUN_TIME (20 MINUTES)
 #define SCIENTIST_RUN_ROUNDS 40
-#define SCIENTIST_SHEET_RANGE 3
+#define SCIENTIST_MAX_BORROWS 4
+#define SCIENTIST_ASK_WINDOW (30 SECONDS)
+#define SCIENTIST_BORROW_COOLDOWN (10 MINUTES)
 
 /datum/component/llm_npc/scientist
 	var/list/known_designs = list()
@@ -29,9 +31,11 @@
 	var/looked_up_until = 0
 	var/list/research_run
 	var/list/bad_sheets = list()
+	var/research_asked = 0
 	COOLDOWN_DECLARE(research_cooldown)
 	COOLDOWN_DECLARE(announce_cooldown)
 	COOLDOWN_DECLARE(materials_cooldown)
+	COOLDOWN_DECLARE(borrow_cooldown)
 
 /datum/component/llm_npc/scientist/Initialize(persona)
 	return ..(persona, get_area(parent))
@@ -382,9 +386,13 @@ Rules of your department: the research director is your boss, do what they ask f
 			if(!console.linked_destroy || !(console.linked_lathe || console.linked_imprinter))
 				fail_plan("(a research run needs a protolathe or a circuit imprinter and a destructive analyzer linked to the R&D console)")
 				return list()
+			research_asked = 0
+			if(research_run || planned("research_run"))
+				step_feedback = TRUE
+				return list()
 			var/static/regex/number = regex(@"\d+")
 			var/goal = number.Find("[raw_step["target"]] [raw_step["amount"]]") ? clamp(text2num(number.match), 1, 20) : 0
-			return list(list("do" = "research_run", "target" = WEAKREF(console), "goal" = goal))
+			return list(list("do" = "research_run", "target" = WEAKREF(console), "goal" = goal, "work" = TRUE))
 		if("lookup")
 			step_feedback = TRUE
 			lookup(raw_step["target"] || raw_step["item"], console)
@@ -458,8 +466,8 @@ Rules of your department: the research director is your boss, do what they ask f
 		orders += list(order)
 		for(var/i in 1 to amount)
 			printed_for[who] += list(world.time)
-	var/list/print = list("do" = "print", "target" = WEAKREF(console), "machine" = WEAKREF(machine), "design" = design.id, "amount" = amount, "locked" = design.locked)
-	var/list/collect = list("do" = "collect", "target" = WEAKREF(machine), "design" = design.id, "analyze" = auto)
+	var/list/print = list("do" = "print", "target" = WEAKREF(console), "machine" = WEAKREF(machine), "design" = design.id, "amount" = amount, "locked" = design.locked, "work" = auto)
+	var/list/collect = list("do" = "collect", "target" = WEAKREF(machine), "design" = design.id, "analyze" = auto, "work" = auto)
 	if(order)
 		print["order"] = order
 		collect["order"] = order
@@ -555,12 +563,6 @@ Rules of your department: the research director is your boss, do what they ask f
 /datum/component/llm_npc/scientist/accept_plan(list/new_plan)
 	if(!length(new_plan))
 		return
-	var/list/first = new_plan[1]
-	if(first["order"] && orders_in_progress())
-		plan += new_plan
-		if(!acting && !current_step && !walk_loop)
-			next_step()
-		return
 	..()
 	prune_orders()
 
@@ -577,14 +579,6 @@ Rules of your department: the research director is your boss, do what they ask f
 	if(!acting && !current_step)
 		prune_orders()
 	return ..()
-
-/datum/component/llm_npc/scientist/proc/orders_in_progress()
-	if(current_step?["order"])
-		return TRUE
-	for(var/list/step in plan)
-		if(step["order"])
-			return TRUE
-	return FALSE
 
 /datum/component/llm_npc/scientist/proc/prune_orders()
 	for(var/list/order as anything in orders.Copy())
@@ -654,6 +648,8 @@ Rules of your department: the research director is your boss, do what they ask f
 			return feed(target)
 		if("copy_disk", "load_disk")
 			return use_disk(target, item)
+		if("borrow")
+			return borrow(target)
 		if("research_run")
 			var/obj/machinery/computer/rdconsole/console = target
 			if(!console.allowed(npc))
@@ -672,6 +668,86 @@ Rules of your department: the research director is your boss, do what they ask f
 			return TRUE
 	return ..()
 
+/datum/component/llm_npc/scientist/proc/borrow(obj/machinery/r_n_d/donor)
+	var/mob/living/npc = parent
+	var/datum/weakref/into_ref = current_step["into"]
+	var/obj/machinery/r_n_d/machine = into_ref?.resolve()
+	var/material_id = current_step["material"]
+	var/datum/material/material = donor?.materials?.materials[material_id]
+	if(!machine || !material || !npc.Adjacent(donor) || !free_active_hand())
+		return FALSE
+	var/turf/spot = get_turf(npc)
+	var/taken = donor.materials.retrieve_sheets(current_step["amount"], material_id, spot)
+	var/obj/item/stack/sheets = taken && (locate(material.sheet_type) in spot)
+	if(!sheets)
+		return FALSE
+	current_step["taken"] = taken
+	plan.Insert(1, list(list("do" = "load", "target" = WEAKREF(machine), "item" = WEAKREF(sheets), "work" = TRUE)))
+	return TRUE
+
+/datum/component/llm_npc/scientist/proc/borrow_steps(obj/machinery/computer/rdconsole/console, datum/design/design, prints)
+	var/obj/machinery/r_n_d/machine = design_machine(console, design)
+	var/obj/machinery/r_n_d/donor = machine == console.linked_lathe ? console.linked_imprinter : console.linked_lathe
+	if(!machine?.materials || !donor?.materials)
+		return
+	for(var/material_id in design.materials)
+		var/cost = design.materials[material_id] * machine.efficiency_coeff
+		if(cost <= 0 || machine.materials.amount(material_id) >= cost * prints || !machine.materials.materials[material_id])
+			continue
+		var/spare = round(donor.materials.amount(material_id) / MINERAL_MATERIAL_AMOUNT / 2)
+		if(spare < 1 || !machine.materials.has_space(spare * MINERAL_MATERIAL_AMOUNT))
+			continue
+		log_llm("[parent]: moving [spare] sheets of [CallMaterialName(material_id)] from [donor] to [machine]")
+		return list(list("do" = "borrow", "target" = WEAKREF(donor), "into" = WEAKREF(machine), "material" = material_id, "amount" = spare, "work" = TRUE))
+
+/datum/component/llm_npc/scientist/proc/prints_left(obj/machinery/r_n_d/machine, datum/design/design)
+	. = INFINITY
+	for(var/material_id in design.materials)
+		var/cost = design.materials[material_id] * machine.efficiency_coeff
+		if(cost > 0)
+			. = min(., round(machine.materials.amount(material_id) / cost))
+	for(var/reagent in design.reagents_list)
+		var/cost = design.reagents_list[reagent] * machine.efficiency_coeff
+		if(cost > 0)
+			. = min(., round(machine.reagents.get_reagent_amount(reagent) / cost))
+	if(. == INFINITY)
+		. = SCIENTIST_RESERVE_PRINTS
+
+/datum/component/llm_npc/scientist/proc/planned(action)
+	if(current_step?["do"] == action)
+		return TRUE
+	for(var/list/step in plan)
+		if(step["do"] == action)
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/scientist/heard_request(message, to_me)
+	var/static/regex/research_request = regex(@"разбивк|разбор|разбир|прокач", "i")
+	if(to_me && research_request.Find(message))
+		research_asked = world.time
+
+/datum/component/llm_npc/scientist/perform(list/decision)
+	..()
+	start_requested_research()
+
+/datum/component/llm_npc/scientist/check_promise(speech)
+	if(start_requested_research())
+		return
+	return ..()
+
+/datum/component/llm_npc/scientist/proc/start_requested_research()
+	if(!research_asked || world.time - research_asked > SCIENTIST_ASK_WINDOW)
+		return FALSE
+	research_asked = 0
+	if(research_run || planned("research_run"))
+		return FALSE
+	var/list/steps = make_steps(list("do" = "research"))
+	if(!length(steps))
+		return FALSE
+	log_llm("[parent]: was asked for a research run, starting it")
+	accept_plan(steps)
+	return TRUE
+
 /datum/component/llm_npc/scientist/proc/collect(obj/machinery/r_n_d/machine)
 	if(machine.busy)
 		return wait_again()
@@ -687,6 +763,8 @@ Rules of your department: the research director is your boss, do what they ask f
 	var/list/steps = list()
 	if(current_step["analyze"])
 		steps = analyze_steps(first)
+		for(var/list/step as anything in steps)
+			step["work"] = TRUE
 	else if(order)
 		for(var/obj/item/thing as anything in made)
 			steps += list(list("do" = "deliver", "item" = WEAKREF(thing), "order" = order))
@@ -921,6 +999,12 @@ Rules of your department: the research director is your boss, do what they ask f
 	if(busy)
 		return
 	if(starved)
+		if(research_run["borrowed"] < SCIENTIST_MAX_BORROWS)
+			var/list/borrow = borrow_steps(console, starved, 1)
+			if(length(borrow))
+				research_run["borrowed"]++
+				accept_plan(borrow)
+				return
 		var/obj/machinery/r_n_d/machine = design_machine(console, starved)
 		finish_research_run("stopped: not enough materials, [machine.declent_ru(NOMINATIVE)] needs [describe_cost(starved, machine)] for [starved.build_object_name] and holds [describe_materials(machine)]; ask for sheets")
 		return
@@ -936,12 +1020,21 @@ Rules of your department: the research director is your boss, do what they ask f
 /datum/component/llm_npc/scientist/proc/load_found_sheets(obj/machinery/computer/rdconsole/console)
 	var/mob/living/npc = parent
 	var/list/found = list()
-	for(var/obj/item/stack/sheets in list(npc.l_hand, npc.r_hand))
+	for(var/obj/item/stack/sheet/sheets in list(npc.l_hand, npc.r_hand))
 		found += sheets
-	for(var/obj/item/stack/sheets in view(SCIENTIST_SHEET_RANGE, npc))
-		if(isturf(sheets.loc) && (!home_area || get_area(sheets) == home_area))
+	var/list/nearby = list()
+	for(var/obj/item/stack/sheet/sheets in range(SCIENTIST_LAB_RANGE, console))
+		if(isturf(sheets.loc))
+			nearby += sheets
+	for(var/obj/structure/closet/closet in range(SCIENTIST_LAB_RANGE, console))
+		if(closet.opened || closet.locked || closet.welded)
+			continue
+		for(var/obj/item/stack/sheet/sheets in closet)
+			nearby += sheets
+	for(var/obj/item/stack/sheet/sheets as anything in nearby)
+		if(!home_area || get_area(sheets) == home_area)
 			found += sheets
-	for(var/obj/item/stack/sheets as anything in found)
+	for(var/obj/item/stack/sheet/sheets as anything in found)
 		var/uid = sheets.UID()
 		if(bad_sheets[uid] == "done")
 			continue
@@ -964,7 +1057,8 @@ Rules of your department: the research director is your boss, do what they ask f
 			continue
 		var/amount = !bad_sheets[uid] && accepted > 1 && sheets.amount > 1 ? round(sheets.amount / 2, 1) : null
 		bad_sheets[uid] = amount ? "split" : "done"
-		accept_plan(list(list("do" = "load", "target" = WEAKREF(target_machine), "item" = WEAKREF(sheets), "amount" = amount)))
+		log_llm("[npc]: loading [sheets] ([sheets.amount]) into [target_machine]")
+		accept_plan(list(list("do" = "load", "target" = WEAKREF(target_machine), "item" = WEAKREF(sheets), "amount" = amount, "work" = TRUE)))
 		return TRUE
 	return FALSE
 
@@ -990,17 +1084,21 @@ Rules of your department: the research director is your boss, do what they ask f
 		return
 	if(home_area && get_area(npc) != home_area)
 		return
-	COOLDOWN_START(src, research_cooldown, SCIENTIST_RESEARCH_COOLDOWN)
 	var/obj/machinery/computer/rdconsole/console = find_console()
 	if(!console?.linked_destroy || !console.allowed(npc))
 		return
+	if(load_found_sheets(console))
+		report_failures = FALSE
+		return
+	COOLDOWN_START(src, research_cooldown, SCIENTIST_RESEARCH_COOLDOWN)
+	bad_sheets = list()
 	var/list/candidates = research_candidates(console)
 	var/datum/design/starved
 	for(var/datum/design/design as anything in candidates)
 		var/obj/machinery/r_n_d/machine = design_machine(console, design)
 		if(machine.busy)
 			continue
-		if(console.get_max_build_amount(machine, design) < SCIENTIST_RESERVE_PRINTS)
+		if(prints_left(machine, design) < SCIENTIST_RESERVE_PRINTS)
 			starved = starved || design
 			continue
 		var/list/steps = print_steps(list(), console, design)
@@ -1010,7 +1108,15 @@ Rules of your department: the research director is your boss, do what they ask f
 		report_failures = FALSE
 		accept_plan(steps)
 		return
-	if(!starved || !COOLDOWN_FINISHED(src, materials_cooldown) || !length(headset_channels()))
+	if(!starved)
+		return
+	var/list/borrow = COOLDOWN_FINISHED(src, borrow_cooldown) && borrow_steps(console, starved, SCIENTIST_RESERVE_PRINTS)
+	if(length(borrow))
+		COOLDOWN_START(src, borrow_cooldown, SCIENTIST_BORROW_COOLDOWN)
+		report_failures = FALSE
+		accept_plan(borrow)
+		return
+	if(!COOLDOWN_FINISHED(src, materials_cooldown) || !length(headset_channels()))
 		return
 	COOLDOWN_START(src, materials_cooldown, SCIENTIST_MATERIALS_COOLDOWN)
 	var/obj/machinery/r_n_d/machine = design_machine(console, starved)
@@ -1022,6 +1128,8 @@ Rules of your department: the research director is your boss, do what they ask f
 	switch(action)
 		if("load")
 			return "loaded [current_step["loaded"]] sheets into [target?.declent_ru(ACCUSATIVE)]"
+		if("borrow")
+			return "took [current_step["taken"]] sheets out of [target?.declent_ru(GENITIVE)] to load them elsewhere"
 		if("research_run")
 			return "started the research run"
 		if("sync")
@@ -1047,4 +1155,6 @@ Rules of your department: the research director is your boss, do what they ask f
 #undef SCIENTIST_DESK
 #undef SCIENTIST_RUN_TIME
 #undef SCIENTIST_RUN_ROUNDS
-#undef SCIENTIST_SHEET_RANGE
+#undef SCIENTIST_MAX_BORROWS
+#undef SCIENTIST_ASK_WINDOW
+#undef SCIENTIST_BORROW_COOLDOWN
