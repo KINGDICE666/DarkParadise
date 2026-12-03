@@ -15,6 +15,9 @@
 #define SCIENTIST_RESERVE_PRINTS 3
 #define SCIENTIST_LAB "lab"
 #define SCIENTIST_DESK "desk"
+#define SCIENTIST_RUN_TIME (20 MINUTES)
+#define SCIENTIST_RUN_ROUNDS 40
+#define SCIENTIST_SHEET_RANGE 3
 
 /datum/component/llm_npc/scientist
 	var/list/known_designs = list()
@@ -24,6 +27,8 @@
 	var/list/good_scans = list()
 	var/list/looked_up = list()
 	var/looked_up_until = 0
+	var/list/research_run
+	var/list/bad_sheets = list()
 	COOLDOWN_DECLARE(research_cooldown)
 	COOLDOWN_DECLARE(announce_cooldown)
 	COOLDOWN_DECLARE(materials_cooldown)
@@ -35,9 +40,10 @@
 	return {"
 
 You are a scientist of the research lab: you run the R&D console, the protolathe, the circuit imprinter, the destructive analyzer and the E.X.P.E.R.I-MENTOR. Help the crew with what they ask from science, and push research forward on your own when you are free.
+research target=level: the research run, what people call «разбивка», «разбор» or «прокачать НИО»: you load the material sheets you hold or that lie next to you, then print the designs that raise research levels and deconstruct them in the destructive analyzer, one after another, until the levels reach the target (empty target: as high as printing allows) or the materials run out, then sync. One step does the whole run and you hear how it went. Start it right away when asked, do not only talk about it.
 print target=design id or name item=person or name amount=number: print the design on the protolathe or the circuit imprinter (the right machine is picked for you), wait for it and hand it over: to the person if they are here, otherwise it is left on the front desk. Every known design can be printed by its Russian name, not only the listed ones. Orders queue up: you can take a new one while printing.
 lookup target=what: look up designs in the database: what they are, what they cost, which research levels they need. Use it before answering questions about designs.
-load target=protolathe or imprinter item=sheets amount=number: load material sheets into the machine; without amount the whole stack goes in.
+load target=protolathe or imprinter item=sheets amount=number: load material sheets into the machine; without amount the whole stack goes in. When someone brings sheets, take them from the floor or ask them to hand them over, then load them.
 analyze target=item: put the item into the destructive analyzer and deconstruct it at the console to raise research levels. The item is destroyed.
 experiment target=item: scan the item in the E.X.P.E.R.I-MENTOR; the right scan raises research, a wrong one can make the machine misbehave.
 copy_disk target=research field or design item=disk: write a research field onto a tech disk or a design onto a design disk. load_disk item=disk: upload a disk into your console.
@@ -207,6 +213,9 @@ Rules of your department: the research director is your boss, do what they ask f
 		for(var/list/order as anything in orders)
 			lines += "[order["name"]] for [order["who"]]"
 		situation += "Your print orders in progress: [lines.Join("; ")]."
+	if(research_run && console)
+		var/list/raised = raised_since(research_run["levels"], console.files)
+		situation += "You are in the middle of a research run[research_run["goal"] ? " up to level [research_run["goal"]]" : ""], [research_run["rounds"]] items so far[length(raised) ? ", raised [raised.Join(", ")]" : ""]; it goes on by itself, use stop only when told to stop it."
 	if(length(looked_up) && world.time < looked_up_until)
 		situation += "Designs you looked up: [looked_up.Join("; ")]."
 	describe_xenobiology(situation)
@@ -355,10 +364,12 @@ Rules of your department: the research director is your boss, do what they ask f
 			action = "load"
 	if(action == "feed")
 		return feed_steps(find_atom(raw_step["target"]))
+	if(action in list("breakdown", "research_run"))
+		action = "research"
 	if(action == "experiment")
 		var/obj/item/thing = find_atom(raw_step["target"])
 		return experiment_steps(isitem(thing) ? thing : find_atom(raw_step["item"]))
-	if(!(action in list("print", "load", "analyze", "sync", "lookup", "copy_disk", "load_disk")))
+	if(!(action in list("print", "load", "analyze", "sync", "lookup", "copy_disk", "load_disk", "research")))
 		return ..()
 	var/obj/machinery/computer/rdconsole/console = find_console()
 	if(!console)
@@ -367,6 +378,13 @@ Rules of your department: the research director is your boss, do what they ask f
 	switch(action)
 		if("print")
 			return print_steps(raw_step, console)
+		if("research")
+			if(!console.linked_destroy || !(console.linked_lathe || console.linked_imprinter))
+				fail_plan("(a research run needs a protolathe or a circuit imprinter and a destructive analyzer linked to the R&D console)")
+				return list()
+			var/static/regex/number = regex(@"\d+")
+			var/goal = number.Find("[raw_step["target"]] [raw_step["amount"]]") ? clamp(text2num(number.match), 1, 20) : 0
+			return list(list("do" = "research_run", "target" = WEAKREF(console), "goal" = goal))
 		if("lookup")
 			step_feedback = TRUE
 			lookup(raw_step["target"] || raw_step["item"], console)
@@ -428,7 +446,7 @@ Rules of your department: the research director is your boss, do what they ask f
 	var/mob/living/customer = find_atom(for_whom)
 	if(!isliving(customer) || customer == parent)
 		customer = null
-	var/who = customer?.name || customer_name(for_whom)
+	var/who = customer?.name || person_name(for_whom)
 	if(who && !is_boss(customer))
 		var/recent = printed_recently(who)
 		if(recent + amount > SCIENTIST_PERSON_LIMIT)
@@ -446,12 +464,6 @@ Rules of your department: the research director is your boss, do what they ask f
 		print["order"] = order
 		collect["order"] = order
 	return list(print, collect)
-
-/datum/component/llm_npc/scientist/proc/customer_name(text)
-	var/static/regex/bare_id = regex(@"^\s*[a-z]\d+\s*$", "i")
-	if(!istext(text) || !length(trim(text)) || cmptext(trim(text), "self") || bare_id.Find(text))
-		return
-	return copytext_char(trim(text), 1, 40)
 
 /datum/component/llm_npc/scientist/proc/printed_recently(who)
 	var/list/times = printed_for[who]
@@ -642,6 +654,14 @@ Rules of your department: the research director is your boss, do what they ask f
 			return feed(target)
 		if("copy_disk", "load_disk")
 			return use_disk(target, item)
+		if("research_run")
+			var/obj/machinery/computer/rdconsole/console = target
+			if(!console.allowed(npc))
+				return FALSE
+			research_run = list("goal" = current_step["goal"], "levels" = research_levels(console.files), "rounds" = 0, "tried" = list(), "since" = world.time, "channel" = reply_channel)
+			bad_sheets = list()
+			log_llm("[npc]: research run started[research_run["goal"] ? ", goal [research_run["goal"]]" : ""]")
+			return TRUE
 		if("sync")
 			var/obj/machinery/computer/rdconsole/console = target
 			if(!console.sync || !console.allowed(npc))
@@ -696,9 +716,8 @@ Rules of your department: the research director is your boss, do what they ask f
 	if(!npc.Adjacent(desk))
 		plan.Insert(1, list(list("do" = "go", "target" = WEAKREF(desk), "order" = order), current_step))
 		return TRUE
-	if(!npc.transfer_item_to_loc(thing, desk.loc))
+	if(!place_on_table(thing, desk))
 		return FALSE
-	desk.item_placed(thing)
 	remember("(you left [thing.declent_ru(ACCUSATIVE)] on the front desk for [who][order?["channel"] ? ", who ordered it over the radio [order["channel"]]: tell them it is ready" : ": tell them it is ready"])", own = TRUE)
 	follow_up()
 	return TRUE
@@ -847,8 +866,121 @@ Rules of your department: the research director is your boss, do what they ask f
 	poke()
 
 /datum/component/llm_npc/scientist/process(seconds_per_tick)
-	research_initiative()
+	if(research_run)
+		run_research()
+	else
+		research_initiative()
 	return ..()
+
+/datum/component/llm_npc/scientist/stop_everything()
+	if(research_run)
+		if(QDELETED(src))
+			research_run = null
+		else
+			finish_research_run("was stopped")
+	return ..()
+
+/datum/component/llm_npc/scientist/proc/run_research()
+	var/mob/living/npc = parent
+	if(!can_act() || acting || current_step || length(plan) || walk_loop)
+		return
+	var/obj/machinery/computer/rdconsole/console = find_console()
+	if(!console?.linked_destroy || !console.allowed(npc))
+		finish_research_run("stopped: there is no working R&D console with a destructive analyzer at hand")
+		return
+	if(world.time - research_run["since"] > SCIENTIST_RUN_TIME || research_run["rounds"] >= SCIENTIST_RUN_ROUNDS)
+		finish_research_run("ended: it took long enough for now")
+		return
+	if(load_found_sheets(console))
+		return
+	var/goal = research_run["goal"]
+	var/datum/research/files = console.files
+	var/datum/design/starved
+	var/busy = FALSE
+	var/list/tried = research_run["tried"]
+	for(var/datum/design/design as anything in research_candidates(console))
+		if(tried[design.id] >= 3 || (goal && !below_goal(research_gain(design.build_path, files), files, goal)))
+			continue
+		var/obj/machinery/r_n_d/machine = design_machine(console, design)
+		if(machine.busy)
+			busy = TRUE
+			continue
+		if(console.get_max_build_amount(machine, design) < 1)
+			starved = starved || design
+			continue
+		var/list/steps = print_steps(list(), console, design)
+		if(!length(steps))
+			finish_research_run("stopped: printing [design.build_object_name] failed")
+			return
+		research_run["rounds"]++
+		tried[design.id]++
+		log_llm("[npc]: research run: printing [design.build_object_name] to analyze")
+		report_failures = TRUE
+		accept_plan(steps)
+		return
+	if(busy)
+		return
+	if(starved)
+		var/obj/machinery/r_n_d/machine = design_machine(console, starved)
+		finish_research_run("stopped: not enough materials, [machine.declent_ru(NOMINATIVE)] needs [describe_cost(starved, machine)] for [starved.build_object_name] and holds [describe_materials(machine)]; ask for sheets")
+		return
+	finish_research_run(goal ? "finished: nothing printable raises the levels below [goal] any more" : "finished: nothing printable raises research any more, the rest needs items from other departments")
+
+/datum/component/llm_npc/scientist/proc/below_goal(list/gain, datum/research/files, goal)
+	for(var/tech_id in gain)
+		var/datum/tech/tech = files.known_tech[tech_id]
+		if(tech && tech.level < goal)
+			return TRUE
+	return FALSE
+
+/datum/component/llm_npc/scientist/proc/load_found_sheets(obj/machinery/computer/rdconsole/console)
+	var/mob/living/npc = parent
+	var/list/found = list()
+	for(var/obj/item/stack/sheets in list(npc.l_hand, npc.r_hand))
+		found += sheets
+	for(var/obj/item/stack/sheets in view(SCIENTIST_SHEET_RANGE, npc))
+		if(isturf(sheets.loc) && (!home_area || get_area(sheets) == home_area))
+			found += sheets
+	for(var/obj/item/stack/sheets as anything in found)
+		var/uid = sheets.UID()
+		if(bad_sheets[uid] == "done")
+			continue
+		var/obj/machinery/r_n_d/target_machine
+		var/accepted = 0
+		var/least
+		for(var/obj/machinery/r_n_d/machine in list(console.linked_lathe, console.linked_imprinter))
+			var/datum/component/material_container/materials = machine.materials
+			if(!materials?.get_item_material_amount(sheets) || !materials.has_space(MINERAL_MATERIAL_AMOUNT))
+				continue
+			accepted++
+			var/stored = 0
+			for(var/material_id in sheets.materials)
+				stored += materials.amount(material_id)
+			if(isnull(least) || stored < least)
+				least = stored
+				target_machine = machine
+		if(!target_machine)
+			bad_sheets[uid] = "done"
+			continue
+		var/amount = !bad_sheets[uid] && accepted > 1 && sheets.amount > 1 ? round(sheets.amount / 2, 1) : null
+		bad_sheets[uid] = amount ? "split" : "done"
+		accept_plan(list(list("do" = "load", "target" = WEAKREF(target_machine), "item" = WEAKREF(sheets), "amount" = amount)))
+		return TRUE
+	return FALSE
+
+/datum/component/llm_npc/scientist/proc/finish_research_run(outcome)
+	var/list/run = research_run
+	research_run = null
+	bad_sheets = list()
+	var/obj/machinery/computer/rdconsole/console = find_console()
+	var/list/raised = console ? raised_since(run["levels"], console.files) : list()
+	if(length(raised) && console?.sync)
+		plan += list(list("do" = "sync", "target" = WEAKREF(console)))
+		if(!acting && !current_step && !walk_loop)
+			next_step()
+	log_llm("[parent]: research run [outcome]; raised: [length(raised) ? raised.Join(", ") : "nothing"]")
+	remember("(your research run [outcome]; [run["rounds"]] items analyzed[length(raised) ? ", raised [raised.Join(", ")]" : ", no levels rose"]; tell the one who asked how it went[run["channel"] ? " over the radio [run["channel"]]" : ""])", own = TRUE)
+	poke()
 
 /datum/component/llm_npc/scientist/proc/research_initiative()
 	var/mob/living/npc = parent
@@ -890,6 +1022,8 @@ Rules of your department: the research director is your boss, do what they ask f
 	switch(action)
 		if("load")
 			return "loaded [current_step["loaded"]] sheets into [target?.declent_ru(ACCUSATIVE)]"
+		if("research_run")
+			return "started the research run"
 		if("sync")
 			return "synced research with the servers"
 	return ..()
@@ -911,3 +1045,6 @@ Rules of your department: the research director is your boss, do what they ask f
 #undef SCIENTIST_RESERVE_PRINTS
 #undef SCIENTIST_LAB
 #undef SCIENTIST_DESK
+#undef SCIENTIST_RUN_TIME
+#undef SCIENTIST_RUN_ROUNDS
+#undef SCIENTIST_SHEET_RANGE

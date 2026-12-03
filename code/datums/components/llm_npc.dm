@@ -75,6 +75,10 @@
 #define LLM_NPC_MAX_PRESSURE 400
 #define LLM_NPC_MIN_OXYGEN 16
 #define LLM_NPC_HURT_HEALTH 50
+#define LLM_NPC_OWN_ECHO (2 SECONDS)
+#define LLM_NPC_HOLSTER_AFTER (20 SECONDS)
+#define LLM_NPC_URGE_WAIT (3.5 SECONDS)
+#define LLM_NPC_GUARD_FAIL_COOLDOWN (30 SECONDS)
 
 /datum/component/llm_npc
 	var/persona
@@ -124,6 +128,15 @@
 	var/last_alert
 	var/last_shuttle_mode
 	var/list/casualties_seen = list()
+	var/own_violence_until = 0
+	var/datum/weakref/drawn_gun
+	var/last_shot = 0
+	var/last_hostility = 0
+	var/list/downed_by_me = list()
+	var/pending_line
+	var/pending_since = 0
+	var/pending_cue
+	var/datum/weakref/pending_target
 	COOLDOWN_DECLARE(reply_cooldown)
 	COOLDOWN_DECLARE(idle_cooldown)
 	COOLDOWN_DECLARE(chatter_cooldown)
@@ -132,6 +145,7 @@
 	COOLDOWN_DECLARE(witness_cooldown)
 	COOLDOWN_DECLARE(hazard_cooldown)
 	COOLDOWN_DECLARE(hurt_cooldown)
+	COOLDOWN_DECLARE(guard_fail_cooldown)
 
 /datum/component/llm_npc/Initialize(persona, area/home_area)
 	if(!isliving(parent))
@@ -295,9 +309,10 @@
 
 	if(actor == parent || !ismob(actor) || !can_act())
 		return
+	var/mob/living/npc = parent
 	var/sight = html_decode(STRIP_HTML_FULL(message, LLM_NPC_MAX_LINE_LENGTH))
 	see(sight)
-	if(!sight || !COOLDOWN_FINISHED(src, witness_cooldown) || !findtext(message, "danger'"))
+	if(!sight || world.time < own_violence_until || findtext(sight, npc.name) || !COOLDOWN_FINISHED(src, witness_cooldown) || !findtext(message, "danger'"))
 		return
 	COOLDOWN_START(src, witness_cooldown, LLM_NPC_WITNESS_COOLDOWN)
 	remember("(you see: [sight])")
@@ -389,6 +404,7 @@
 
 /datum/component/llm_npc/proc/notice_hostility(mob/living/hostile, what, damaging, kind)
 	urgent_until = world.time + LLM_NPC_URGENT_TIME
+	last_hostility = world.time
 	react_to_hostility(hostile, damaging, kind)
 	if(!COOLDOWN_FINISHED(src, attack_notice_cooldown))
 		return
@@ -462,10 +478,17 @@
 			return FALSE
 	else if(npc.get_active_hand())
 		if(npc.get_inactive_hand())
-			return FALSE
-		npc.swap_hand()
+			var/obj/item/spare = npc.get_active_hand()
+			if(isgun(spare))
+				npc.swap_hand()
+				spare = npc.get_active_hand()
+			if(!spare.equip_to_best_slot(npc) && !npc.drop_item_ground(spare))
+				return FALSE
+		else
+			npc.swap_hand()
 	var/old_intent = npc.a_intent
 	npc.a_intent = intent
+	own_violence_until = world.time + LLM_NPC_OWN_ECHO
 	npc.ClickOn(target)
 	npc.a_intent = old_intent
 	return TRUE
@@ -863,6 +886,22 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(thing && (cmptext(thing.name, id) || cmptext(thing.declent_ru(NOMINATIVE), id)))
 			return thing
 
+/datum/component/llm_npc/proc/person_name(text)
+	var/static/regex/bare_id = regex(@"^\s*[a-z]\d+\s*$", "i")
+	if(!istext(text) || !length(trim(text)) || cmptext(trim(text), "self") || bare_id.Find(text))
+		return
+	return copytext_char(trim(text), 1, 40)
+
+/datum/component/llm_npc/proc/place_on_table(obj/item/thing, obj/structure/table/table, direction)
+	var/mob/living/npc = parent
+	if(table.flipped || !npc.transfer_item_to_loc(thing, table.loc))
+		return FALSE
+	thing.pixel_x = rand(-6, 6) + ((direction & EAST) ? 4 : ((direction & WEST) ? -4 : 0))
+	thing.pixel_y = rand(0, 5) + ((direction & NORTH) ? 4 : ((direction & SOUTH) ? -3 : 0))
+	table.item_placed(thing)
+	SEND_SIGNAL(thing, COMSIG_ITEM_PLACED_ON_TABLE, npc, table)
+	return TRUE
+
 /datum/component/llm_npc/proc/short_id(id)
 	var/static/regex/leading_id = regex(@"^\s*([a-z]\d+)(\s|$)", "i")
 	if(leading_id.Find(id))
@@ -993,6 +1032,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			remember("[npc.name][channel ? " (radio [channel])" : ""]: [speech]", own = TRUE)
 			if(partner_ref)
 				partner_until = world.time + LLM_NPC_PARTNER_TIME
+			if(pending_line && !channel)
+				drop_pending()
 
 	var/note = decision["note"]
 	if(istext(note))
@@ -1021,6 +1062,67 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	last_activity = world.time
 	report_failures = TRUE
 	accept_plan(new_plan)
+
+/datum/component/llm_npc/proc/urge(text, fallback, atom/towards)
+	var/mob/living/npc = parent
+	if(towards)
+		npc.face_atom(towards)
+	if(SSllm.pause_left() || !CONFIG_GET(flag/llm_enabled))
+		say_line(fallback, towards)
+		return
+	if(pending_line && cue == pending_cue)
+		cue = null
+	pending_line = fallback
+	pending_since = world.time
+	pending_target = WEAKREF(towards)
+	pending_cue = text
+	cue = cue ? "[cue] [text]" : text
+	urgent_until = world.time + LLM_NPC_URGENT_TIME
+	poke(1)
+	addtimer(CALLBACK(src, PROC_REF(say_pending), pending_since), LLM_NPC_URGE_WAIT)
+
+/datum/component/llm_npc/proc/drop_pending()
+	pending_line = null
+	if(cue && cue == pending_cue)
+		cue = null
+		if(read_mark >= length(memory))
+			unanswered = FALSE
+	pending_cue = null
+
+/datum/component/llm_npc/proc/say_pending(since)
+	if(!pending_line || pending_since != since)
+		return
+	var/line = pending_line
+	var/atom/towards = pending_target?.resolve()
+	drop_pending()
+	if(can_act())
+		say_line(line, towards)
+
+/datum/component/llm_npc/proc/say_line(line, atom/towards)
+	var/mob/living/npc = parent
+	if(!line)
+		return
+	if(towards)
+		npc.face_atom(towards)
+	fresh_line(clean_line(line))
+	INVOKE_ASYNC(npc, TYPE_PROC_REF(/atom/movable, say), line)
+	remember("[npc.name]: [line]", own = TRUE)
+
+/datum/component/llm_npc/proc/holster_gun()
+	var/mob/living/npc = parent
+	var/obj/item/gun/gun = drawn_gun?.resolve()
+	if(!gun || !npc.is_in_hands(gun))
+		drawn_gun = null
+		return
+	if(acting || current_step?["do"] == "shoot" || world.time - max(last_shot, last_hostility) < LLM_NPC_HOLSTER_AFTER)
+		return
+	for(var/list/step in plan)
+		if(step["do"] == "shoot" || step["reload"])
+			return
+	if(!gun.equip_to_best_slot(npc))
+		return
+	drawn_gun = null
+	log_llm("[npc]: put [gun] away")
 
 /datum/component/llm_npc/proc/headset_channels()
 	var/mob/living/npc = parent
@@ -1212,7 +1314,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	if(!succeeded)
 		fail_step()
 		return
-	var/done = !step["quiet"] && describe_done(step["do"], target_ref?.resolve(), item_ref?.resolve())
+	var/requeued = step["requeued"]
+	step["requeued"] = FALSE
+	var/done = !step["quiet"] && !requeued && describe_done(step["do"], target_ref?.resolve(), item_ref?.resolve())
 	if(done)
 		remember("(you [done])", own = TRUE)
 	current_step = null
@@ -1262,6 +1366,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 					return FALSE
 				return npc.put_in_active_hand(target)
 			npc.ClickOn(target)
+			if(isgun(target) && npc.is_in_hands(target))
+				drawn_gun = WEAKREF(target)
+				last_shot = world.time
 			return !!npc.is_in_hands(target)
 		if("drop")
 			item = item || npc.get_active_hand()
@@ -1279,6 +1386,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			item = item || npc.get_active_hand()
 			if(!item || !hold_in_active_hand(item))
 				return FALSE
+			if(istable(target) && npc.Adjacent(target) && npc.a_intent != INTENT_HARM)
+				return place_on_table(item, target)
 			npc.ClickOn(target)
 			return TRUE
 		if("use")
@@ -1307,10 +1416,14 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return ismovable(target) && npc.start_pulling(target)
 		if("point")
 			return npc.run_pointed(target)
-		if("hit")
-			return strike(target, INTENT_HARM, item)
-		if("shove")
-			return strike(target, INTENT_DISARM)
+		if("hit", "shove")
+			if(isliving(target) && !npc.Adjacent(target) && !current_step["chased"] && get_dist(npc, target) <= LLM_NPC_SCAN_RANGE)
+				current_step["chased"] = TRUE
+				current_step["requeued"] = TRUE
+				plan.Insert(1, list(current_step))
+				return TRUE
+			own_violence_until = world.time + LLM_NPC_OWN_ECHO
+			return action == "hit" ? strike(target, INTENT_HARM, item) : strike(target, INTENT_DISARM)
 		if("resist")
 			if(npc.pulledby || npc.buckled)
 				npc.execute_resist()
@@ -1474,12 +1587,17 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	if(other_hand && !other_hand.equip_to_best_slot(npc))
 		npc.drop_item_ground(other_hand)
 	npc.face_atom(victim)
+	drawn_gun = WEAKREF(gun)
+	last_shot = world.time
+	own_violence_until = world.time + LLM_NPC_OWN_ECHO
 	gun.fast_fire(victim, npc)
 	current_step["shots"]++
 	if(victim.stat == CONSCIOUS && victim.body_position != LYING_DOWN && current_step["shots"] < LLM_NPC_MAX_SHOTS)
 		plan.Insert(1, list(current_step))
 		return TRUE
 	var/downed = victim.stat != CONSCIOUS || victim.body_position == LYING_DOWN
+	if(downed)
+		downed_by_me[victim.UID()] = world.time
 	remember("(you shot at [victim.name][downed ? ", they fell" : ", they are still standing"])", own = TRUE)
 	log_llm("[npc]: shot at [victim] ([victim.ckey]), [downed ? "down" : "still standing"]")
 	return TRUE
@@ -1513,6 +1631,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 /datum/component/llm_npc/process(seconds_per_tick)
 	if(can_act())
 		check_surroundings()
+		holster_gun()
 	if(!can_act() || acting || current_step || length(plan) || walk_loop || leader_ref)
 		return
 	if(!COOLDOWN_FINISHED(src, idle_cooldown) || world.time - last_activity < LLM_NPC_IDLE_AFTER)
@@ -1692,8 +1811,14 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/datum/weakref/item_ref = step["item"]
 	var/atom/thing = target_ref?.resolve() || item_ref?.resolve()
 	var/failure = "you failed to [step["do"]][step["place"] ? " to the [step["place"]]" : (thing ? " [thing.declent_ru(NOMINATIVE)]" : "")]: [reason]"
-	remember("([failure])")
 	log_llm("[parent]: [failure]")
+	if(step["guard"])
+		if(!COOLDOWN_FINISHED(src, guard_fail_cooldown))
+			if(length(plan))
+				addtimer(CALLBACK(src, PROC_REF(next_step)), LLM_NPC_STEP_DELAY)
+			return
+		COOLDOWN_START(src, guard_fail_cooldown, LLM_NPC_GUARD_FAIL_COOLDOWN)
+	remember("([failure])")
 	if(length(plan))
 		addtimer(CALLBACK(src, PROC_REF(next_step)), LLM_NPC_STEP_DELAY)
 	else
@@ -1928,3 +2053,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_MAX_PRESSURE
 #undef LLM_NPC_MIN_OXYGEN
 #undef LLM_NPC_HURT_HEALTH
+#undef LLM_NPC_OWN_ECHO
+#undef LLM_NPC_HOLSTER_AFTER
+#undef LLM_NPC_URGE_WAIT
+#undef LLM_NPC_GUARD_FAIL_COOLDOWN
