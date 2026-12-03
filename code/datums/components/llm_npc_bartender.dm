@@ -40,6 +40,7 @@
 	var/list/seen_visitors = list()
 	var/recipe_info
 	var/recipe_until = 0
+	var/last_request = 0
 	COOLDOWN_DECLARE(chore_cooldown)
 	COOLDOWN_DECLARE(greet_cooldown)
 
@@ -93,9 +94,16 @@
 	for(var/turf/staff_turf as anything in staff_turfs)
 		for(var/direction in GLOB.cardinal)
 			var/turf/next = get_step(staff_turf, direction)
-			if(next && !staff_turfs[next] && locate(/obj/structure/table) in next)
+			if(next && !staff_turfs[next] && (locate(/obj/structure/table) in next) && faces_hall(next))
 				counter_turfs[next] = TRUE
 	log_llm("[npc]: [guard_bar ? "guarding" : "working at"] [length(staff_turfs)] turfs behind the counter of [home_area]")
+
+/datum/component/llm_npc/bartender/proc/faces_hall(turf/table_turf)
+	for(var/direction in GLOB.cardinal)
+		var/turf/side = get_step(table_turf, direction)
+		if(isfloorturf(side) && !staff_turfs[side] && get_area(side) == home_area && staff_passable(side))
+			return TRUE
+	return FALSE
 
 /datum/component/llm_npc/bartender/build_places()
 	if(!length(staff_turfs))
@@ -179,7 +187,7 @@
 You are the bartender of this bar: stay in it, serve customers and keep it tidy. Talk about drinks, recommend some and tell what they are made of; you know the recipes of every drink on your menu.
 Customers name drinks loosely, in any case and language: «молока» is Молоко, «отвертку» is the Отвёртка cocktail, not a tool. Pick the matching drink from your menu; every menu drink is served as it is, even a plain one like milk or juice.
 When asked to come back to the bar or behind the counter, go target=counter; the storeroom behind your counter is the backroom, the customers' side is the hall.
-mix target=drink id from the menu item=person count=glasses amount=units: make the drink and put it on the counter in front of that person, they take it themselves. Leave item empty to keep the drink in your hand. count is how many glasses («3 отвертки» is count=3), one mix makes them all. amount is optional and means units in each glass, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it only when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). When the customer is not here (they ordered over the radio), put their name in item, never the id of someone else: the drinks wait for them on the counter. To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
+mix target=drink id from the menu item=person count=glasses amount=units: make the drink and put it on the counter in front of that person, they take it themselves. To move a ready drink in front of someone, use give target=person item=glass; never put a glass on a person, that makes them drink it. Tables marked "back table" are behind you, customers cannot reach them. Leave item empty to keep the drink in your hand. count is how many glasses («3 отвертки» is count=3), one mix makes them all. amount is optional and means units in each glass, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it only when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). When the customer is not here (they ordered over the radio), put their name in item, never the id of someone else: the drinks wait for them on the counter. To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
 recipe target=drink name or menu id: recall what a drink is made of and whether you can make it here; you see the answer on your next turn. Use it when asked about a drink that is not on your menu.
 Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
@@ -240,9 +248,12 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		step_feedback = TRUE
 		explain_recipe(raw_step["target"] || raw_step["item"])
 		return list()
-	if(raw_step["do"] == "give")
+	if(raw_step["do"] in list("give", "put", "use"))
+		var/mob/living/npc = parent
 		var/atom/receiver = find_atom(raw_step["target"])
 		var/obj/item/drink = find_atom(raw_step["item"])
+		if(!drink && raw_step["do"] != "give")
+			drink = npc.get_active_hand()
 		if(isliving(receiver) && receiver != parent && istype(drink, /obj/item/reagent_containers/cup))
 			return list(list("do" = "serve", "target" = WEAKREF(receiver), "item" = WEAKREF(drink)))
 		return ..()
@@ -307,9 +318,15 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	for(var/drink in portions)
 		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
 		names += portions[drink] == BARTENDER_DRINK_VOLUME ? reagent.name : "[portions[drink]]u [reagent.name]"
+	var/drink_name = names.Join(" + ")
+	for(var/list/order as anything in orders)
+		if(order["drink"] == drink_name && order["who"] == (customer_name || "yourself") && order["since"] > last_request)
+			step_feedback = TRUE
+			log_llm("[parent]: already making [drink_name] for [order["who"]], skipping the repeated mix")
+			return list()
 	var/list/all_steps = list()
 	for(var/i in 1 to count)
-		var/list/order = list("drink" = names.Join(" + "), "who" = customer_name || "yourself", "since" = world.time, "channel" = reply_channel, "flexible" = flexible)
+		var/list/order = list("drink" = drink_name, "who" = customer_name || "yourself", "since" = world.time, "channel" = reply_channel, "flexible" = flexible)
 		if(customer)
 			order["customer"] = WEAKREF(customer)
 		var/list/steps = plan_drink(portions, i == 1 ? drink_id : null, TRUE, order)
@@ -406,12 +423,37 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 /datum/component/llm_npc/bartender/proc/counter_for(mob/living/customer)
 	var/mob/living/npc = parent
 	var/obj/structure/table/best
+	var/best_score
 	for(var/obj/structure/table/table in range(1, customer))
 		if(table.flipped)
 			continue
-		if(!best || get_dist(npc, table) < get_dist(npc, best))
+		var/score = get_dist(npc, table)
+		if(!(get_dir(customer, table) in GLOB.cardinal))
+			score += 10
+		if(length(counter_turfs) && !counter_turfs[table.loc])
+			score += 5
+		if(!best || score < best_score)
 			best = table
+			best_score = score
 	return best
+
+/datum/component/llm_npc/bartender/object_note(obj/thing)
+	if(!istype(thing, /obj/structure/table))
+		return
+	var/turf/spot = get_turf(thing)
+	if(counter_turfs[spot])
+		var/list/in_front = list()
+		for(var/mob/living/carbon/human/someone in range(1, spot))
+			if(someone != parent && !staff_turfs[get_turf(someone)] && (get_dir(spot, someone) in GLOB.cardinal))
+				in_front += id_of(someone) || someone.name
+		return length(in_front) ? "bar counter in front of [in_front.Join(", ")]" : "bar counter"
+	for(var/direction in GLOB.cardinal)
+		if(staff_turfs[get_step(spot, direction)])
+			return "back table behind your counter"
+
+/datum/component/llm_npc/bartender/heard_request(message, to_me)
+	if(to_me)
+		last_request = world.time
 
 /datum/component/llm_npc/bartender/do_step(action, atom/target, obj/item/item)
 	switch(action)

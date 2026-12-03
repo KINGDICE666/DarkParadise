@@ -788,7 +788,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			state = closet.opened ? "open, " : "closed, "
 		else if(is_door(thing))
 			state = thing.density ? "closed, " : "open, "
-		lines += "[list_atom(thing, "o")] ([state][describe_distance(thing)])"
+		var/note = object_note(thing)
+		lines += "[list_atom(thing, "o")] ([state][note ? "[note], " : ""][describe_distance(thing)])"
 	situation += "Objects around: [length(lines) ? lines.Join(", ") : "none"]."
 
 	var/atom/inspected = inspected_ref?.resolve()
@@ -869,6 +870,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		details += "very drunk"
 	else if(drunk >= LLM_NPC_TIPSY)
 		details += "tipsy"
+
+/datum/component/llm_npc/proc/object_note(obj/thing)
+	return
 
 /datum/component/llm_npc/proc/list_atom(atom/thing, prefix)
 	if(!thing)
