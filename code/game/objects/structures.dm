@@ -22,7 +22,7 @@
 		armor = list(MELEE = 0, BULLET = 0, LASER = 0, ENERGY = 0, BOMB = 0, BIO = 0, FIRE = 50, ACID = 50)
 
 	. = ..()
-	if((mapload || istype(src, /obj/structure/flora) || istype(src, /obj/structure/spawner/lavaland) || istype(src, /obj/structure/nest/lavaland)) && istype(get_area(src), /area/lavaland))
+	if(mapload && istype(get_area(src), /area/lavaland))
 		ADD_TRAIT(src, TRAIT_ACID_RAIN_PROTECTED, ACID_RAIN_NATIVE_STRUCTURE)
 
 	if(creates_cover && isturf(loc))

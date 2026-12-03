@@ -3277,7 +3277,7 @@
 					"Volcanic Thunderstorm" = /datum/weather/lavaland/impacts/thunderstorm,
 					"Magnetic Storm" = /datum/weather/lavaland/magnetic_storm,
 				)
-				var/selection = tgui_input_list(usr, "Choose which weather to start on Lavaland.", "Lavaland Weather", lavaland_weather_choices, force_tgui = TRUE)
+				var/selection = tgui_input_list(usr, "Choose which weather to start on Lavaland.", "Lavaland Weather", lavaland_weather_choices)
 				if(!selection || !check_rights(R_SERVER | R_EVENT))
 					return
 				if(!SSweather.lavaland_weather_enabled)

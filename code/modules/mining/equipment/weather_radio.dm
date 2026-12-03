@@ -14,7 +14,6 @@
 	light_range = 1.6
 	/// Currently displayed warning level
 	var/warning_level = WEATHER_ALERT_CLEAR
-	/// Type path of the weather the radio is reporting.
 	var/datum/weather/reported_weather_type
 	/// Whether the incoming weather is actually going to harm you
 	var/is_weather_dangerous = TRUE

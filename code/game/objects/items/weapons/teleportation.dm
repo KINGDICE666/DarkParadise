@@ -72,7 +72,6 @@
 	make_inactive(severity)
 	return ..()
 
-/// The storm damages the electronics even though the casing is normally indestructible.
 /obj/item/hand_tele/proc/magnetic_storm_damage(mob/holder)
 	var/integrity = get_integrity()
 	var/remaining_integrity = integrity - max_integrity / 10

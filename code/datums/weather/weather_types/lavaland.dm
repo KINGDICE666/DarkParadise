@@ -1,3 +1,5 @@
+#define LAVALAND_SHELTER_MAX_ROOM_SIZE 300
+
 /datum/weather/lavaland
 	area_type = /area/lavaland/surface/outdoors
 	target_trait = ZTRAIT_ASHSTORM
@@ -5,7 +7,6 @@
 	telegraph_duration = 20 SECONDS
 	end_duration = 5 SECONDS
 
-/// Mapped interiors, closed containers, and player-built airtight rooms provide shelter.
 /proc/lavaland_weather_sheltered(atom/occupant, list/shelter_cache)
 	var/turf/ground = get_turf(occupant)
 	var/area/place = get_area(ground)
@@ -24,7 +25,6 @@
 				return TRUE
 		container = container.loc
 
-	// Limit the search on the open wastes to the same room size as the blueprints.
 	if(ground.blocks_air)
 		return FALSE
 	if(!isnull(shelter_cache?[ground]))
@@ -34,7 +34,7 @@
 	var/sheltered = TRUE
 	for(var/index = 1; index <= length(room); index++)
 		var/turf/tile = room[index]
-		if(length(room) > 300 || is_space_or_openspace(tile) || istype(tile, /turf/simulated/floor/chasm) || istype(tile, /turf/simulated/floor/lava))
+		if(length(room) > LAVALAND_SHELTER_MAX_ROOM_SIZE || is_space_or_openspace(tile) || ischasm(tile) || islava(tile))
 			sheltered = FALSE
 			break
 		if(!isnull(shelter_cache?[tile]))
@@ -85,7 +85,6 @@
 	target.apply_damage(4, BURN, BODY_ZONE_CHEST)
 
 /datum/weather/lavaland/acid_rain/fire()
-	// Sweep the map over several subsystem ticks, including constructions made mid-storm.
 	var/last_row = min(world.maxy, next_corrosion_row + CEILING(world.maxy / 10, 1) - 1)
 	for(var/z_level in impacted_z_levels)
 		for(var/turf/ground as anything in block(locate(1, next_corrosion_row, z_level), locate(world.maxx, last_row, z_level)))
@@ -104,21 +103,24 @@
 	for(var/obj/fixture in ground)
 		if(!lavaland_acid_rain_can_corrode(fixture))
 			continue
-		// Windows and doors seal rooms, but their outer faces are still exposed.
-		if(!is_window(fixture) && !istype(fixture, /obj/machinery/door))
+		if(!is_window(fixture) && !is_door(fixture))
 			if(isnull(sheltered))
 				sheltered = lavaland_weather_sheltered(ground)
 			if(sheltered)
 				continue
 		fixture.take_damage(20, BURN, ACID, FALSE)
 
-/// Eligibility for corrosion and for a protective plastic coating.
 /proc/lavaland_acid_rain_can_corrode(atom/target)
-	if(HAS_TRAIT(target, TRAIT_ACID_RAIN_PROTECTED))
+	var/static/list/native_structures = typecacheof(list(
+		/obj/structure/flora,
+		/obj/structure/nest/lavaland,
+		/obj/structure/spawner/lavaland,
+	))
+	if(HAS_TRAIT(target, TRAIT_ACID_RAIN_PROTECTED) || is_type_in_typecache(target, native_structures))
 		return FALSE
-	if(istype(target, /turf/simulated/wall))
+	if(iswallturf(target))
 		return !istype(target, /turf/simulated/wall/indestructible)
-	if(!isstructure(target) && !istype(target, /obj/machinery/door))
+	if(!isstructure(target) && !is_door(target))
 		return FALSE
 	var/obj/fixture = target
 	return !HAS_TRAIT(fixture, TRAIT_UNDERFLOOR) && !(fixture.resistance_flags & (ACID_PROOF | UNACIDABLE | INDESTRUCTIBLE))
@@ -137,7 +139,6 @@
 	if(stage != STARTUP_STAGE)
 		return
 
-	// Sample open terrain across the entire affected level, even without players.
 	var/list/targets_by_z = list()
 	for(var/z_level in impacted_z_levels)
 		var/list/targets = list()
@@ -159,7 +160,6 @@
 	launch_impacts()
 
 /datum/weather/lavaland/impacts/proc/launch_impacts()
-	// Bound the queue if timers fall behind, and reuse shelter checks within this wave.
 	var/pending_limit = impacts_per_wave * 4 * length(impacted_z_levels)
 	var/list/shelter_cache = list()
 	for(var/z_level in impacted_z_levels)
@@ -186,7 +186,7 @@
 	return is_open_impact_turf(ground) && (ground.loc in impacted_areas) && (ground.z in impacted_z_levels) && !lavaland_weather_sheltered(ground, shelter_cache)
 
 /datum/weather/lavaland/impacts/proc/is_open_impact_turf(turf/ground)
-	return ground && !ground.density && !is_space_or_openspace(ground) && !istype(ground, /turf/simulated/floor/lava) && !istype(ground, /turf/simulated/floor/chasm)
+	return ground && !ground.density && !is_space_or_openspace(ground) && !islava(ground) && !ischasm(ground)
 
 /datum/weather/lavaland/impacts/proc/impact(turf/ground)
 	return
@@ -259,13 +259,11 @@
 		struck_bodypart.fracture()
 
 /datum/weather/lavaland/impacts/eruption/proc/place_fallen_rock(turf/ground)
-	// Keep existing flooring, structures, and items clear of the new diggable tile.
 	if(!istype(ground, /turf/simulated/floor/plating/asteroid/basalt))
 		return
 	for(var/atom/movable/obstacle in ground)
 		if(obstacle.density || isliving(obstacle) || isstructure(obstacle) || ismachinery(obstacle) || isitem(obstacle))
 			return
-	// Most falls leave plain basalt. Richer deposits stay rare at the higher rockfall rate.
 	var/static/list/deposit_weights = list(
 		/turf/simulated/mineral/volcanic/lava_land_surface = 880,
 		/turf/simulated/mineral/iron/volcanic = 28,
@@ -284,7 +282,6 @@
 	)
 	var/turf/simulated/mineral/deposit = pickweight(deposit_weights)
 	var/original_floor = ground.type
-	// Only gibtonite and magmite need their native turf behavior. Other veins must not spread.
 	var/rock_type = /turf/simulated/mineral/volcanic/lava_land_surface
 	if(ispath(deposit, /turf/simulated/mineral/gibtonite) || ispath(deposit, /turf/simulated/mineral/magmite))
 		rock_type = deposit
@@ -323,11 +320,11 @@
 	var/obj/effect/falling_rock
 	var/impact_timer
 
-/obj/effect/lavaland_impact_warning/Initialize(mapload, datum/weather/lavaland/impacts/active_storm)
+/obj/effect/lavaland_impact_warning/Initialize(mapload, datum/weather/lavaland/impacts/storm)
 	. = ..()
-	if(!active_storm)
+	if(!storm)
 		return INITIALIZE_HINT_QDEL
-	storm = active_storm
+	src.storm = storm
 	storm.pending_impacts += src
 	name = storm.impact_warning_name
 	var/impact_delay = storm.impact_warning_time + rand(0, 0.9 SECONDS)
@@ -391,3 +388,5 @@
 			continue
 		for(var/obj/item/hand_tele/teleporter as anything in teleporters)
 			teleporter.magnetic_storm_damage(target)
+
+#undef LAVALAND_SHELTER_MAX_ROOM_SIZE

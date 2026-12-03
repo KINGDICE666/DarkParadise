@@ -13,15 +13,11 @@ SUBSYSTEM_DEF(weather)
 	var/list/next_hit_by_zlevel = list() //Used by barometers to know when the next storm is coming
 	var/lavaland_weather_enabled = TRUE
 	var/list/lavaland_weather_weights = list()
-	/// Reserved while area generation can yield, before the storm is visible.
 	var/datum/weather/pending_lavaland_weather
 	var/datum/weather/active_lavaland_weather
-	/// An admin's replacement waits for the current weather to finish winding down.
 	var/datum/weather/queued_lavaland_weather
 	var/list/queued_lavaland_z_levels
-	/// Type path chosen when the previous weather ends, so the radio can name the forecast.
 	var/datum/weather/next_lavaland_weather
-	/// The automatic event is scheduled separately from the earliest manual start.
 	var/lavaland_weather_forecast_at = 0
 	var/lavaland_weather_available_at = 0
 
@@ -60,7 +56,6 @@ SUBSYSTEM_DEF(weather)
 	if(length(lavaland_weather_weights) && world.time >= lavaland_weather_forecast_at && can_start_lavaland_weather())
 		var/weather_to_start = next_lavaland_weather || pickweight(lavaland_weather_weights)
 		if(!run_weather(weather_to_start) && can_start_lavaland_weather())
-			// A Lavaland level without matching areas should be retried at a lower rate.
 			next_lavaland_weather = null
 			lavaland_weather_forecast_at = world.time + 1 MINUTES
 

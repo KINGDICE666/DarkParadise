@@ -9,9 +9,8 @@
  * * items - The options that can be chosen by the user, each string is assigned a button on the UI.
  * * default - If an option is already preselected on the UI. Current values, etc.
  * * timeout - The timeout of the input box, after which the menu will close and qdel itself. Set to zero for no timeout.
- * * force_tgui - Open the TGUI picker even when the client normally prefers native input.
  */
-/proc/tgui_input_list(mob/user, message, title = "Select", list/items, default, timeout = 0, ui_state = GLOB.always_state, force_tgui = FALSE)
+/proc/tgui_input_list(mob/user, message, title = "Select", list/items, default, timeout = 0, ui_state = GLOB.always_state)
 	if(!user)
 		user = usr
 
@@ -32,7 +31,7 @@
 		return
 
 	/// Client does NOT have tgui_input on: Returns regular input
-	if(!force_tgui && (user.client?.prefs?.toggles2 & PREFTOGGLE_2_DISABLE_TGUI_INPUT))
+	if(user.client?.prefs?.toggles2 & PREFTOGGLE_2_DISABLE_TGUI_INPUT)
 		return input(user, message, title, default) as null|anything in items
 
 	var/datum/tgui_list_input/input = new(user, message, title, items, default, timeout, ui_state)

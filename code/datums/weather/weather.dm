@@ -55,9 +55,7 @@
 
 	var/barometer_predictable = FALSE
 	var/next_hit_time = 0 //For barometers to know when the next storm will hit
-	/// Spoken by mining weather radios ahead of this weather.
 	var/mining_radio_forecast
-	/// Spoken by mining weather radios when this weather is active.
 	var/mining_radio_warning
 	/// Has special firing
 	var/self_fire = FALSE
