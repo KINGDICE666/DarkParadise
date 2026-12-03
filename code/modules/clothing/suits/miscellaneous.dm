@@ -1249,20 +1249,14 @@
 	body_parts_covered = HEAD|UPPER_TORSO|LOWER_TORSO|ARMS|LEGS|HANDS|FEET
 	flags_inv = HIDEJUMPSUIT|HIDESHOES|HIDEGLOVES
 	allowed = list()
+	alternate_worn_layer = OVER_MASK_LAYER
 
-/obj/item/clothing/suit/mascot/build_worn_icon(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
-	if(isinhands || default_layer != SUIT_LAYER)
-		return ..()
-	default_layer = (HEAD_LAYER + OVER_MASK_LAYER) / 2
-	return ..(default_layer, default_icon_file, isinhands, override_state, override_file, use_item_state)
-
-/obj/item/clothing/suit/patrick_mascot
-	parent_type = /obj/item/clothing/suit/mascot
+/obj/item/clothing/suit/mascot/patrick
 	name = "patrick mascot costume"
 	desc = "Ростовой костюм Патрика, розовой морской звезды в зелёных шортах."
 	icon_state = "patrick_mascot"
 
-/obj/item/clothing/suit/patrick_mascot/get_ru_names()
+/obj/item/clothing/suit/mascot/patrick/get_ru_names()
 	return alist(
 		NOMINATIVE = "ростовой костюм Патрика",
 		GENITIVE = "ростового костюма Патрика",
@@ -1272,13 +1266,12 @@
 		PREPOSITIONAL = "ростовом костюме Патрика",
 	)
 
-/obj/item/clothing/suit/spongebob_mascot
-	parent_type = /obj/item/clothing/suit/mascot
+/obj/item/clothing/suit/mascot/spongebob
 	name = "spongebob mascot costume"
 	desc = "Ростовой костюм Губки Боба с большой квадратной головой и чёрными ботинками."
 	icon_state = "spongebob_mascot"
 
-/obj/item/clothing/suit/spongebob_mascot/get_ru_names()
+/obj/item/clothing/suit/mascot/spongebob/get_ru_names()
 	return alist(
 		NOMINATIVE = "ростовой костюм Губки Боба",
 		GENITIVE = "ростового костюма Губки Боба",

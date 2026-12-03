@@ -647,15 +647,13 @@
 /datum/gear/donor/patrick_mascot
 	donator_tier = DONATOR_TIER_IV
 	index_name = "patrick mascot costume"
-	display_name = "Ростовой костюм Патрика"
-	path = /obj/item/clothing/suit/patrick_mascot
+	path = /obj/item/clothing/suit/mascot/patrick
 	slot = ITEM_SLOT_CLOTH_OUTER
 
 /datum/gear/donor/spongebob_mascot
 	donator_tier = DONATOR_TIER_IV
 	index_name = "spongebob mascot costume"
-	display_name = "Ростовой костюм Губки Боба"
-	path = /obj/item/clothing/suit/spongebob_mascot
+	path = /obj/item/clothing/suit/mascot/spongebob
 	slot = ITEM_SLOT_CLOTH_OUTER
 
 /datum/gear/donor/meta_banhammer

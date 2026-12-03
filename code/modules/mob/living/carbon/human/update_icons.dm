@@ -1406,7 +1406,7 @@ use_item_state: SS1984 legacy var, used to fix fact, that item_state randomly us
 		if(src == human_wearer.w_uniform || src == human_wearer.wear_suit)
 			fitted_icon = human_wearer.fill_missing_hand_gaps(fitted_icon || file2use, fitted_icon ? "" : t_state) || fitted_icon
 	//Find a valid layer from variables+arguments
-	var/layer2use = default_layer
+	var/layer2use = alternate_worn_layer || default_layer
 
 	var/mutable_appearance/draw_target // MA of the item itself, not the final result
 
