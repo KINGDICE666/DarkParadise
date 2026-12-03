@@ -121,20 +121,16 @@
 /datum/reagent/slimejelly/reaction_mob(mob/living/M, method=REAGENT_TOUCH, volume)
 	if(data && data["diseases"])
 		for(var/datum/disease/virus/V in data["diseases"])
-
-			if(V.spread_flags < BLOOD)
-				continue
-
 			if(method == REAGENT_TOUCH)
-				V.Contract(M, need_protection_check = TRUE, act_type = CONTACT)
+				V.Contract(M, act_type = BLOOD, need_protection_check = TRUE, act_type = CONTACT)
 			else
-				V.Contract(M, need_protection_check = FALSE)
+				V.Contract(M, act_type = BLOOD, need_protection_check = FALSE)
 
 	if(method == REAGENT_INGEST && iscarbon(M))
 		var/mob/living/carbon/C = M
-		if(C.get_blood_id() == id && !HAS_TRAIT(C, TRAIT_NO_BLOOD_RESTORE))
+		if(C.get_blood_type() == type && !HAS_TRAIT(C, TRAIT_NO_BLOOD_RESTORE))
 			C.setBlood(min(C.blood_volume + round(volume, 0.1), C.max_blood))
-			C.reagents.del_reagent(id)
+			C.reagents.del_reagent(type)
 
 /datum/reagent/slimejelly/reaction_turf(turf/T, volume, color)
 	if(volume >= 3 && !isspaceturf(T) && !locate(/obj/effect/decal/cleanable/blood/slime) in T)
@@ -223,6 +219,38 @@
 	update_flags |= M.adjustToxLoss(0.5, FALSE)
 	return ..() | update_flags
 
+#define RADIOACTIVE_HEAL -3
+/// Такая сильная лужа излучает, пока её не уберут
+#define RAD_MINIMUM_SPILL_FOR_GOO 15
+
+/// Действие радиоактивного реагента в теле: лечит тех, кто питается радиацией, остальных облучает.
+/datum/reagent/proc/radioactive_life(mob/living/affected_mob, rad_power)
+	if(!HAS_TRAIT(affected_mob, TRAIT_RAD_HEAL))
+		affected_mob.adjust_radiation_dose(rad_power * rad_power * REM)
+		return STATUS_UPDATE_NONE
+
+	. = STATUS_UPDATE_NONE
+	. |= affected_mob.adjustBruteLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
+	. |= affected_mob.adjustFireLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
+
+/// Лужа радиоактивного реагента: светится, даёт импульс, а если её много, излучает, пока не уберут.
+/datum/reagent/proc/radioactive_spill(turf/reaction_turf, volume, rad_power)
+	if(isspaceturf(reaction_turf))
+		return
+
+	var/rads = min(volume * rad_power, RAD_PULSE_SPILL_MAXIMUM)
+	if(rads >= RAD_MINIMUM_SPILL_FOR_GOO)
+		if(!(locate(/obj/effect/decal/cleanable/greenglow/radioactive) in reaction_turf))
+			new /obj/effect/decal/cleanable/greenglow/radioactive(reaction_turf)
+	else if(!(locate(/obj/effect/decal/cleanable/greenglow) in reaction_turf))
+		new /obj/effect/decal/cleanable/greenglow(reaction_turf)
+
+	radiation_pulse(reaction_turf, rads)
+
+/datum/reagent/proc/radioactive_item_spill(obj/target, volume, rad_power)
+	if(isitem(target))
+		SSradiation.contaminate(target, volume * rad_power * 5)
+
 /datum/reagent/radium
 	name = "Радий"
 	id = "radium"
@@ -234,33 +262,19 @@
 	/// How radioactive is this reagent
 	var/rad_power = 2
 
-#define RADIOACTIVE_HEAL -3
-
 /datum/reagent/radium/on_mob_life(mob/living/affected_mob)
-	var/update_flags = STATUS_UPDATE_NONE
-	if(HAS_TRAIT(affected_mob, TRAIT_RAD_HEAL))
-		update_flags |= affected_mob.adjustBruteLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
-		update_flags |= affected_mob.adjustFireLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
-		return ..() | update_flags
-	if(!HAS_TRAIT(affected_mob, TRAIT_IRRADIATED) && SSradiation.can_irradiate_basic(affected_mob))
-		var/chance = min(volume / (20 - rad_power * 5), rad_power)
-		if(prob(chance))
-			affected_mob.AddComponent(/datum/component/irradiated)
-	update_flags |= affected_mob.adjustToxLoss(1 * REM, updating_health = FALSE)
-	return ..() | update_flags
+	return ..() | radioactive_life(affected_mob, rad_power)
+
+/datum/reagent/radium/reaction_mob(mob/living/M, method = REAGENT_TOUCH, volume, show_message = TRUE)
+	. = ..()
+	if(method == REAGENT_TOUCH)
+		M.adjust_surface_contamination(volume * rad_power)
+
+/datum/reagent/radium/reaction_obj(obj/O, volume)
+	radioactive_item_spill(O, volume, rad_power)
 
 /datum/reagent/radium/reaction_turf(turf/reaction_turf, volume)
-	if(!SSradiation.can_irradiate_basic(reaction_turf))
-		return
-
-	if(!isspaceturf(reaction_turf))
-		new /obj/effect/decal/cleanable/greenglow(reaction_turf)
-		radiation_pulse(
-			source = reaction_turf,
-			max_range = 0,
-			threshold = RAD_VERY_LIGHT_INSULATION,
-			chance = (min(volume * rad_power, CALCULATE_RAD_MAX_CHANCE(rad_power))),
-		)
+	radioactive_spill(reaction_turf, volume, rad_power)
 
 /datum/reagent/polonium
 	name = "Полоний"
@@ -276,30 +290,18 @@
 	var/rad_power = 3
 
 /datum/reagent/polonium/on_mob_life(mob/living/affected_mob)
-	var/update_flags = STATUS_UPDATE_NONE
-	if(HAS_TRAIT(affected_mob, TRAIT_RAD_HEAL))
-		update_flags |= affected_mob.adjustBruteLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
-		update_flags |= affected_mob.adjustFireLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
-		return ..() | update_flags
-	if(!HAS_TRAIT(affected_mob, TRAIT_IRRADIATED) && SSradiation.can_irradiate_basic(affected_mob))
-		var/chance = min(volume / (20 - rad_power * 5), rad_power)
-		if(prob(chance))
-			affected_mob.AddComponent(/datum/component/irradiated)
-	update_flags |= affected_mob.adjustToxLoss(1 * REM, updating_health = FALSE)
-	return ..() | update_flags
+	return ..() | radioactive_life(affected_mob, rad_power)
+
+/datum/reagent/polonium/reaction_mob(mob/living/M, method = REAGENT_TOUCH, volume, show_message = TRUE)
+	. = ..()
+	if(method == REAGENT_TOUCH)
+		M.adjust_surface_contamination(volume * rad_power)
+
+/datum/reagent/polonium/reaction_obj(obj/O, volume)
+	radioactive_item_spill(O, volume, rad_power)
 
 /datum/reagent/polonium/reaction_turf(turf/reaction_turf, volume)
-	if(!SSradiation.can_irradiate_basic(reaction_turf))
-		return
-
-	if(!isspaceturf(reaction_turf))
-		new /obj/effect/decal/cleanable/greenglow(reaction_turf)
-		radiation_pulse(
-			source = reaction_turf,
-			max_range = 0,
-			threshold = RAD_VERY_LIGHT_INSULATION,
-			chance = (min(volume * rad_power, CALCULATE_RAD_MAX_CHANCE(rad_power))),
-		)
+	radioactive_spill(reaction_turf, volume, rad_power)
 
 /datum/reagent/mutagen
 	name = "Нестабильный мутаген"
@@ -372,38 +374,25 @@
 	color = "#5E9964"
 	taste_mult = 0
 	taste_description = "атомной энергии"
-	/// How much tox damage to deal per tick
-	var/tox_damage = 0.5
 	/// How radioactive is this reagent
 	var/rad_power = 1
 
 /datum/reagent/uranium/on_mob_life(mob/living/affected_mob)
-	var/update_flags = STATUS_UPDATE_NONE
-	if(HAS_TRAIT(affected_mob, TRAIT_RAD_HEAL))
-		update_flags |= affected_mob.adjustBruteLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
-		update_flags |= affected_mob.adjustFireLoss(RADIOACTIVE_HEAL * REM, updating_health = FALSE)
-		return ..() | update_flags
-	if(!HAS_TRAIT(affected_mob, TRAIT_IRRADIATED) && SSradiation.can_irradiate_basic(affected_mob))
-		var/chance = min(volume / (20 - rad_power * 5), rad_power)
-		if(prob(chance))
-			affected_mob.AddComponent(/datum/component/irradiated)
-	update_flags |= affected_mob.adjustToxLoss(tox_damage * REM, updating_health = FALSE)
-	return ..() | update_flags
+	return ..() | radioactive_life(affected_mob, rad_power)
+
+/datum/reagent/uranium/reaction_mob(mob/living/M, method = REAGENT_TOUCH, volume, show_message = TRUE)
+	. = ..()
+	if(method == REAGENT_TOUCH)
+		M.adjust_surface_contamination(volume * rad_power)
+
+/datum/reagent/uranium/reaction_obj(obj/O, volume)
+	radioactive_item_spill(O, volume, rad_power)
 
 /datum/reagent/uranium/reaction_turf(turf/reaction_turf, volume)
-	if(!SSradiation.can_irradiate_basic(reaction_turf))
-		return
-
-	if(!isspaceturf(reaction_turf))
-		new /obj/effect/decal/cleanable/greenglow(reaction_turf)
-		radiation_pulse(
-			source = reaction_turf,
-			max_range = 0,
-			threshold = RAD_VERY_LIGHT_INSULATION,
-			chance = (min(volume * rad_power, CALCULATE_RAD_MAX_CHANCE(rad_power))),
-		)
+	radioactive_spill(reaction_turf, volume, rad_power)
 
 #undef RADIOACTIVE_HEAL
+#undef RAD_MINIMUM_SPILL_FOR_GOO
 
 /datum/reagent/lexorin
 	name = "Лексорин"
@@ -564,6 +553,13 @@
 
 	to_chat(H, span_warning("Синеватое кислотное вещество жжёт вашу кожу[volume < 5 ? ", но оно недостаточно концентрированное, чтобы нанести вам вред" : null]!"))
 
+/datum/reagent/acid/polyacid
+	name = "Политриновая кислота"
+	id = "pacid"
+	description = "Чрезвычайно коррозионная кислота, способная очень быстро растворять широкий спектр материалов."
+	color = "#8e18a9"
+	acidpwr = 30
+
 /datum/reagent/acetic_acid
 	name = "Уксусная кислота"
 	id = "acetic_acid"
@@ -703,7 +699,7 @@
 /datum/reagent/histamine/reaction_mob(mob/living/M, method=REAGENT_TOUCH, volume) //dumping histamine on someone is VERY mean.
 	if(iscarbon(M))
 		if(method == REAGENT_TOUCH)
-			M.reagents.add_reagent("histamine",10)
+			M.reagents.add_reagent(/datum/reagent/histamine, 10)
 		else
 			to_chat(M, span_danger("Вы чувствуете жжение в горле..."))
 			M.emote("drool")
@@ -782,7 +778,7 @@
 	var/update_flags = STATUS_UPDATE_NONE
 	update_flags |= M.adjustToxLoss(0.5, FALSE)
 	if(prob(10))
-		M.reagents.add_reagent("histamine",rand(5,15))
+		M.reagents.add_reagent(/datum/reagent/histamine, rand(5,15))
 	return ..() | update_flags
 
 /datum/reagent/acetaldehyde
@@ -813,7 +809,7 @@
 /datum/reagent/venom/on_mob_life(mob/living/M)
 	var/update_flags = STATUS_UPDATE_NONE
 	if(prob(25))
-		M.reagents.add_reagent("histamine",rand(5,10))
+		M.reagents.add_reagent(/datum/reagent/histamine, rand(5,10))
 	if(volume < 20)
 		update_flags |= M.adjustToxLoss(1, FALSE)
 		update_flags |= M.adjustBruteLoss(1, FALSE)
@@ -917,7 +913,7 @@
 		to_chat(M, span_danger("Вам щекотно, слишком щекотно!"))
 		update_flags |= M.adjustBruteLoss(2, FALSE)
 	if(prob(6))
-		M.reagents.add_reagent("histamine", rand(1,3))
+		M.reagents.add_reagent(/datum/reagent/histamine, rand(1,3))
 	if(prob(2))
 		to_chat(M, span_danger("ААААААА!!!"))
 		update_flags |= M.adjustBruteLoss(5, FALSE)
@@ -1534,3 +1530,38 @@
 			organ.internal_receive_damage(rand(5, 10))
 
 	return ..()
+
+// Terror Spider, Black, Deadly Venom
+/datum/reagent/terror_black_toxin
+	name = "Яд Вдовы Ужаса"
+	id = "terror_black_toxin"
+	description = "Невероятно токсичный яд, который впрыскивает Вдова Ужаса."
+	can_synth = FALSE
+	color = "#cc00ff"
+	metabolization_rate = 0.25 * REAGENTS_METABOLISM
+
+/datum/reagent/terror_black_toxin/on_mob_life(mob/living/M)
+	var/update_flags = STATUS_UPDATE_NONE
+	if(volume < 30)
+		// bitten once, die very slowly. Easy to survive a single bite - just go to medbay.
+		// total damage: 1/tick, human health 150 until crit, = 150 ticks, = 300 seconds = 5 minutes to get to medbay.
+		update_flags |= M.adjustToxLoss(1, FALSE)
+		M.EyeBlurry(6 SECONDS)
+	else if(volume < 60)
+		// bitten twice, die slowly. Get to medbay.
+		// total damage: 2/tick, human health 150 until crit, = 75 ticks, = 150 seconds = 2.5 minutes to get some medical treatment.
+		update_flags |= M.adjustToxLoss(2, FALSE)
+		M.EyeBlurry(6 SECONDS)
+	else if(volume < 90)
+		// bitten thrice, die quickly, severe muscle cramps make movement very difficult. Even calling for help probably won't save you.
+		// total damage: 4, human health 150 until crit, = 37.5 ticks, = 75s = 1m15s until death
+		update_flags |= M.adjustToxLoss(4, FALSE)
+		M.EyeBlurry(12 SECONDS)
+		M.Confused(12 SECONDS)
+	else
+		// bitten 4 or more times, whole body goes into shock/death
+		// total damage: 8, human health 150 until crit, = 18.75 ticks, = 37s until death
+		update_flags |= M.adjustToxLoss(8, FALSE)
+		M.EyeBlurry(12 SECONDS)
+		M.Paralyse(10 SECONDS)
+	return ..() | update_flags

@@ -242,9 +242,9 @@ ADMIN_VERB_ONLY_CONTEXT_MENU(bless, R_EVENT, "Bless", /mob/living)
 			to_chat(M,span_userdanger("You feel invigorated!"), confidential = TRUE)
 			logmsg = "a moderate heal."
 		if("Heal Over Time")
-			H.reagents.add_reagent("salglu_solution", 30)
-			H.reagents.add_reagent("salbutamol", 20)
-			H.reagents.add_reagent("spaceacillin", 20)
+			H.reagents.add_reagent(/datum/reagent/medicine/salglu_solution, 30)
+			H.reagents.add_reagent(/datum/reagent/medicine/salbutamol, 20)
+			H.reagents.add_reagent(/datum/reagent/medicine/spaceacillin, 20)
 			logmsg = "a heal over time."
 		if("Permanent Regeneration")
 			H.force_gene_block(GLOB.regenerateblock, TRUE)
@@ -526,7 +526,7 @@ ADMIN_VERB(admin_observe_target, R_ADMIN|R_MOD|R_MENTOR | R_VIEWRUNTIMES|R_DEBUG
 		to_chat(user, span_warning("[target] сейчас находится в лобби."))
 		return
 
-	if(!isobserver(user.mob) && !check_rights_client(R_MENTOR|R_VIEWRUNTIMES, FALSE, user))
+	if(!isobserver(user.mob) && check_rights_client(R_ADMIN | R_MOD | R_POSSESS, FALSE, user))
 		SSadmin_verbs.dynamic_invoke_verb(user, /datum/admin_verb/admin_ghost)
 
 	if(isobserver(user.mob))
@@ -539,7 +539,7 @@ ADMIN_VERB(admin_observe_target, R_ADMIN|R_MOD|R_MENTOR | R_VIEWRUNTIMES|R_DEBUG
 		to_chat(user, span_warning("[target] не имеет за собой игрока(Disconnected)."))
 		return
 
-	if(!isobserver(user.mob) && !check_rights_client(R_MENTOR, FALSE, user))
+	if(isobserver(user.mob) && check_rights_client(R_ADMIN | R_MOD | R_POSSESS, FALSE, user))
 		addtimer(CALLBACK(user.mob, TYPE_PROC_REF(/mob/dead/observer, do_observe), target), 10 DECISECONDS)
 
 ADMIN_VERB(free_job_slot, R_ADMIN, "Free Job Slot", "Frees a station job role.", ADMIN_CATEGORY_GAME)

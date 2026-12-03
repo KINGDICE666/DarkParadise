@@ -1184,6 +1184,19 @@ GLOBAL_LIST_EMPTY(hand_gap_filled_icons)
 
 	overlays_standing[INTORGAN_LAYER] = standing
 	apply_overlay(INTORGAN_LAYER)
+	update_hand_int_organs()
+
+/mob/living/carbon/human/proc/update_hand_int_organs()
+	remove_overlay(HAND_INTORGAN_LAYER)
+
+	var/list/standing = list()
+	for(var/obj/item/organ/internal/organ as anything in internal_organs)
+		var/extra_render = organ.extra_render()
+		if(extra_render)
+			standing += extra_render
+
+	overlays_standing[HAND_INTORGAN_LAYER] = standing
+	apply_overlay(HAND_INTORGAN_LAYER)
 
 /mob/living/carbon/human/handle_transform_change()
 	..()
@@ -1393,7 +1406,7 @@ use_item_state: SS1984 legacy var, used to fix fact, that item_state randomly us
 		if(src == human_wearer.w_uniform || src == human_wearer.wear_suit)
 			fitted_icon = human_wearer.fill_missing_hand_gaps(fitted_icon || file2use, fitted_icon ? "" : t_state) || fitted_icon
 	//Find a valid layer from variables+arguments
-	var/layer2use = default_layer
+	var/layer2use = alternate_worn_layer || default_layer
 
 	var/mutable_appearance/draw_target // MA of the item itself, not the final result
 
