@@ -1,14 +1,3 @@
-/datum/custom_outfit
-	var/list/draft_baseline
-	var/list/draft_history = list()
-	var/static/list/draft_fields = list(
-		"external_augmentations", "internal_augmentations", "arm_implants", "implant_changes",
-		"limb_changes", "organ_changes", "removed_organ_slots", "reagent_volumes", "id_card_data",
-		"body_dirty", "backpack_dirty", "belt_dirty", "dental_dirty", "belt_contents",
-		"nested_storage_contents", "mod_module_paths", "mod_active_modules", "mod_deployed_parts",
-		"mod_suit_active", "mod_configured_for", "inventory_moves",
-	)
-
 /datum/custom_outfit/proc/snapshot_draft()
 	. = list("outfit" = deep_copy_list(edited_outfit.get_json_data()))
 	for(var/field in draft_fields)

@@ -88,7 +88,7 @@
 	var/origin = source_species ? organ_species_label(initial(source_species.name)) : null
 	var/list/variants = origins[path]
 	if(!origin && length(variants))
-		origin = "Люди" in variants ? "Люди" : variants[1]
+		origin = ("Люди" in variants) ? "Люди" : variants[1]
 	if(!origin && (initial(path.status) & ORGAN_ROBOT))
 		origin = "Кибернетика"
 	item["organ_origin"] = origin

@@ -1,10 +1,5 @@
 #define CUSTOM_OUTFIT_INVENTORY_PAGE_SIZE 60
 
-/datum/custom_outfit
-	var/list/inventory_moves = list()
-	var/list/inventory_catalog_page
-	var/static/list/movable_inventory_slots = list(CUSTOM_OUTFIT_SLOT_L_HAND, CUSTOM_OUTFIT_SLOT_R_HAND, CUSTOM_OUTFIT_SLOT_L_POCKET, CUSTOM_OUTFIT_SLOT_R_POCKET)
-
 /// Cache type metadata without creating any item instances for the picker.
 /datum/custom_outfit/proc/get_inventory_catalog()
 	var/static/list/catalog
