@@ -12,6 +12,7 @@
 #define LLM_NPC_RETRY_DELAY (5 SECONDS)
 #define LLM_NPC_OWN_LINES 6
 #define LLM_NPC_STEP_DELAY (0.8 SECONDS)
+#define LLM_NPC_VEND_WAITS 10
 #define LLM_NPC_WALK_TIMEOUT (30 SECONDS)
 #define LLM_NPC_REPATH_DELAY (1 SECONDS)
 #define LLM_NPC_IDLE_CHECK (20 SECONDS)
@@ -39,9 +40,9 @@
 #define LLM_NPC_PANEL_ITEMS 20
 #define LLM_NPC_UI_ACTIONS_FILE "strings/llm_npc_ui_actions.json"
 #define LLM_NPC_STORAGE_LISTED 6
-#define LLM_NPC_TYPING_PER_CHAR 0.8
-#define LLM_NPC_TYPING_MIN (1 SECONDS)
-#define LLM_NPC_TYPING_MAX (6 SECONDS)
+#define LLM_NPC_TYPING_PER_CHAR 0.5
+#define LLM_NPC_TYPING_MIN (0.5 SECONDS)
+#define LLM_NPC_TYPING_MAX (4 SECONDS)
 #define LLM_NPC_GLANCE_CHANCE 85
 #define LLM_NPC_NEARBY_GLANCE_CHANCE 35
 #define LLM_NPC_REPLY_FACE_CHANCE 60
@@ -683,6 +684,7 @@ point target=anything: point at it.
 inspect target=anything: look at it closely: read it, see its state and the buttons of its control panel.
 operate target=machine button=name params=object: press a button on the control panel of a machine you have looked at. Put the values the button needs into params, using the exact id or ref values from the panel state, for example [json_encode(operate_example)].
 To use a machine, first inspect it: you get another turn to press its buttons once you see the panel. After pressing buttons, finish the job yourself, for example take out what you made or eject your container.
+vend target=vending machine item=product name: get that product from the vending machine into your hands; inspect the machine to see what it sells. When it is for someone, add a give step after it with an empty item.
 shoot target=person: shoot them with your gun until they fall, reloading by yourself. Only against someone who attacks you or others, never for words alone.
 hit target=person item=weapon or empty: hit them with your fist or the weapon. Only to defend yourself or others, never for words alone.
 shove target=person: push them away from you.
@@ -793,7 +795,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 
 	var/atom/inspected = inspected_ref?.resolve()
 	if(inspected && get_dist(npc, inspected) <= LLM_NPC_SCAN_RANGE)
-		situation += "You looked closely at [id_of(inspected) || inspected.declent_ru(NOMINATIVE)]: [describe_panel(inspected)]"
+		situation += "You looked closely at [id_of(inspected) || list_atom(inspected, "o")]: [describe_panel(inspected)]"
 	else
 		inspected_ref = null
 
@@ -1252,6 +1254,19 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 		if(!machine || !istext(button))
 			return list()
 		return list(list("do" = "operate", "target" = WEAKREF(machine), "button" = button, "params" = islist(params) ? params : list()))
+	if(raw_step["do"] in list("vend", "buy"))
+		var/obj/machinery/vending/vendor = find_atom(raw_step["target"])
+		if(!istype(vendor))
+			fail_plan("(vend needs the id of a vending machine in target)")
+			return list()
+		var/datum/data/vending_product/record = find_product(vendor, raw_step["item"])
+		if(!record)
+			fail_plan("([vendor.declent_ru(NOMINATIVE)] sells no [raw_step["item"]]; it sells: [vendor_stock(vendor)])")
+			return list()
+		if(record.amount <= 0)
+			fail_plan("([record.name] is sold out in [vendor.declent_ru(PREPOSITIONAL)])")
+			return list()
+		return list(list("do" = "buy", "target" = WEAKREF(vendor), "product" = record.name))
 	if(raw_step["do"] == "go" && !find_atom(raw_step["target"]))
 		var/place = find_place(raw_step["target"])
 		var/turf/destination = place && place_turf(place)
@@ -1345,7 +1360,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 
 	if(item && !npc.is_in_hands(item))
 		plan.Insert(1, list(current_step))
-		current_step = list("do" = "take", "target" = item_ref, "order" = current_step["order"], "reload" = current_step["reload"])
+		current_step = list("do" = "take", "target" = item_ref, "order" = current_step["order"], "reload" = current_step["reload"], "guard" = current_step["guard"])
 		target = item
 
 	var/place = current_step["place"]
@@ -1479,6 +1494,8 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 			return TRUE
 		if("operate")
 			return operate(target, current_step["button"], current_step["params"])
+		if("buy")
+			return buy(target)
 		if("activate")
 			if(!hold_in_active_hand(item))
 				return FALSE
@@ -1571,6 +1588,9 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/list/examined = machine.examine(npc)
 	if(length(examined))
 		parts += html_decode(STRIP_HTML_FULL(jointext(examined, " "), LLM_NPC_PANEL_LENGTH))
+	if(istype(machine, /obj/machinery/vending))
+		parts += "Sells: [vendor_stock(machine)]. Use vend to get something"
+		return copytext_char(parts.Join(". "), 1, LLM_NPC_PANEL_LENGTH)
 	var/list/buttons = panel_buttons(machine)
 	if(length(buttons))
 		var/list/button_lines = list()
@@ -1618,6 +1638,73 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	press(machine, button, params)
 	inspected_ref = WEAKREF(machine)
 	follow_up()
+	return TRUE
+
+/datum/component/llm_npc/proc/vendor_records(obj/machinery/vending/vendor)
+	. = vendor.product_records + vendor.premium_records
+	if(vendor.extended_inventory)
+		. += vendor.hidden_records
+
+/datum/component/llm_npc/proc/vendor_stock(obj/machinery/vending/vendor)
+	var/list/parts = list()
+	for(var/datum/data/vending_product/record as anything in vendor_records(vendor))
+		if(record.amount > 0)
+			parts += record.name
+	return length(parts) ? parts.Join(", ") : "nothing, it is empty"
+
+/datum/component/llm_npc/proc/find_product(obj/machinery/vending/vendor, text)
+	if(!istext(text) || !length(trim(text)))
+		return
+	var/list/wanted = product_stems(text)
+	var/datum/data/vending_product/best
+	for(var/datum/data/vending_product/record as anything in vendor_records(vendor))
+		if(cmptext(record.name, trim(text)))
+			return record
+		var/list/have = product_stems(record.name)
+		var/have_text = have.Join(" ")
+		var/matched = TRUE
+		for(var/stem in wanted)
+			if(!findtext(have_text, stem))
+				matched = FALSE
+				break
+		if(matched && (!best || (best.amount <= 0 && record.amount > 0)))
+			best = record
+	return best
+
+/datum/component/llm_npc/proc/product_stems(text)
+	. = list()
+	text = replacetext(lowertext(text), "ё", "е")
+	for(var/separator in list("«", "»", "\"", "'", ".", ",", "(", ")", "-"))
+		text = replacetext(text, separator, " ")
+	for(var/word in splittext(text, " "))
+		var/word_length = length_char(word)
+		if(word_length)
+			. += word_length > 4 ? copytext_char(word, 1, word_length - 1) : word
+
+/datum/component/llm_npc/proc/buy(obj/machinery/vending/vendor)
+	var/mob/living/npc = parent
+	if(!istype(vendor) || !npc.Adjacent(vendor))
+		return FALSE
+	var/obj/item/held = npc.get_active_hand()
+	if(current_step["pressed"])
+		if(!vendor.vend_ready && current_step["waits"]++ < LLM_NPC_VEND_WAITS)
+			current_step["requeued"] = TRUE
+			plan.Insert(1, list(current_step))
+			return TRUE
+		if(!held)
+			remember("([vendor.declent_ru(NOMINATIVE)] did not give you [current_step["product"]]: no access or payment failed)")
+			return FALSE
+		remember("(you got [held.declent_ru(ACCUSATIVE)] from [vendor.declent_ru(GENITIVE)], it is in your hands)", own = TRUE)
+		return TRUE
+	if(!vendor.vend_ready || !free_active_hand())
+		return FALSE
+	var/datum/data/vending_product/record = find_product(vendor, current_step["product"])
+	if(!record || record.amount <= 0)
+		return FALSE
+	press(vendor, "vend", list("ref" = record.UID()))
+	current_step["pressed"] = TRUE
+	current_step["requeued"] = TRUE
+	plan.Insert(1, list(current_step))
 	return TRUE
 
 /datum/component/llm_npc/proc/press(atom/machine, button, list/params)
@@ -2061,6 +2148,7 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 #undef LLM_NPC_REPLY_DELAY
 #undef LLM_NPC_COOLDOWN
 #undef LLM_NPC_STEP_DELAY
+#undef LLM_NPC_VEND_WAITS
 #undef LLM_NPC_WALK_TIMEOUT
 #undef LLM_NPC_REPATH_DELAY
 #undef LLM_NPC_IDLE_CHECK

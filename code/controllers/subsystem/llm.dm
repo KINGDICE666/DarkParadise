@@ -11,6 +11,7 @@ SUBSYSTEM_DEF(llm)
 	var/prompt_tokens_this_round = 0
 	var/reply_tokens_this_round = 0
 	var/list/paused_until = list()
+	var/list/rate_strikes = list()
 
 /datum/llm_request
 	var/datum/weakref/requester_ref
@@ -63,11 +64,10 @@ SUBSYSTEM_DEF(llm)
 	if(!was_paused)
 		log_llm("[provider["name"]]: [reason], pausing it until [time2text(world.realtime + pause, "hh:mm:ss")]")
 
-/datum/controller/subsystem/llm/proc/pause_for_429(list/provider, text)
-	if(findtext(text, "rate limit") || findtext(text, "too many requests"))
-		pause_provider(provider, "answered 429 (too many requests at once)", LLM_BURST_LIMIT_PAUSE)
-		return
-	pause_provider(provider, "answered 429 (daily quota spent or rate limited)")
+/datum/controller/subsystem/llm/proc/pause_for_429(list/provider)
+	var/strikes = ++rate_strikes[provider["id"]]
+	var/pause = min(LLM_BURST_LIMIT_PAUSE * (2 ** (strikes - 1)), LLM_RATE_LIMIT_PAUSE)
+	pause_provider(provider, "answered 429 for the [strikes]\th time in a row", pause)
 
 /datum/controller/subsystem/llm/proc/under_limits()
 	if(pending_requests >= CONFIG_GET(number/llm_max_pending_requests))
@@ -171,12 +171,12 @@ SUBSYSTEM_DEF(llm)
 	if(response.errored)
 		log_llm("[source]: request failed: [response.error]")
 		if(findtext(response.error, "status code 429"))
-			pause_for_429(provider, lowertext(response.error))
+			pause_for_429(provider)
 		return
 	if(response.status_code != 200)
 		log_llm("[source]: HTTP [response.status_code]: [copytext(response.body, 1, 500)]")
 		if(response.status_code == 429)
-			pause_for_429(provider, lowertext(response.body))
+			pause_for_429(provider)
 		return
 
 	var/list/data
@@ -186,6 +186,7 @@ SUBSYSTEM_DEF(llm)
 		log_llm("[source]: malformed JSON: [copytext(response.body, 1, 500)]")
 		return
 
+	rate_strikes -= provider["id"]
 	var/source_info = provider["name"]
 	var/list/usage = data["usage"]
 	if(islist(usage))

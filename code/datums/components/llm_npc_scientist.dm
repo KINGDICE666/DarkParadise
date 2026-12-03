@@ -93,12 +93,35 @@ Rules of your department: the research director is your boss, do what they ask f
 /datum/component/llm_npc/scientist/proc/find_console()
 	var/mob/living/npc = parent
 	var/obj/machinery/computer/rdconsole/best
+	var/best_links = 0
 	for(var/obj/machinery/computer/rdconsole/console in range(SCIENTIST_LAB_RANGE, work_origin()))
-		if(!console.is_operational() || !(console.linked_lathe || console.linked_imprinter || console.linked_destroy))
+		var/links = !!console.linked_lathe + !!console.linked_imprinter + !!console.linked_destroy
+		if(!console.is_operational() || !links)
 			continue
-		if(!best || get_dist(npc, console) < get_dist(npc, best))
+		if(!best || links > best_links || (links == best_links && get_dist(npc, console) < get_dist(npc, best)))
 			best = console
+			best_links = links
 	return best
+
+/datum/component/llm_npc/scientist/proc/machine_materials(obj/machinery/r_n_d/machine, datum/research/files)
+	var/static/list/materials_by_build = list()
+	var/build_type = istype(machine, /obj/machinery/r_n_d/protolathe) ? PROTOLATHE : (istype(machine, /obj/machinery/r_n_d/circuit_imprinter) ? IMPRINTER : 0)
+	var/key = "[build_type]"
+	if(!materials_by_build[key])
+		var/list/used = list()
+		if(build_type)
+			for(var/datum/design/design as anything in files.possible_designs)
+				if(design.build_type & build_type)
+					used |= design.materials
+		materials_by_build[key] = used
+	return materials_by_build[key]
+
+/datum/component/llm_npc/scientist/proc/uses_sheets(obj/machinery/r_n_d/machine, obj/item/stack/sheets, datum/research/files)
+	var/list/used = machine_materials(machine, files)
+	for(var/material_id in sheets.materials)
+		if(material_id in used)
+			return TRUE
+	return FALSE
 
 /datum/component/llm_npc/scientist/proc/find_experimentor()
 	for(var/obj/machinery/r_n_d/experimentor/experimentor in range(SCIENTIST_LAB_RANGE, work_origin()))
@@ -230,7 +253,10 @@ Rules of your department: the research director is your boss, do what they ask f
 		levels += "[tech.name] [tech.level]"
 	situation += "Research levels on [id_of(console) || list_atom(console, "o")]: [levels.Join(", ")]."
 	for(var/obj/machinery/r_n_d/machine in list(console.linked_lathe, console.linked_imprinter))
-		situation += "[id_of(machine) || list_atom(machine, "o")][machine.busy ? " (working)" : ""] holds [describe_materials(machine)]."
+		var/list/used = list()
+		for(var/material_id in machine_materials(machine, files))
+			used += CallMaterialName(material_id)
+		situation += "[id_of(machine) || list_atom(machine, "o")][machine.busy ? " (working)" : ""] holds [describe_materials(machine)]; it prints only from [used.Join(", ")]."
 	var/obj/machinery/r_n_d/destructive_analyzer/analyzer = console.linked_destroy
 	if(analyzer)
 		situation += "[id_of(analyzer) || list_atom(analyzer, "o")][analyzer.busy ? " (working)" : ""]: [analyzer.loaded_item ? "holds [analyzer.loaded_item.declent_ru(ACCUSATIVE)]" : "empty"]."
@@ -401,9 +427,14 @@ Rules of your department: the research director is your boss, do what they ask f
 			if(!isstack(sheets))
 				fail_plan("(you can load only material sheets)")
 				return list()
-			if(!istype(machine) || istype(machine, /obj/machinery/r_n_d/destructive_analyzer) || istype(machine, /obj/machinery/r_n_d/experimentor))
-				machine = console.linked_lathe || console.linked_imprinter
+			if(!istype(machine) || !uses_sheets(machine, sheets, console.files))
+				machine = null
+				for(var/obj/machinery/r_n_d/linked in list(console.linked_lathe, console.linked_imprinter))
+					if(uses_sheets(linked, sheets, console.files))
+						machine = linked
+						break
 			if(!machine)
+				fail_plan("(no linked machine prints from [sheets.declent_ru(NOMINATIVE)], there is no point loading it)")
 				return list()
 			var/amount = round(text2num("[raw_step["amount"]]"))
 			return list(list("do" = "load", "target" = WEAKREF(machine), "item" = WEAKREF(sheets), "amount" = amount > 0 ? amount : null))
@@ -1013,7 +1044,7 @@ Rules of your department: the research director is your boss, do what they ask f
 		var/least
 		for(var/obj/machinery/r_n_d/machine in list(console.linked_lathe, console.linked_imprinter))
 			var/datum/component/material_container/materials = machine.materials
-			if(!materials?.get_item_material_amount(sheets) || !materials.has_space(MINERAL_MATERIAL_AMOUNT))
+			if(!materials?.get_item_material_amount(sheets) || !materials.has_space(MINERAL_MATERIAL_AMOUNT) || !uses_sheets(machine, sheets, console.files))
 				continue
 			accepted++
 			var/stored = 0

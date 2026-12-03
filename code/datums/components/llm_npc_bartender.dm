@@ -27,6 +27,9 @@
 #define BARTENDER_MAX_SHOVES 3
 #define BARTENDER_NEAR_GLASS 2
 #define BARTENDER_DOWNED_GRACE (8 SECONDS)
+#define BARTENDER_GLASS_LIMIT 50
+#define BARTENDER_ALLOW_TIME (5 MINUTES)
+#define BARTENDER_ALLOW_MAX_MINUTES 30
 
 /datum/component/llm_npc/bartender
 	var/list/known_drinks = list()
@@ -35,6 +38,7 @@
 	var/list/staff_turfs = list()
 	var/list/intruders = list()
 	var/list/offenders = list()
+	var/list/allowed = list()
 	var/guard_bar = TRUE
 	var/list/counter_turfs = list()
 	var/gun_trouble_until = 0
@@ -192,15 +196,16 @@
 You are the bartender of this bar: stay in it, serve customers and keep it tidy. Talk about drinks, recommend some and tell what they are made of; you know the recipes of every drink on your menu.
 Customers name drinks loosely, in any case and language: «молока» is Молоко, «отвертку» is the Отвёртка cocktail, not a tool. Pick the matching drink from your menu; every menu drink is served as it is, even a plain one like milk or juice.
 When asked to come back to the bar or behind the counter, go target=counter; the storeroom behind your counter is the backroom, the customers' side is the hall.
-mix target=drink id from the menu item=person count=glasses amount=units: make the drink and put it on the counter in front of that person, they take it themselves. To move a ready drink in front of someone, use give target=person item=glass; never put a glass on a person, that makes them drink it. Tables marked "back table" are behind you, customers cannot reach them. Leave item empty to keep the drink in your hand. count is how many glasses («3 отвертки» is count=3), one mix makes them all. amount is optional and means units in each glass, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it only when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). When the customer is not here (they ordered over the radio), put their name in item, never the id of someone else: the drinks wait for them on the counter. To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}. Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
+mix target=drink id from the menu item=person count=glasses amount=units: make the drink and put it on the counter in front of that person, they take it themselves. To move a ready drink in front of someone, use give target=person item=glass; never put a glass on a person, that makes them drink it. Tables marked "back table" are behind you, customers cannot reach them. Leave item empty to keep the drink in your hand. count is how many glasses («3 отвертки» is count=3), one mix makes them all. amount is optional and means units in each glass, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it only when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). When the customer is not here (they ordered over the radio), put their name in item, never the id of someone else: the drinks wait for them on the counter. To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}; the numbers are units of each drink, all of them together must fit one glass ([BARTENDER_GLASS_LIMIT] units at most). Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
 recipe target=drink name or menu id: recall what a drink is made of and whether you can make it here; you see the answer on your next turn. Use it when asked about a drink that is not on your menu.
 Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
+Behind your counter is staff only, but you decide who may come in: when someone asks to come behind it for a good reason (to help you, to take something, to fix something) and you agree, use allow target=person (amount=minutes, 5 by default) and open the counter door for them if it is closed; forbid target=person takes it back. Say no to strangers without a reason, to the very drunk and to whoever made trouble. Your counter guard leaves alone whoever you let in.
 Do not serve alcohol to someone very drunk: offer water, juice or coffee instead. Look after your customers: help up whoever fell, give water to the drunk, and call the doctors over the radio if someone does not get up.
 Greet regulars by name and offer their usual drink. When you are idle you collect empty glasses by yourself.
 To play music, inspect the jukebox and operate its panel. You have no food: send hungry customers to the kitchen or ask the chef over the radio."}
 	if(guard_bar)
-		. += "\nYou keep a double-barreled shotgun with beanbag shells. Whoever climbs behind your counter without bar access is warned, then shoved out while you call security, and shot if they still stay; whoever attacks you is warned and then shot. All of it happens by itself, you only talk about it. Shoot by yourself only someone who attacks your customers or wrecks the bar. When your gun is out of reach or out of ammo, call security over the radio."
+		. += "\nYou keep a double-barreled shotgun with beanbag shells. Whoever climbs behind your counter without bar access and without your leave is warned, then shoved out while you call security, and shot if they still stay; whoever attacks you is warned and then shot. All of it happens by itself, you only talk about it. Shoot by yourself only someone who attacks your customers or wrecks the bar. When your gun is out of reach or out of ammo, call security over the radio."
 	else
 		. += "\nYou have no gun: when someone makes trouble, tell them to stop and call security over the radio."
 
@@ -230,7 +235,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		if(work_origin() != parent)
 			situation += "You are away from your bar: mixing a drink takes you back to it first."
 		if(!has_shaker)
-			situation += "You have no shaker, so you can only make drinks that need no shaking."
+			situation += "You have no shaker, so you can only make drinks that need no shaking: a shaken cocktail does not form when you pour its ingredients into one glass."
 		if(!find_glass(1, TRUE) && !find_glass_vendor())
 			situation += "There are no clean glasses around."
 	if(recipe_info && world.time < recipe_until)
@@ -247,8 +252,30 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		situation += "Already served: [served_lines.Join(", ")]."
 	if(length(staff_turfs))
 		situation += "Only staff with bar access may stand behind your counter."
+		var/list/allowed_lines = list()
+		for(var/uid in allowed.Copy())
+			var/mob/living/someone = locateUID(uid)
+			if(QDELETED(someone) || allowed[uid] <= world.time)
+				allowed -= uid
+				continue
+			allowed_lines += "[someone.name] ([DisplayTimeText(allowed[uid] - world.time, 60)] left)"
+		if(length(allowed_lines))
+			situation += "You let behind your counter: [allowed_lines.Join(", ")]."
 
 /datum/component/llm_npc/bartender/make_steps(list/raw_step)
+	if(raw_step["do"] in list("allow", "forbid"))
+		step_feedback = TRUE
+		var/mob/living/someone = find_atom(raw_step["target"]) || find_atom(raw_step["item"])
+		if(!ishuman(someone) || someone == parent)
+			fail_plan("([raw_step["do"]] needs a person from the list in target)")
+			return list()
+		if(raw_step["do"] == "forbid")
+			allowed -= someone.UID()
+			remember("(you no longer let [someone.name] behind your counter)", own = TRUE)
+			return list()
+		var/minutes = clamp(text2num("[raw_step["amount"]]") || 0, 0, BARTENDER_ALLOW_MAX_MINUTES)
+		permit(someone, minutes ? minutes MINUTES : BARTENDER_ALLOW_TIME)
+		return list()
 	if(raw_step["do"] == "recipe")
 		step_feedback = TRUE
 		explain_recipe(raw_step["target"] || raw_step["item"])
@@ -343,7 +370,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	prune_orders()
 
 /datum/component/llm_npc/bartender/drop_failed_plan(list/step)
-	if(step["guard"] && step["do"] == "shoot")
+	if(step["guard"] && (step["do"] in list("shoot", "take")))
 		gun_trouble()
 	var/list/order = step["order"]
 	if(!order)
@@ -464,7 +491,11 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		if("vend")
 			return vend_glass(target)
 		if("mix")
-			plan.Insert(1, plan_drink(current_step["portions"], null, FALSE, current_step["order"]))
+			var/list/steps = plan_drink(current_step["portions"], null, FALSE, current_step["order"])
+			if(!length(steps))
+				drop_failed_plan(current_step)
+				return TRUE
+			plan.Insert(1, steps)
 			return TRUE
 		if("serve")
 			return serve(target, item)
@@ -549,6 +580,14 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	if(world.time - last_activity < BARTENDER_CHORE_AFTER || !COOLDOWN_FINISHED(src, chore_cooldown) || get_area(npc) != home_area)
 		return
 	COOLDOWN_START(src, chore_cooldown, BARTENDER_CHORE_COOLDOWN)
+	var/obj/item/shaker = locate(/obj/item/reagent_containers/cup/glass/shaker) in npc.get_all_gear()
+	var/obj/structure/table/back_table = shaker && back_table()
+	if(back_table)
+		log_llm("[npc]: putting the shaker back")
+		report_failures = FALSE
+		plan = list(list("do" = "put", "target" = WEAKREF(back_table), "item" = WEAKREF(shaker), "idle" = TRUE, "quiet" = TRUE))
+		next_step()
+		return
 	var/obj/structure/table/counter
 	for(var/turf/counter_turf as anything in counter_turfs)
 		var/obj/structure/table/table = locate() in counter_turf
@@ -574,6 +613,17 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	report_failures = FALSE
 	plan = steps
 	next_step()
+
+/datum/component/llm_npc/bartender/proc/back_table()
+	var/mob/living/npc = parent
+	var/obj/structure/table/best
+	for(var/obj/structure/table/table in range(BARTENDER_BAR_RANGE, work_origin()))
+		var/turf/spot = get_turf(table)
+		if(table.flipped || counter_turfs[spot] || !staff_side(table))
+			continue
+		if(!best || get_dist(npc, table) < get_dist(npc, best))
+			best = table
+	return best
 
 /datum/component/llm_npc/bartender/describe_person(mob/living/someone, list/details)
 	..()
@@ -690,10 +740,28 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		return FALSE
 	if(npc.pulling == someone || leader_ref?.resolve() == someone || someone.GetComponent(/datum/component/llm_npc))
 		return FALSE
+	if(allowed[someone.UID()] > world.time)
+		return FALSE
 	var/list/access = someone.get_access()
 	if(access == IGNORE_ACCESS || (islist(access) && (ACCESS_BAR in access)))
 		return FALSE
 	return TRUE
+
+/datum/component/llm_npc/bartender/proc/permit(mob/living/someone, duration)
+	var/uid = someone.UID()
+	allowed[uid] = world.time + duration
+	intruders -= uid
+	for(var/list/step in plan.Copy())
+		var/datum/weakref/target_ref = step["target"]
+		if(step["guard"] && target_ref?.resolve() == someone)
+			plan -= list(step)
+	var/datum/weakref/current_ref = current_step?["target"]
+	if(current_step?["guard"] && current_ref?.resolve() == someone && !acting)
+		stop_walking()
+		current_step = null
+		INVOKE_ASYNC(src, PROC_REF(next_step))
+	remember("(you let [someone.name] behind your counter for [DisplayTimeText(duration, 60)])", own = TRUE)
+	log_llm("[parent]: let [someone] ([someone.ckey]) behind the counter for [DisplayTimeText(duration)]")
 
 /datum/component/llm_npc/bartender/proc/handle_intruder(mob/living/carbon/human/someone)
 	var/uid = someone.UID()
@@ -1012,7 +1080,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	for(var/drink in portions)
 		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
 		if(!add_ingredients(drink, portions[drink], available, ingredients, 0))
-			fail_plan("(you cannot make [reagent.name] here)")
+			fail_plan("(you did not make [reagent.name]: you cannot make it here)")
 			return list()
 		if(needs_shaking(drink, available, 0))
 			needs_shaker = TRUE
@@ -1023,18 +1091,18 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	var/obj/item/reagent_containers/glass = find_glass(total)
 	if(!glass)
 		var/obj/machinery/vending/vendor = allow_vend && find_glass_vendor()
-		if(vendor)
+		if(vendor && (order?["flexible"] || glass_record(vendor, total)))
 			return list(
 				list("do" = "vend", "target" = WEAKREF(vendor), "order" = order, "volume" = total),
 				list("do" = "mix", "portions" = portions, "order" = order),
 			)
 		glass = find_glass(total, TRUE) || find_glass(1, TRUE)
 	if(!glass)
-		fail_plan("(there is no clean glass for [drink_name])")
+		fail_plan("(you did not make [drink_name]: there is no clean glass for it)")
 		return list()
 	if(total > glass.reagents.maximum_volume)
 		if(!order?["flexible"])
-			fail_plan("([drink_name] is [total]u, more than a glass holds: [glass.reagents.maximum_volume]u)")
+			fail_plan("(you did not make [drink_name]: it is [total]u, more than your glass holds: [glass.reagents.maximum_volume]u)")
 			return list()
 		var/scale = glass.reagents.maximum_volume / total
 		for(var/ingredient in ingredients)
@@ -1043,7 +1111,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	if(needs_shaker)
 		shaker = find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
 		if(!shaker)
-			fail_plan("(there is no shaker to make [drink_name])")
+			fail_plan("(you did not make [drink_name]: there is no shaker)")
 			return list()
 	if(drink_id)
 		known_atoms[drink_id] = WEAKREF(glass)
@@ -1126,3 +1194,6 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 #undef BARTENDER_MAX_SHOVES
 #undef BARTENDER_NEAR_GLASS
 #undef BARTENDER_DOWNED_GRACE
+#undef BARTENDER_GLASS_LIMIT
+#undef BARTENDER_ALLOW_TIME
+#undef BARTENDER_ALLOW_MAX_MINUTES
