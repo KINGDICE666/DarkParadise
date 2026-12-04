@@ -327,7 +327,7 @@
 	src.storm = storm
 	storm.pending_impacts += src
 	name = storm.impact_warning_name
-	var/impact_delay = storm.impact_warning_time + rand(0, 0.9 SECONDS)
+	var/impact_delay = storm.impact_warning_time + randfloat(0, 0.9 SECONDS)
 	transform = matrix() * 1.4
 	animate(src, transform = matrix() * 0.65, time = impact_delay)
 	if(istype(storm, /datum/weather/lavaland/impacts/eruption))
