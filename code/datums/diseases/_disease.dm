@@ -227,7 +227,7 @@ GLOBAL_LIST_INIT(diseases, subtypesof(/datum/disease))
 	if(HAS_TRAIT(affected_mob, TRAIT_STASIS) || QDELETED(src) || (affected_mob.stat == DEAD && !can_progress_in_dead))
 		return
 
-	stage_act(seconds_per_tick)
+	INVOKE_ASYNC(src, PROC_REF(stage_act), seconds_per_tick)
 
 /datum/disease/proc/IsSame(datum/disease/D)
 	if(src.type == D.type)

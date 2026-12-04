@@ -32,15 +32,15 @@
 	if(faction && (faction in arrived.faction))
 		return
 
-	triggermine(arrived)
+	INVOKE_ASYNC(src, PROC_REF(triggermine), arrived)
 
 /obj/effect/mine/proc/triggermine(mob/living/victim)
 	if(triggered)
 		return
+	triggered = TRUE
 	visible_message(span_danger("[victim] sets off [get_examine_icon(viewers(src))] [src]!"))
 	do_sparks(3, TRUE, src)
 	mineEffect(victim)
-	triggered = 1
 	qdel(src)
 
 /obj/effect/mine/ex_act(severity, target)

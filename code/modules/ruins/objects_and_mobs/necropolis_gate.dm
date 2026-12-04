@@ -44,6 +44,7 @@
 			sight_blocker_turf = get_step(sight_blocker_turf, NORTH)
 	if(sight_blocker_turf)
 		sight_blocker = new (sight_blocker_turf) //we need to block sight in a different spot than most things do
+		ADD_TRAIT(sight_blocker, TRAIT_ACID_RAIN_PROTECTED, ACID_RAIN_NATIVE_STRUCTURE)
 		sight_blocker.pixel_y = initial(sight_blocker.pixel_y) - (32 * sight_blocker_distance)
 	icon_state = "gate_bottom"
 	top_overlay = mutable_appearance('icons/effects/96x96.dmi', "gate_top")

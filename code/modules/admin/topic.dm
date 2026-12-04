@@ -3284,12 +3284,32 @@
 				SSblackbox.record_feedback("tally", "admin_secrets_fun_used", 1,  "Lava Floor Fake")
 				SSweather.run_weather(/datum/weather/floor_is_lava/fake)
 				message_admins("[key_name_admin(usr)] made aesthetic lava on the floor")
-			if("weatherashstorm")
-				if(!you_realy_want_do_this())
+			if("lavaland_weather")
+				var/static/list/lavaland_weather_choices = list(
+					"Ash Storm" = /datum/weather/ash_storm,
+					"Acid Rain" = /datum/weather/lavaland/acid_rain,
+					"Volcanic Eruption / Earthquake" = /datum/weather/lavaland/impacts/eruption,
+					"Volcanic Thunderstorm" = /datum/weather/lavaland/impacts/thunderstorm,
+					"Magnetic Storm" = /datum/weather/lavaland/magnetic_storm,
+				)
+				var/selection = tgui_input_list(usr, "Choose which weather to start on Lavaland.", "Lavaland Weather", lavaland_weather_choices)
+				if(!selection || !check_rights(R_SERVER | R_EVENT))
 					return
-				SSblackbox.record_feedback("tally", "admin_secrets_fun_used", 1,  "Weather Ash Storm")
-				SSweather.run_weather(/datum/weather/ash_storm)
-				message_admins("[key_name_admin(usr)] spawned an ash storm on the mining level")
+				if(!SSweather.lavaland_weather_enabled)
+					to_chat(usr, span_warning("Adverse Lavaland weather is disabled in Secrets."))
+					return
+				if(!SSweather.run_weather(lavaland_weather_choices[selection], admin_override = TRUE))
+					to_chat(usr, span_warning("Lavaland weather could not start. Check that Lavaland is loaded and adverse weather is enabled."))
+					return
+				SSblackbox.record_feedback("tally", "admin_secrets_fun_used", 1, "Lavaland Weather - [selection]")
+				if(SSweather.queued_lavaland_weather)
+					to_chat(usr, span_notice("[selection] will start after the current weather winds down."))
+				log_and_message_admins("requested [selection] on Lavaland")
+			if("toggle_lavaland_weather")
+				var/enabled = !SSweather.lavaland_weather_enabled
+				SSweather.set_lavaland_weather_enabled(enabled)
+				log_and_message_admins("[enabled ? "enabled" : "disabled"] adverse weather on Lavaland")
+				Secrets()
 			if("polymorph")
 				SSadmin_verbs.dynamic_invoke_verb(usr, /datum/admin_verb/polymorph_all)
 			if("stupify")

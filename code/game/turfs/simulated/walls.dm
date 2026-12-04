@@ -58,6 +58,8 @@
 
 /turf/simulated/wall/Initialize(mapload)
 	. = ..()
+	if(mapload && istype(loc, /area/lavaland))
+		ADD_TRAIT(src, TRAIT_ACID_RAIN_PROTECTED, ACID_RAIN_NATIVE_STRUCTURE)
 	if(smooth & SMOOTH_DIAGONAL_CORNERS && fixed_underlay) //Set underlays for the diagonal walls.
 		var/mutable_appearance/underlay_appearance = mutable_appearance(layer = TURF_LAYER, offset_spokesman = src, plane = FLOOR_PLANE)
 		if(fixed_underlay["space"])

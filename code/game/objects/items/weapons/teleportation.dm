@@ -72,6 +72,17 @@
 	make_inactive(severity)
 	return ..()
 
+/obj/item/hand_tele/proc/magnetic_storm_damage(mob/holder)
+	var/integrity = get_integrity()
+	var/remaining_integrity = integrity - max_integrity / 10
+	if(remaining_integrity <= 0)
+		to_chat(holder, span_warning("Магнитная буря выводит из строя [declent_ru(ACCUSATIVE)]!"))
+	else
+		if(integrity == max_integrity)
+			to_chat(holder, span_warning("Магнитная буря повреждает [declent_ru(ACCUSATIVE)]! Укройтесь в помещении."))
+		make_inactive(EMP_LIGHT)
+	update_integrity(remaining_integrity, ENERGY)
+
 /obj/item/hand_tele/proc/make_inactive(severity)
 	var/time = rand(10 SECONDS, 15 SECONDS) * (severity == EMP_HEAVY ? 2 : 1)
 	emp_timer = world.time + time

@@ -15,7 +15,7 @@
 
 /obj/item/implant/explosive/death_trigger(mob/source, gibbed)
 	if(!HAS_TRAIT(imp_in, TRAIT_PREVENT_IMPLANT_AUTO_EXPLOSION))
-		activate("death")
+		INVOKE_ASYNC(src, PROC_REF(activate), "death")
 
 /obj/item/implant/explosive/activate(cause)
 	if(!cause || QDELETED(imp_in))

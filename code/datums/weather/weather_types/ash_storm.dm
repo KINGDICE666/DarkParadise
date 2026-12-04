@@ -11,7 +11,7 @@
 	weather_duration_upper = 120 SECONDS
 	weather_overlay = "ash_storm"
 
-	end_message = span_boldannounceic_alt("Буря отступила, оставив после себя лишь опалённую тишину. Можно выходить...")
+	end_message = span_boldannounceic_alt("Пепельная буря стихает. Пепел постепенно оседает на землю.")
 	end_overlay = "light_ash"
 
 	area_type = /area/lavaland/surface/outdoors
@@ -22,6 +22,8 @@
 	probability = 90
 
 	barometer_predictable = TRUE
+	mining_radio_forecast = "Вдалеке слышен шорох пепла. К Лаваленду приближается пепельная буря."
+	mining_radio_warning = "На Лаваленде пепельная буря. Раскалённый пепел уже накрыл Пустошь. Укройтесь в помещении!"
 
 	var/list/weak_sounds = list()
 	var/list/strong_sounds = list()
@@ -63,6 +65,7 @@
 
 		if(END_STAGE)
 			GLOB.ash_storm_sounds -= weak_sounds
+			GLOB.ash_storm_sounds -= strong_sounds
 
 /datum/weather/ash_storm/telegraph()
 	. = ..()
@@ -71,14 +74,19 @@
 		update_audio(STARTUP_STAGE)
 
 /datum/weather/ash_storm/start()
+	if(stage != STARTUP_STAGE)
+		return
 	update_audio(MAIN_STAGE)
 	. = ..()
 
 /datum/weather/ash_storm/wind_down()
-	update_audio(WIND_DOWN_STAGE)
+	if(stage == MAIN_STAGE)
+		update_audio(WIND_DOWN_STAGE)
 	. = ..()
 
 /datum/weather/ash_storm/end()
+	if(stage == END_STAGE)
+		return
 	update_audio(END_STAGE)
 	. = ..()
 	for(var/turf/simulated/floor/plating/asteroid/basalt/basalt as anything in GLOB.dug_up_basalt)
@@ -87,17 +95,13 @@
 		basalt.refill_dug()
 
 /datum/weather/ash_storm/can_weather_act(mob/living/mob_to_check)
-	. = ..()
-	if(!.)
-		return .
+	if(!..())
+		return FALSE
 	if(ishuman(mob_to_check))
 		var/mob/living/carbon/human/human_mob = mob_to_check
 		if(human_mob.get_main_thermal_protection() >= FIRE_IMMUNITY_MAX_TEMP_PROTECT)
 			return FALSE
-	else if(isborer(mob_to_check))
-		var/mob/living/simple_animal/borer/borer = mob_to_check
-		if(borer.host?.get_main_thermal_protection() >= FIRE_IMMUNITY_MAX_TEMP_PROTECT)
-			return FALSE
+	return !lavaland_weather_sheltered(mob_to_check)
 
 /datum/weather/ash_storm/weather_act(mob/living/target)
 	if(!target.mind && target.stat == DEAD || !ishuman(target)) //mind&stat check for optimization against dead roundstart dolls
@@ -121,6 +125,8 @@
 //Emberfalls are the result of an ash storm passing by close to the playable area of lavaland. They have a 10% chance to trigger in place of an ash storm.
 /datum/weather/ash_storm/emberfall
 	name = "emberfall"
+	mining_radio_forecast = "На горизонте мелькают искры. К Лаваленду приближается углепад."
+	mining_radio_warning = "Над Лавалендом углепад. Летящие угольки безвредны."
 	desc = "Проходящая пепельная буря покрывает землю безвредными угольками."
 
 	weather_message = span_notice_alt("Мягкие угольки опадают вокруг, словно уродливый снег. Кажется, буря обошла вас стороной...")

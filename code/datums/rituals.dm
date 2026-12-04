@@ -199,6 +199,9 @@
 	)
 
 /datum/ritual/ashwalker/summon_ashstorm/check_contents(mob/living/carbon/invoker, list/used_things)
+	if(!SSweather.can_start_lavaland_weather())
+		ritual_object.balloon_alert(invoker, "бурю сейчас призвать нельзя")
+		return FALSE
 	. = ..()
 
 	if(!.)
@@ -220,7 +223,9 @@
 	return
 
 /datum/ritual/ashwalker/summon_ashstorm/do_ritual(mob/living/carbon/invoker, list/invokers, list/used_things)
-	SSweather.run_weather(/datum/weather/ash_storm)
+	if(!SSweather.run_weather(/datum/weather/ash_storm))
+		ritual_object.balloon_alert(invoker, "бурю сейчас призвать нельзя")
+		return RITUAL_FAILED_MISSED_REQUIREMENTS
 	message_admins("[key_name(invoker)] accomplished ashstorm ritual and summoned ashstorm")
 
 	return RITUAL_SUCCESSFUL
