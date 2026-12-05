@@ -26,10 +26,12 @@
 	var/list/available_paint_jobs = list(
 		"Atmospherics" = /obj/machinery/door/airlock/atmos,
 		"Command" = /obj/machinery/door/airlock/command,
+		"Corporate" = /obj/machinery/door/airlock/corporate,
 		"Engineering" = /obj/machinery/door/airlock/engineering,
 		"External" = /obj/machinery/door/airlock/external,
 		"External Maintenance"= /obj/machinery/door/airlock/maintenance/external,
 		"Freezer" = /obj/machinery/door/airlock/freezer,
+		"Hydroponics" = /obj/machinery/door/airlock/hydroponics,
 		"Maintenance" = /obj/machinery/door/airlock/maintenance,
 		"Medical" = /obj/machinery/door/airlock/medical,
 		"Mining" = /obj/machinery/door/airlock/mining,
@@ -37,7 +39,9 @@
 		"Research" = /obj/machinery/door/airlock/research,
 		"Science" = /obj/machinery/door/airlock/science,
 		"Security" = /obj/machinery/door/airlock/security,
+		"Service" = /obj/machinery/door/airlock/service,
 		"Standard" = /obj/machinery/door/airlock,
+		"Virology" = /obj/machinery/door/airlock/virology,
 	)
 
 /obj/item/airlock_painter/Initialize(mapload)

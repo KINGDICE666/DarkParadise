@@ -36,6 +36,15 @@
 #define AIRLOCK_DAMAGE_DEFLECTION_N 21 // Normal airlock damage deflection
 #define AIRLOCK_DAMAGE_DEFLECTION_R 30 // Reinforced airlock damage deflection
 
+#define AIRLOCK_LIGHT_RANGE 2
+#define AIRLOCK_LIGHT_POWER 0.5
+#define AIRLOCK_POWERON_LIGHT_COLOR "#3aa7c2"
+#define AIRLOCK_BOLTS_LIGHT_COLOR "#c22323"
+#define AIRLOCK_ACCESS_LIGHT_COLOR "#57e69c"
+#define AIRLOCK_EMERGENCY_LIGHT_COLOR "#d1d11d"
+#define AIRLOCK_DENY_LIGHT_COLOR "#c22323"
+#define AIRLOCK_UNRES_LIGHT_COLOR "#00ff00"
+
 #define UI_GREEN 2
 #define UI_ORANGE 1
 #define UI_RED 0
@@ -268,6 +277,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 	// Disable electricity if required
 	if(electrified_until && isAllPowerLoss())
 		electrify(0)
+	update_icon()
 
 /obj/machinery/door/airlock/proc/loseBackupPower()
 	backup_power_lost_until = wires.is_cut(WIRE_BACKUP_POWER1) ? -1 : world.time + 60 SECONDS
@@ -277,6 +287,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 	// Disable electricity if required
 	if(electrified_until && isAllPowerLoss())
 		electrify(0)
+	update_icon()
 
 /obj/machinery/door/airlock/proc/regainMainPower()
 	main_power_timer = null
@@ -367,188 +378,127 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 	return
 
 /obj/machinery/door/airlock/proc/set_airlock_overlays(state)
-	var/image/frame_overlay
-	var/image/filling_overlay
-	var/image/lights_overlay
-	var/image/panel_overlay
-	var/image/weld_overlay
-	var/image/damag_overlay
-	var/image/sparks_overlay
-	var/image/note_overlay
-	var/notetype = note_type()
-	var/mutable_appearance/buttons_underlay
-	var/mutable_appearance/lights_underlay
-	var/mutable_appearance/damag_underlay
-	var/mutable_appearance/sparks_underlay
+	var/frame_state
+	var/light_state
+	var/status_color = AIRLOCK_POWERON_LIGHT_COLOR
+	var/powered_lights = lights && arePowerSystemsOn()
 	switch(state)
-		if(AIRLOCK_CLOSED)
-			frame_overlay = get_airlock_overlay("closed", icon)
-			buttons_underlay = get_airlock_emissive_underlay("closed_lightmask", overlays_file, src)
-			if(airlock_material)
-				filling_overlay = get_airlock_overlay("[airlock_material]_closed", overlays_file)
-			else
-				filling_overlay = get_airlock_overlay("fill_closed", icon)
-			if(panel_open)
-				buttons_underlay = null
-				if(security_level)
-					panel_overlay = get_airlock_overlay("panel_closed_protected", overlays_file)
-				else
-					panel_overlay = get_airlock_overlay("panel_closed", overlays_file)
-			if(welded)
-				weld_overlay = get_airlock_overlay("welded", overlays_file)
-			if(obj_integrity <integrity_failure)
-				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay( "sparks_broken_lightmask", overlays_file, src)
-			else if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay("sparks_damaged_lightmask", overlays_file, src)
-			if(lights && arePowerSystemsOn())
-				if(locked)
-					lights_overlay = get_airlock_overlay("lights_bolts", overlays_file)
-					lights_underlay = get_airlock_emissive_underlay("lights_bolts_lightmask", overlays_file, src)
-				else if(emergency)
-					lights_overlay = get_airlock_overlay("lights_emergency", overlays_file)
-					lights_underlay = get_airlock_emissive_underlay("lights_emergency_lightmask", overlays_file, src)
-			if(note)
-				note_overlay = get_airlock_overlay(notetype, note_overlay_file)
-				note_overlay.layer = layer + 0.1
-
+		if(AIRLOCK_CLOSED, AIRLOCK_EMAG)
+			frame_state = "closed"
 		if(AIRLOCK_DENY)
 			if(!arePowerSystemsOn())
 				return
-			frame_overlay = get_airlock_overlay("closed", icon)
-			if(airlock_material)
-				filling_overlay = get_airlock_overlay("[airlock_material]_closed", overlays_file)
-			else
-				filling_overlay = get_airlock_overlay("fill_closed", icon)
-			if(panel_open)
-				buttons_underlay = null
-				if(security_level)
-					panel_overlay = get_airlock_overlay("panel_closed_protected", overlays_file)
-				else
-					panel_overlay = get_airlock_overlay("panel_closed", overlays_file)
-			if(obj_integrity <integrity_failure)
-				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay( "sparks_broken_lightmask", overlays_file, src)
-			else if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay("sparks_damaged_lightmask", overlays_file, src)
-			if(welded)
-				weld_overlay = get_airlock_overlay("welded", overlays_file)
-			lights_overlay = get_airlock_overlay("lights_denied", overlays_file)
-			lights_underlay = get_airlock_emissive_underlay("lights_denied_lightmask", overlays_file, src)
-			if(note)
-				note_overlay = get_airlock_overlay(notetype, note_overlay_file)
-
-		if(AIRLOCK_EMAG)
-			frame_overlay = get_airlock_overlay("closed", icon)
-			buttons_underlay = get_airlock_emissive_underlay("closed_lightmask", overlays_file, src)
-			sparks_overlay = get_airlock_overlay("sparks", overlays_file)
-			sparks_underlay = get_airlock_emissive_underlay("sparks_lightmask", overlays_file, src)
-			if(airlock_material)
-				filling_overlay = get_airlock_overlay("[airlock_material]_closed", overlays_file)
-			else
-				filling_overlay = get_airlock_overlay("fill_closed", icon)
-			if(panel_open)
-				buttons_underlay = null
-				if(security_level)
-					panel_overlay = get_airlock_overlay("panel_closed_protected", overlays_file)
-				else
-					panel_overlay = get_airlock_overlay("panel_closed", overlays_file)
-			if(obj_integrity <integrity_failure)
-				damag_overlay = get_airlock_overlay("sparks_broken", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay( "sparks_broken_lightmask", overlays_file, src)
-			else if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_damaged", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay("sparks_damaged_lightmask", overlays_file, src)
-			if(welded)
-				weld_overlay = get_airlock_overlay("welded", overlays_file)
-			if(note)
-				note_overlay = get_airlock_overlay(notetype, note_overlay_file)
-
+			frame_state = "closed"
+			if(lights)
+				light_state = "lights_denied"
+				status_color = AIRLOCK_DENY_LIGHT_COLOR
 		if(AIRLOCK_CLOSING)
-			frame_overlay = get_airlock_overlay("closing", icon)
-			buttons_underlay = get_airlock_emissive_underlay("closing_lightmask", overlays_file, src)
-			if(airlock_material)
-				filling_overlay = get_airlock_overlay("[airlock_material]_closing", overlays_file)
-			else
-				filling_overlay = get_airlock_overlay("fill_closing", icon)
-			if(lights && arePowerSystemsOn())
-				lights_overlay = get_airlock_overlay("lights_closing", overlays_file)
-				lights_underlay = get_airlock_emissive_underlay("lights_closing_lightmask", overlays_file, src)
-			if(panel_open)
-				buttons_underlay = null
-				if(security_level)
-					panel_overlay = get_airlock_overlay("panel_closing_protected", overlays_file)
-				else
-					panel_overlay = get_airlock_overlay("panel_closing", overlays_file)
-			if(note)
-				note_overlay = get_airlock_overlay("[notetype]_closing", note_overlay_file)
-
+			frame_state = "closing"
 		if(AIRLOCK_OPEN)
-			frame_overlay = get_airlock_overlay("open", icon)
-			if(airlock_material)
-				filling_overlay = get_airlock_overlay("[airlock_material]_open", overlays_file)
-			else
-				filling_overlay = get_airlock_overlay("fill_open", icon)
-			if(panel_open)
-				if(security_level)
-					panel_overlay = get_airlock_overlay("panel_open_protected", overlays_file)
-				else
-					panel_overlay = get_airlock_overlay("panel_open", overlays_file)
-			if(obj_integrity < (0.75 * max_integrity))
-				damag_overlay = get_airlock_overlay("sparks_open", overlays_file)
-				damag_underlay = get_airlock_emissive_underlay("sparks_open_lightmask", overlays_file, src)
-			if(note)
-				note_overlay = get_airlock_overlay("[notetype]_open", note_overlay_file)
-
+			frame_state = "open"
 		if(AIRLOCK_OPENING)
-			frame_overlay = get_airlock_overlay("opening", icon)
-			buttons_underlay = get_airlock_emissive_underlay("opening_lightmask", overlays_file, src)
-			if(airlock_material)
-				filling_overlay = get_airlock_overlay("[airlock_material]_opening", overlays_file)
-			else
-				filling_overlay = get_airlock_overlay("fill_opening", icon)
-			if(lights && arePowerSystemsOn())
-				lights_overlay = get_airlock_overlay("lights_opening", overlays_file)
-				lights_underlay = get_airlock_emissive_underlay("lights_opening_lightmask", overlays_file, src)
-			if(panel_open)
-				buttons_underlay = null
-				if(security_level)
-					panel_overlay = get_airlock_overlay("panel_opening_protected", overlays_file)
+			frame_state = "opening"
+
+	if(powered_lights)
+		switch(state)
+			if(AIRLOCK_CLOSED, AIRLOCK_OPEN)
+				if(locked)
+					light_state = "lights_bolts"
+					status_color = AIRLOCK_BOLTS_LIGHT_COLOR
+				else if(emergency)
+					light_state = "lights_emergency"
+					status_color = AIRLOCK_EMERGENCY_LIGHT_COLOR
 				else
-					panel_overlay = get_airlock_overlay("panel_opening", overlays_file)
-			if(note)
-				note_overlay = get_airlock_overlay("[notetype]_opening", note_overlay_file)
+					light_state = "lights_poweron"
+				if(state == AIRLOCK_OPEN)
+					light_state += "_open"
+			if(AIRLOCK_CLOSING, AIRLOCK_OPENING)
+				light_state = "lights_[frame_state]"
+				status_color = AIRLOCK_ACCESS_LIGHT_COLOR
+
+	if(!icon_exists(overlays_file, light_state))
+		light_state = null
+
+	var/list/sparks_states = list()
+	if(state == AIRLOCK_EMAG)
+		sparks_states += "sparks"
+	if(frame_state == "closed")
+		if(obj_integrity < integrity_failure)
+			sparks_states += "sparks_broken"
+		else if(obj_integrity < (0.75 * max_integrity))
+			sparks_states += "sparks_damaged"
+	else if(frame_state == "open" && obj_integrity < (0.75 * max_integrity))
+		sparks_states += "sparks_open"
+
+	var/list/solid_parts = list(get_airlock_overlay(frame_state, icon))
+	if(airlock_material)
+		solid_parts += get_airlock_overlay("[airlock_material]_[frame_state]", overlays_file)
+	else
+		solid_parts += get_airlock_overlay("fill_[frame_state]", icon)
+
+	var/list/new_overlays = solid_parts.Copy()
+	var/list/glows = list()
+	if(light_state)
+		new_overlays += get_airlock_overlay(light_state, overlays_file)
+		var/light_mask = "[light_state]_lightmask"
+		glows += get_airlock_emissive_underlay(icon_exists(overlays_file, light_mask) ? light_mask : light_state, overlays_file, src)
+
+	if(powered_lights && !panel_open)
+		var/button_state = "[frame_state]_button"
+		var/button_mask = "[frame_state]_lightmask"
+		if(light_state && icon_exists(icon, button_state))
+			new_overlays += get_airlock_overlay(button_state, icon, status_color)
+			glows += get_airlock_emissive_underlay(button_state, icon, src)
+		else if(icon_exists(overlays_file, button_mask))
+			glows += get_airlock_emissive_underlay(button_mask, overlays_file, src)
+
+	if(state != AIRLOCK_OPENING && state != AIRLOCK_CLOSING)
+		var/glow_color = light_state ? status_color : null
+		if(!glow_color && lights && unres_sides && hasPower())
+			glow_color = AIRLOCK_UNRES_LIGHT_COLOR
+		if(glow_color && (!light_on || light_color != glow_color))
+			set_light(l_range = AIRLOCK_LIGHT_RANGE, l_power = AIRLOCK_LIGHT_POWER, l_color = glow_color, l_on = TRUE)
+		else if(!glow_color && light_on)
+			set_light(l_on = FALSE)
+
+	if(panel_open)
+		var/image/panel_overlay = get_airlock_overlay("panel_[frame_state][security_level ? "_protected" : null]", overlays_file)
+		new_overlays += panel_overlay
+		solid_parts += panel_overlay
+
+	if(frame_state == "closed" && welded)
+		var/image/weld_overlay = get_airlock_overlay("welded", overlays_file)
+		new_overlays += weld_overlay
+		solid_parts += weld_overlay
+
+	for(var/sparks_state in sparks_states)
+		new_overlays += get_airlock_overlay(sparks_state, overlays_file)
+		var/sparks_mask = "[sparks_state]_lightmask"
+		glows += get_airlock_emissive_underlay(icon_exists(overlays_file, sparks_mask) ? sparks_mask : sparks_state, overlays_file, src)
+
+	var/notetype = note_type()
+	if(notetype)
+		var/image/note_overlay = get_airlock_overlay(frame_state == "closed" ? notetype : "[notetype]_[frame_state]", note_overlay_file)
+		new_overlays += note_overlay
+		solid_parts += note_overlay
 
 	cut_overlays()
-
-	add_overlay(list(
-		frame_overlay,
-		filling_overlay,
-		lights_overlay,
-		panel_overlay,
-		weld_overlay,
-		sparks_overlay,
-		damag_overlay,
-		note_overlay,
-	))
-
+	add_overlay(new_overlays)
 	add_overlay(check_unres())
 
-	//EMISSIVE ICONS
 	underlays.Cut()
-	for(var/image/body_part in list(frame_overlay, filling_overlay, panel_overlay, weld_overlay, note_overlay))
+	for(var/image/body_part as anything in solid_parts)
 		underlays += get_airlock_emissive_blocker(body_part.icon_state, body_part.icon, src)
-	for(var/mutable_appearance/glow in list(buttons_underlay, lights_underlay, damag_underlay, sparks_underlay))
-		underlays += glow
+	underlays += glows
 
-/proc/get_airlock_overlay(icon_state, icon_file)
-	var/iconkey = "[icon_state][icon_file]"
+/proc/get_airlock_overlay(icon_state, icon_file, state_color)
+	var/iconkey = "[icon_state][icon_file][state_color]"
 	if(GLOB.airlock_overlays[iconkey])
 		return GLOB.airlock_overlays[iconkey]
-	GLOB.airlock_overlays[iconkey] = image(icon_file, icon_state)
-	return GLOB.airlock_overlays[iconkey]
+	var/image/airlock_overlay = image(icon_file, icon_state)
+	airlock_overlay.color = state_color
+	GLOB.airlock_overlays[iconkey] = airlock_overlay
+	return airlock_overlay
 
 /proc/get_airlock_emissive_underlay(icon_state, icon_file, atom/offset_spokesman)
 	var/turf/our_turf = get_turf(offset_spokesman)
@@ -760,7 +710,6 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 /obj/machinery/door/proc/check_unres() //unrestricted sides. This overlay indicates which directions the player can access even without an ID
 	if(hasPower() && unres_sides)
 		. = list()
-		set_light(l_range = 1, l_power = 1, l_color = "#00FF00", l_on = TRUE)
 		if(unres_sides & NORTH)
 			var/image/I = image(icon = 'icons/obj/doors/airlocks/station/overlays.dmi', icon_state = "unres_n") //layer=src.layer+1
 			I.pixel_z = 32
@@ -1739,6 +1688,15 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 #undef AIRLOCK_INTEGRITY_MULTIPLIER
 #undef AIRLOCK_DAMAGE_DEFLECTION_N
 #undef AIRLOCK_DAMAGE_DEFLECTION_R
+
+#undef AIRLOCK_LIGHT_RANGE
+#undef AIRLOCK_LIGHT_POWER
+#undef AIRLOCK_POWERON_LIGHT_COLOR
+#undef AIRLOCK_BOLTS_LIGHT_COLOR
+#undef AIRLOCK_ACCESS_LIGHT_COLOR
+#undef AIRLOCK_EMERGENCY_LIGHT_COLOR
+#undef AIRLOCK_DENY_LIGHT_COLOR
+#undef AIRLOCK_UNRES_LIGHT_COLOR
 
 #undef UI_GREEN
 #undef UI_ORANGE

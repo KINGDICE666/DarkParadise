@@ -54,6 +54,114 @@
 	glass_type = /obj/machinery/door/airlock/science/glass
 	airlock_type = /obj/machinery/door/airlock/science
 
+/obj/structure/door_assembly/door_assembly_viro
+	name = "virology airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/virology.dmi'
+	base_name = "virology airlock"
+	glass_type = /obj/machinery/door/airlock/virology/glass
+	airlock_type = /obj/machinery/door/airlock/virology
+
+/obj/structure/door_assembly/door_assembly_hydro
+	name = "hydroponics airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/botany.dmi'
+	base_name = "hydroponics airlock"
+	glass_type = /obj/machinery/door/airlock/hydroponics/glass
+	airlock_type = /obj/machinery/door/airlock/hydroponics
+
+/obj/structure/door_assembly/door_assembly_service
+	name = "service airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/service.dmi'
+	base_name = "service airlock"
+	glass_type = /obj/machinery/door/airlock/service/glass
+	airlock_type = /obj/machinery/door/airlock/service
+
+/obj/structure/door_assembly/door_assembly_corporate
+	name = "corporate airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/corporate.dmi'
+	base_name = "corporate airlock"
+	glass_type = /obj/machinery/door/airlock/corporate/glass
+	airlock_type = /obj/machinery/door/airlock/corporate
+
+/obj/structure/door_assembly/door_assembly_sec/blue
+	icon = 'icons/obj/doors/airlocks/station/securityblue.dmi'
+	glass_type = /obj/machinery/door/airlock/security/blue/glass
+	airlock_type = /obj/machinery/door/airlock/security/blue
+
+/obj/structure/door_assembly/door_assembly_sec/old
+	icon = 'icons/obj/doors/airlocks/station/securitysoul.dmi'
+	glass_type = /obj/machinery/door/airlock/security/old/glass
+	airlock_type = /obj/machinery/door/airlock/security/old
+
+/obj/structure/door_assembly/door_assembly_captain
+	name = "captain airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/captain.dmi'
+	base_name = "captain airlock"
+	glass_type = /obj/machinery/door/airlock/captain/glass
+	airlock_type = /obj/machinery/door/airlock/captain
+
+/obj/structure/door_assembly/door_assembly_hop
+	name = "head of personnel airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/hop.dmi'
+	base_name = "head of personnel airlock"
+	glass_type = /obj/machinery/door/airlock/hop/glass
+	airlock_type = /obj/machinery/door/airlock/hop
+
+/obj/structure/door_assembly/door_assembly_hos
+	name = "head of security airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/hos.dmi'
+	base_name = "head of security airlock"
+	glass_type = /obj/machinery/door/airlock/hos/glass
+	airlock_type = /obj/machinery/door/airlock/hos
+
+/obj/structure/door_assembly/door_assembly_ce
+	name = "chief engineer airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/ce.dmi'
+	base_name = "chief engineer airlock"
+	glass_type = /obj/machinery/door/airlock/ce/glass
+	airlock_type = /obj/machinery/door/airlock/ce
+
+/obj/structure/door_assembly/door_assembly_rd
+	name = "research director airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/rd.dmi'
+	base_name = "research director airlock"
+	glass_type = /obj/machinery/door/airlock/rd/glass
+	airlock_type = /obj/machinery/door/airlock/rd
+
+/obj/structure/door_assembly/door_assembly_cmo
+	name = "chief medical officer airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/cmo.dmi'
+	base_name = "chief medical officer airlock"
+	glass_type = /obj/machinery/door/airlock/cmo/glass
+	airlock_type = /obj/machinery/door/airlock/cmo
+
+/obj/structure/door_assembly/door_assembly_qm
+	name = "quartermaster airlock assembly"
+	icon = 'icons/obj/doors/airlocks/command/qm.dmi'
+	base_name = "quartermaster airlock"
+	glass_type = /obj/machinery/door/airlock/qm/glass
+	airlock_type = /obj/machinery/door/airlock/qm
+
+/obj/structure/door_assembly/door_assembly_psych
+	name = "psychologist airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/psych.dmi'
+	base_name = "psychologist airlock"
+	glass_type = /obj/machinery/door/airlock/psych/glass
+	airlock_type = /obj/machinery/door/airlock/psych
+
+/obj/structure/door_assembly/door_assembly_asylum
+	name = "asylum airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/asylum.dmi'
+	base_name = "asylum airlock"
+	glass_type = /obj/machinery/door/airlock/asylum/glass
+	airlock_type = /obj/machinery/door/airlock/asylum
+
+/obj/structure/door_assembly/door_assembly_bathroom
+	name = "bathroom airlock assembly"
+	icon = 'icons/obj/doors/airlocks/station/bathroom.dmi'
+	base_name = "bathroom airlock"
+	glass_type = /obj/machinery/door/airlock/bathroom/glass
+	airlock_type = /obj/machinery/door/airlock/bathroom
+
 /obj/structure/door_assembly/door_assembly_med
 	name = "medical airlock assembly"
 	icon = 'icons/obj/doors/airlocks/station/medical.dmi'
@@ -134,9 +242,9 @@
 
 /obj/structure/door_assembly/multi_tile
 	name = "large airlock assembly"
-	icon = 'icons/obj/doors/airlocks/glass_large/glass_large.dmi'
+	icon = 'icons/obj/doors/airlocks/multi_tile/glass.dmi'
 	base_name = "large airlock"
-	overlays_file = 'icons/obj/doors/airlocks/glass_large/overlays.dmi'
+	overlays_file = 'icons/obj/doors/airlocks/multi_tile/glass_overlays.dmi'
 	dir = EAST
 	var/width = 1
 	airlock_type = /obj/machinery/door/airlock/multi_tile

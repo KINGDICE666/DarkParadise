@@ -108,6 +108,157 @@
 
 //////////////////////////////////
 /*
+	Station Airlocks Departmental
+*/
+
+/obj/machinery/door/airlock/virology
+	icon = 'icons/obj/doors/airlocks/station/virology.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_viro
+
+/obj/machinery/door/airlock/virology/glass
+	opacity = FALSE
+	glass = TRUE
+
+/obj/machinery/door/airlock/hydroponics
+	icon = 'icons/obj/doors/airlocks/station/botany.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_hydro
+
+/obj/machinery/door/airlock/hydroponics/glass
+	opacity = FALSE
+	glass = TRUE
+
+/obj/machinery/door/airlock/service
+	icon = 'icons/obj/doors/airlocks/station/service.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_service
+
+/obj/machinery/door/airlock/service/glass
+	opacity = FALSE
+	glass = TRUE
+
+/obj/machinery/door/airlock/corporate
+	icon = 'icons/obj/doors/airlocks/station/corporate.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_corporate
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/corporate/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/security/blue
+	icon = 'icons/obj/doors/airlocks/station/securityblue.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_sec/blue
+
+/obj/machinery/door/airlock/security/blue/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/security/old
+	icon = 'icons/obj/doors/airlocks/station/securitysoul.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_sec/old
+
+/obj/machinery/door/airlock/security/old/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/captain
+	icon = 'icons/obj/doors/airlocks/command/captain.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_captain
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/captain/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/hop
+	icon = 'icons/obj/doors/airlocks/command/hop.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_hop
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/hop/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/hos
+	icon = 'icons/obj/doors/airlocks/command/hos.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_hos
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/hos/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/ce
+	icon = 'icons/obj/doors/airlocks/command/ce.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_ce
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/ce/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/rd
+	icon = 'icons/obj/doors/airlocks/command/rd.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_rd
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/rd/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/cmo
+	icon = 'icons/obj/doors/airlocks/command/cmo.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_cmo
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/cmo/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/qm
+	icon = 'icons/obj/doors/airlocks/command/qm.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_qm
+	normal_integrity = 450
+
+/obj/machinery/door/airlock/qm/glass
+	opacity = FALSE
+	glass = TRUE
+	normal_integrity = 400
+
+/obj/machinery/door/airlock/psych
+	icon = 'icons/obj/doors/airlocks/station/psych.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_psych
+
+/obj/machinery/door/airlock/psych/glass
+	opacity = FALSE
+	glass = TRUE
+
+/obj/machinery/door/airlock/asylum
+	icon = 'icons/obj/doors/airlocks/station/asylum.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_asylum
+
+/obj/machinery/door/airlock/asylum/glass
+	opacity = FALSE
+	glass = TRUE
+
+/obj/machinery/door/airlock/bathroom
+	icon = 'icons/obj/doors/airlocks/station/bathroom.dmi'
+	assemblytype = /obj/structure/door_assembly/door_assembly_bathroom
+
+/obj/machinery/door/airlock/bathroom/glass
+	opacity = FALSE
+	glass = TRUE
+
+//////////////////////////////////
+/*
 	Station Airlocks Mineral
 */
 
@@ -888,8 +1039,8 @@
 	name = "large airlock"
 	dir = EAST
 	width = 2
-	icon = 'icons/obj/doors/airlocks/glass_large/glass_large.dmi'
-	overlays_file = 'icons/obj/doors/airlocks/glass_large/overlays.dmi'
+	icon = 'icons/obj/doors/airlocks/multi_tile/metal.dmi'
+	overlays_file = 'icons/obj/doors/airlocks/multi_tile/metal_overlays.dmi'
 	note_overlay_file = 'icons/obj/doors/airlocks/glass_large/overlays.dmi'
 	assemblytype = /obj/structure/door_assembly/multi_tile
 	paintable = FALSE
@@ -901,6 +1052,8 @@
 	return
 
 /obj/machinery/door/airlock/multi_tile/glass
+	icon = 'icons/obj/doors/airlocks/multi_tile/glass.dmi'
+	overlays_file = 'icons/obj/doors/airlocks/multi_tile/glass_overlays.dmi'
 	opacity = FALSE
 	glass = TRUE
 
