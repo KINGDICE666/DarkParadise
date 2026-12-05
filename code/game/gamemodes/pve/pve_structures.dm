@@ -387,6 +387,14 @@
 	if(is_pve_friendly_projectile(mover))
 		return TRUE
 
+/obj/structure/barricade/sandbags/CanAllowThrough(atom/movable/mover, border_dir)
+	. = ..()
+	if(!isprojectile(mover))
+		return
+	var/obj/projectile/proj = mover
+	if(istype(proj.firer_source_atom, /obj/machinery/porta_turret/syndicate/pve))
+		return TRUE
+
 /obj/machinery/porta_turret/syndicate/pve/assess_living(mob/living/target)
 	if(!IS_PVE_ENEMY(target) || target.stat == DEAD || get_dist(src, target) > scan_range)
 		return TURRET_NOT_TARGET
