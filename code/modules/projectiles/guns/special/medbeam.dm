@@ -189,6 +189,8 @@
 				bones_mended = TRUE
 				bodypart.mend_fracture()
 
+	if(target.health != prev_health && isliving(loc))
+		SEND_SIGNAL(target, COMSIG_LIVING_HEALED_BY, loc, target.health - prev_health)
 	if(target.health != prev_health || bones_mended)
 		new /obj/effect/temp_visual/heal(get_turf(target), "#80F5FF")
 

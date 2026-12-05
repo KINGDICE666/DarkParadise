@@ -71,7 +71,7 @@
 /datum/pve_class/medic
 	id = PVE_CLASS_MEDIC
 	title = "Медик"
-	description = "Держит команду на ногах. Рядом с медиком союзники постепенно лечатся, с собой компактный дефибриллятор и паразитоцид. За каждого поднятого в бою — премия. Медикаменты на 40% дешевле, доступен медицинский лучемёт."
+	description = "Держит команду на ногах. Рядом с медиком союзники постепенно лечатся, с собой компактный дефибриллятор и паразитоцид. За лечение союзников и каждого поднятого в бою — премия. Медикаменты на 40% дешевле, доступен медицинский лучемёт."
 	emblem = /obj/item/storage/firstaid/regular
 	kit = list(
 		/obj/item/clothing/glasses/hud/health = 1,
@@ -86,12 +86,15 @@
 	)
 
 /datum/pve_class/medic/class_process(mob/living/carbon/human/player, list/mob/living/carbon/human/allies)
+	var/datum/game_mode/pve/mode = get_pve_mode()
 	for(var/mob/living/carbon/human/ally as anything in allies)
 		if(ally == player || ally.stat == DEAD || get_dist(ally, player) > PVE_MEDIC_AURA_RANGE)
 			continue
-		if(!ally.getBruteLoss() && !ally.getFireLoss())
+		var/damage_before = ally.getBruteLoss() + ally.getFireLoss()
+		if(!damage_before)
 			continue
 		ally.heal_overall_damage(PVE_MEDIC_AURA_HEAL, PVE_MEDIC_AURA_HEAL)
+		mode?.reward_heal(player, ally, damage_before - ally.getBruteLoss() - ally.getFireLoss())
 		if(prob(25))
 			new /obj/effect/temp_visual/heal(get_turf(ally), "#80F5FF")
 

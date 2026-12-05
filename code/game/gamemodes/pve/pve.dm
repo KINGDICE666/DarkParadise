@@ -36,6 +36,7 @@
 #define PVE_FUND_PER_WAVE 50
 #define PVE_BOUNTY_PERK_BONUS 1.15
 #define PVE_REVIVE_REWARD 40
+#define PVE_HEAL_PER_CREDIT 5
 #define PVE_VOTE_TIME (25 SECONDS)
 #define PVE_DIFFICULTY_VOTE_DELAY (40 SECONDS)
 #define PVE_COVER_CLUSTERS_MIN 7
@@ -271,6 +272,7 @@
 	account.ready_action.Grant(player)
 	RegisterSignal(player, COMSIG_LIVING_DEATH, PROC_REF(on_player_death), override = TRUE)
 	RegisterSignal(player, COMSIG_LIVING_REVIVE, PROC_REF(on_player_revive), override = TRUE)
+	RegisterSignal(player, COMSIG_LIVING_HEALED_BY, PROC_REF(on_player_healed), override = TRUE)
 	to_chat(player, span_notice("Вы — защитник Маяка. Баланс: [account.credits] кредитов. Терминалы снабжения стоят в штабе, оружейной, медбее и инженерной. Памятка лежит на столе в штабе."))
 
 /datum/game_mode/pve/proc/on_player_death(mob/living/source, gibbed)
@@ -298,6 +300,24 @@
 		helper.balloon_alert(helper, "+[PVE_REVIVE_REWARD]")
 		broadcast(span_notice("[medic.player_name] поднимает [source.real_name] прямо в бою!"))
 		return
+
+/datum/game_mode/pve/proc/on_player_healed(mob/living/source, mob/living/healer, amount)
+	SIGNAL_HANDLER
+	reward_heal(healer, source, amount)
+
+/datum/game_mode/pve/proc/reward_heal(mob/living/medic, mob/living/patient, amount)
+	if(!wave_active || finished || medic == patient || amount <= 0 || !get_account(patient))
+		return
+	var/datum/pve_account/account = get_account(medic)
+	if(account?.class_id != PVE_CLASS_MEDIC)
+		return
+	account.healed += amount
+	account.unpaid_heal += amount
+	var/payout = round(account.unpaid_heal / PVE_HEAL_PER_CREDIT)
+	if(!payout)
+		return
+	account.unpaid_heal -= payout * PVE_HEAL_PER_CREDIT
+	account.add_credits(payout)
 
 /datum/game_mode/pve/proc/set_rally_marker(turf/location, mob/living/leader)
 	if(rally_marker)
@@ -1069,7 +1089,7 @@
 	for(var/datum/pve_account/account as anything in ranking)
 		place++
 		var/datum/pve_class/player_class = classes[account.class_id]
-		lines += "[place]. [account.player_name] ([player_class?.title || "без класса"]) — убийств: [account.kills], заработано: [account.earned] кр., смертей: [account.deaths]."
+		lines += "[place]. [account.player_name] ([player_class?.title || "без класса"]) — убийств: [account.kills], заработано: [account.earned] кр., смертей: [account.deaths][account.healed ? ", вылечено: [round(account.healed)]" : ""]."
 	to_chat(world, custom_boxed_message("blue_box", lines.Join("<br>")))
 	return ..()
 
@@ -1123,6 +1143,8 @@
 	var/earned = 0
 	var/kills = 0
 	var/deaths = 0
+	var/healed = 0
+	var/unpaid_heal = 0
 	var/class_id
 	var/list/upgrades = list()
 	var/ready = FALSE
@@ -1272,6 +1294,7 @@
 #undef PVE_FUND_PER_WAVE
 #undef PVE_BOUNTY_PERK_BONUS
 #undef PVE_REVIVE_REWARD
+#undef PVE_HEAL_PER_CREDIT
 #undef PVE_VOTE_TIME
 #undef PVE_DIFFICULTY_VOTE_DELAY
 #undef PVE_COVER_CLUSTERS_MIN

@@ -122,6 +122,7 @@
 /obj/item/stack/medical/proc/human_heal(mob/living/carbon/human/target, mob/user)
 	var/selected_zone = get_priority_targeting(target, user)
 	var/obj/item/organ/external/affecting = target.get_organ(selected_zone)
+	var/health_before = target.health
 
 	target.balloon_alert(user, "применено")
 	var/rembrute = max(0, heal_brute - affecting.brute_dam) // Maxed with 0 since heal_damage let you pass in a negative value
@@ -168,6 +169,7 @@
 		target.balloon_alert(user, "применение на [GLOB.body_zone[affecting.limb_zone][PREPOSITIONAL]] цели")
 	if(should_update_health)
 		target.updatehealth("[name] heal")
+		SEND_SIGNAL(target, COMSIG_LIVING_HEALED_BY, user, target.health - health_before)
 	if(update_damage_icon)
 		target.UpdateDamageIcon()
 
