@@ -149,6 +149,8 @@
 	to_chat(user, span_danger("Вы пытаетесь снять [item.declent_ru(ACCUSATIVE)] с [source.declent_ru(GENITIVE)]..."))
 	add_attack_logs(user, source, "Attempting stripping of [item]")
 	item.add_fingerprint(user)
+	if(ismob(source))
+		SEND_SIGNAL(source, COMSIG_MOB_STRIP_ATTEMPT, user, item)
 
 	if(ishuman(source))
 		var/mob/living/carbon/human/victim_human = source

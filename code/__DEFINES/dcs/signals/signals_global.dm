@@ -64,3 +64,5 @@
 
 /// Swarmer core was destroyed
 #define COMSIG_GLOB_SWARMER_CORE_DESTROYED "!swarmer_core_destroy"
+
+#define COMSIG_GLOB_MOB_POINTED "!mob_pointed"

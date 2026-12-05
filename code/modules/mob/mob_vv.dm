@@ -15,6 +15,7 @@
 	VV_DROPDOWN_OPTION(VV_HK_GODMODE, "Toggle Godmode")
 	VV_DROPDOWN_OPTION(VV_HK_REGEN_ICONS, "Regenerate Icons")
 	VV_DROPDOWN_OPTION(VV_HK_GIB, "Gib")
+	VV_DROPDOWN_OPTION(VV_HK_LLM_BRAIN, "Toggle LLM Brain")
 
 /mob/vv_do_topic(list/href_list)
 	. = ..()
@@ -116,10 +117,89 @@
 	if(href_list[VV_HK_GIB])
 		return SSadmin_verbs.dynamic_invoke_verb(usr, /datum/admin_verb/gib_them, src)
 
+	if(href_list[VV_HK_LLM_BRAIN])
+		if(!check_rights(R_EVENT))
+			return
+
+		var/datum/component/llm_npc/brain = GetComponent(/datum/component/llm_npc)
+		if(brain)
+			qdel(brain)
+			log_and_message_admins("has removed the LLM brain from [key_name(src)]")
+			return
+
+		var/static/list/roles = list("By job on the ID", "Free", "Keeps to this area", "Bartender", "Bartender without the gun", "Scientist")
+		var/role = tgui_input_list(usr, "What does this character do?", "LLM Brain", roles)
+		if(!role || QDELETED(src))
+			return
+		if(role == "By job on the ID")
+			role = llm_role_by_job()
+			to_chat(usr, "Role by job: [role].", confidential = TRUE)
+		var/static/list/default_personas = list(
+			"Bartender" = "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт.",
+			"Bartender without the gun" = "Бармен станционного бара: приветливый, любит поболтать и посоветовать напиток, бар бережёт.",
+			"Scientist" = "Учёный научного отдела: увлечённый исследованиями, охотно печатает нужное экипажу и объясняет, что делает.",
+		)
+		var/default_persona = default_personas[role] || ""
+		var/persona = tgui_input_text(usr, "Who is this character? Job, personality, manner of speech.", "LLM Brain", default_persona, max_length = MAX_MESSAGE_LEN, multiline = TRUE)
+		if(!persona || QDELETED(src))
+			return
+		if(role == "Bartender" && ishuman(src) && tgui_alert(usr, "Dress them as a bartender and give a shotgun?", "LLM Brain", list("Yes", "No")) == "Yes")
+			var/mob/living/carbon/human/bartender = src
+			bartender.equipOutfit(/datum/outfit/job/bartender)
+			var/obj/item/gun/projectile/revolver/doublebarrel/shotgun = new(bartender.loc)
+			if(!bartender.equip_to_slot_if_possible(shotgun, ITEM_SLOT_SUITSTORE, disable_warning = TRUE))
+				bartender.put_in_hands(shotgun)
+		if(role == "Scientist" && ishuman(src) && tgui_alert(usr, "Dress them as a scientist?", "LLM Brain", list("Yes", "No")) == "Yes")
+			var/mob/living/carbon/human/scientist = src
+			scientist.equipOutfit(/datum/outfit/job/scientist)
+		var/added
+		switch(role)
+			if("Bartender")
+				added = AddComponent(/datum/component/llm_npc/bartender, persona)
+			if("Bartender without the gun")
+				added = AddComponent(/datum/component/llm_npc/bartender, persona, FALSE)
+			if("Scientist")
+				added = AddComponent(/datum/component/llm_npc/scientist, persona)
+			if("Keeps to this area")
+				added = AddComponent(/datum/component/llm_npc, persona, get_area(src))
+			else
+				added = AddComponent(/datum/component/llm_npc, persona)
+		if(!added)
+			to_chat(usr, "This mob can't have an LLM brain.", confidential = TRUE)
+			return
+		log_and_message_admins("has given [key_name(src)] an LLM brain ([role]): [persona]")
+
 	if(href_list[VV_HK_BUILDMODE])
 		if(!check_rights(R_BUILDMODE))
 			return
 		togglebuildmode(src)
+
+/mob/proc/llm_role_by_job()
+	var/list/jobs = list(lowertext(mind?.assigned_role))
+	if(ishuman(src))
+		var/mob/living/carbon/human/human = src
+		jobs += lowertext(human.get_assignment("", ""))
+	var/static/list/job_roles = list(
+		"bartender" = "Bartender",
+		"бармен" = "Bartender",
+		"scientist" = "Scientist",
+		"research director" = "Scientist",
+		"учен" = "Scientist",
+		"учён" = "Scientist",
+		"научный руководитель" = "Scientist",
+	)
+	for(var/job in jobs)
+		if(!job)
+			continue
+		for(var/word in job_roles)
+			if(findtext(job, word))
+				return job_roles[word]
+	for(var/obj/machinery/chem_dispenser/dispenser in range(7, src))
+		if(dispenser.is_drink)
+			return "Bartender without the gun"
+	if(locate(/obj/machinery/computer/rdconsole) in range(7, src))
+		return "Scientist"
+	return "Free"
 
 /mob/vv_auto_rename(new_name, list/ru_declensions)
 	// Do not do parent's actions, as we *usually* do this differently.

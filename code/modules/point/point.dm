@@ -20,6 +20,7 @@
 	if((pointed_atom in src) || (pointed_atom.loc in src))
 		create_point_bubble(pointed_atom)
 		SEND_SIGNAL(src, COMSIG_MOB_POINTED, pointed_atom)
+		SEND_GLOBAL_SIGNAL(COMSIG_GLOB_MOB_POINTED, src, pointed_atom)
 		return
 
 	var/turf/pointed_turf = get_turf(pointed_atom)
@@ -27,6 +28,7 @@
 		return
 
 	SEND_SIGNAL(src, COMSIG_MOB_POINTED, pointed_atom)
+	SEND_GLOBAL_SIGNAL(COMSIG_GLOB_MOB_POINTED, src, pointed_atom)
 	var/obj/visual = new /obj/effect/temp_visual/point(source_turf, invisibility)
 
 	/// Set position

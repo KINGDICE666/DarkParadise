@@ -437,6 +437,30 @@ TOPIC_FILTERING_WHITELIST 127.0.0.1
 #TTS_ENABLED
 #TTS_CACHE
 
+## LLM NPCs (admin VV dropdown "Toggle LLM Brain"). Any OpenAI-compatible chat completions endpoint works.
+#LLM_ENABLED
+#LLM_API_KEY sk-or-mykey
+#LLM_API_URL https://openrouter.ai/api/v1/chat/completions
+#LLM_MODEL openrouter/free
+## For Cloudflare Workers AI, use a Workers AI API token and the following URL and model.
+#LLM_API_URL https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1/chat/completions
+#LLM_MODEL @cf/google/gemma-4-26b-a4b-it
+## Backup providers, tried in order when the previous one fails, answers 429 or stays silent: URL MODEL KEY
+#LLM_FALLBACK https://api.neuralgate.ru/v1/chat/completions google/gemma-4-26b-a4b-it ng-proj-mykey
+#LLM_FALLBACK https://api.cloudflare.com/client/v4/accounts/<OTHER_ACCOUNT_ID>/ai/v1/chat/completions @cf/google/gemma-4-26b-a4b-it mytoken
+## Seconds to wait for a provider before switching to the next one
+#LLM_PROVIDER_TIMEOUT 20
+## OpenRouter-style gateways: route every non-Cloudflare request to the cheapest host (price, throughput or latency)
+#LLM_PROVIDER_SORT price
+## OpenRouter-style gateways: send every non-Cloudflare request to these hosts first, comma separated; one host keeps the prompt cache warm, others are used only when it is down
+#LLM_PROVIDER_ORDER alibaba,baidu
+#LLM_MAX_TOKENS 400
+## Requests per round across all NPCs; 0 disables requests
+#LLM_ROUND_REQUEST_LIMIT 2000
+#LLM_MAX_PENDING_REQUESTS 10
+## Write every full prompt into llm.log, for replaying them with tools/llm_npc/replay_prompts.py
+#LLM_LOG_PROMPTS
+
 # Number of players required for automatic gamemode change to extended. Doesn't work if set to zero or commented
 #AUTO_EXTENDED_PLAYERS_NUM 10
 
