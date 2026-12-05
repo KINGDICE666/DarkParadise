@@ -30,9 +30,12 @@
 #define BARTENDER_GLASS_LIMIT 50
 #define BARTENDER_ALLOW_TIME (5 MINUTES)
 #define BARTENDER_ALLOW_MAX_MINUTES 30
+#define BARTENDER_LISTED_WANTED 12
+#define BARTENDER_LISTED_SUPPLIES 6
 
 /datum/component/llm_npc/bartender
 	var/list/known_drinks = list()
+	var/list/wanted_drinks = list()
 	var/list/orders = list()
 	var/list/served = list()
 	var/list/staff_turfs = list()
@@ -197,7 +200,8 @@ You are the bartender of this bar: stay in it, serve customers and keep it tidy.
 Customers name drinks loosely, in any case and language: «молока» is Молоко, «отвертку» is the Отвёртка cocktail, not a tool. Pick the matching drink from your menu; every menu drink is served as it is, even a plain one like milk or juice.
 When asked to come back to the bar or behind the counter, go target=counter; the storeroom behind your counter is the backroom, the customers' side is the hall.
 mix target=drink id from the menu item=person count=glasses amount=units: make the drink and put it on the counter in front of that person, they take it themselves. To move a ready drink in front of someone, use give target=person item=glass; never put a glass on a person, that makes them drink it. Tables marked "back table" are behind you, customers cannot reach them. Leave item empty to keep the drink in your hand. count is how many glasses («3 отвертки» is count=3), one mix makes them all. amount is optional and means units in each glass, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it only when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). When the customer is not here (they ordered over the radio), put their name in item, never the id of someone else: the drinks wait for them on the counter. To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}; the numbers are units of each drink, all of them together must fit one glass ([BARTENDER_GLASS_LIMIT] units at most). Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
-recipe target=drink name or menu id: recall what a drink is made of and whether you can make it here; you see the answer on your next turn. Use it when asked about a drink that is not on your menu.
+recipe target=drink name or menu id: recall what a drink is made of, whether it has alcohol and whether you can make it here; you see the answer on your next turn. You do not remember recipes by heart: before you tell what a drink is made of, or argue about it, recall it; never guess. Your menu tells which drinks have alcohol.
+Some drinks need an ingredient your dispensers do not have: they are listed with what is missing and where to get it. Ask for it over the radio, or fetch the raw thing yourself and mix grinds or juices it in your grinder. Once the ingredient is at hand (a bottle or a beaker behind your counter or in your hands, or something to grind there), the drink is on your menu and mix uses the ingredient by itself.
 Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
 Behind your counter is staff only, but you decide who may come in: when someone asks to come behind it for a good reason (to help you, to take something, to fix something) and you agree, use allow target=person (amount=minutes, 5 by default) and open the counter door for them if it is closed; forbid target=person takes it back. Say no to strangers without a reason, to the very drunk and to whoever made trouble. Your counter guard leaves alone whoever you let in.
@@ -218,19 +222,36 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	if(!length(dispensers))
 		situation += "There are no working drink dispensers at your bar, you cannot mix drinks now."
 		return
-	var/list/available = available_reagents(dispensers)
+	var/list/available = available_reagents(dispensers) | supplies()
 	var/has_shaker = !!find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
-	var/list/menu = list()
+	var/list/soft = list()
+	var/list/strong = list()
+	var/list/wanted = list()
+	wanted_drinks = list()
 	for(var/drink in available | recipes())
-		if(!is_drink(drink) || !add_ingredients(drink, 1, available, list(), 0))
-			continue
-		if(!has_shaker && needs_shaking(drink, available, 0))
+		if(!is_drink(drink) || (!has_shaker && needs_shaking(drink, available, 0)))
 			continue
 		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
-		var/id = "d[length(known_drinks) + 1]"
-		known_drinks[id] = drink
-		menu += "[id] [reagent.name]"
-	situation += "Drinks you can make: [menu.Join(", ")]."
+		if(add_ingredients(drink, 1, available, list(), 0))
+			var/id = "d[length(known_drinks) + length(wanted_drinks) + 1]"
+			known_drinks[id] = drink
+			if(is_alcoholic(drink))
+				strong += "[id] [reagent.name]"
+			else
+				soft += "[id] [reagent.name]"
+			continue
+		if(length(wanted) >= BARTENDER_LISTED_WANTED)
+			continue
+		var/list/missing = list()
+		if(!missing_ingredients(drink, available, missing, 0) || length(missing) != 1)
+			continue
+		var/id = "d[length(known_drinks) + length(wanted_drinks) + 1]"
+		wanted_drinks[id] = drink
+		var/datum/reagent/missing_reagent = GLOB.chemical_reagents_list[missing[1]]
+		wanted += "[id] [reagent.name] ([is_alcoholic(drink) ? "with alcohol" : "no alcohol"]; needs [missing_reagent.name]: [ingredient_hint(missing[1])])"
+	situation += "Drinks you can make. Without alcohol: [length(soft) ? soft.Join(", ") : "none"]. With alcohol: [length(strong) ? strong.Join(", ") : "none"]."
+	if(length(wanted))
+		situation += "Drinks you could make with one more ingredient: [wanted.Join("; ")]."
 
 /datum/component/llm_npc/bartender/describe_role(list/situation)
 	prune_orders()
@@ -242,6 +263,28 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 			situation += "You have no shaker, so you can only make drinks that need no shaking: a shaken cocktail does not form when you pour its ingredients into one glass."
 		if(!find_glass(1, TRUE) && !find_glass_vendor())
 			situation += "There are no clean glasses around."
+		var/list/supply_lines = list()
+		var/list/supply = supplies()
+		var/static/list/ingredients
+		if(!ingredients)
+			ingredients = list()
+			for(var/result in recipes())
+				var/datum/chemical_reaction/reaction = recipes()[result]
+				if(is_drink(result))
+					ingredients |= reaction.required_reagents | reaction.required_catalysts
+		for(var/reagent_type in supply)
+			if(!is_drink(reagent_type) && !(reagent_type in ingredients))
+				continue
+			var/datum/reagent/reagent = GLOB.chemical_reagents_list[reagent_type]
+			var/list/sources = supply[reagent_type]
+			var/list/source = sources[1]
+			var/datum/weakref/source_ref = source["grind"] || source["source"]
+			var/atom/source_atom = source_ref?.resolve()
+			supply_lines += "[reagent.name] (in [source_atom ? (id_of(source_atom) || source_atom.declent_ru(PREPOSITIONAL)) : "the grinder"][source["grind"] ? ", to grind" : ""])"
+			if(length(supply_lines) >= BARTENDER_LISTED_SUPPLIES)
+				break
+		if(length(supply_lines))
+			situation += "Extra ingredients at hand besides your dispensers: [supply_lines.Join(", ")]."
 	if(recipe_info && world.time < recipe_until)
 		situation += "Recipe you recalled: [recipe_info]"
 
@@ -302,7 +345,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		var/value = raw_step[field]
 		if(!istext(value) || !length(trim(value)))
 			continue
-		if(!drink_id && find_drink(value))
+		if(!drink_id && (find_drink(value) || find_wanted(value)))
 			drink_id = value
 			continue
 		var/mob/living/someone = find_atom(value)
@@ -328,6 +371,14 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 			portions[part_drink] += part_amount
 	else
 		var/drink = find_drink(drink_id)
+		var/wanted_drink = !drink && find_wanted(drink_id)
+		if(wanted_drink)
+			var/list/missing = list()
+			missing_ingredients(wanted_drink, available_reagents(find_dispensers()) | supplies(), missing, 0)
+			var/datum/reagent/wanted_reagent = GLOB.chemical_reagents_list[wanted_drink]
+			var/datum/reagent/missing_reagent = length(missing) ? GLOB.chemical_reagents_list[missing[1]] : null
+			fail_plan("(you cannot make [wanted_reagent.name] yet: you have no [missing_reagent?.name || "ingredient for it"]; [length(missing) ? ingredient_hint(missing[1]) : "say so"])")
+			return list()
 		if(!drink)
 			fail_plan("(mix needs a drink from your menu: put its id in target and the person in item, like {\"do\":\"mix\",\"target\":\"d3\",\"item\":\"p1\"}; if the drink is not on the menu, say so)")
 			return list()
@@ -339,7 +390,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		portions[drink] = amount > 0 ? amount : BARTENDER_DRINK_VOLUME
 	if(customer && customer.get_drunkenness() >= BARTENDER_CUTOFF_DRUNK)
 		for(var/drink in portions)
-			if(ispath(drink, /datum/reagent/consumable/ethanol))
+			if(is_alcoholic(drink))
 				fail_plan("([customer.name] is too drunk for alcohol: refuse kindly and offer water, juice or coffee instead)")
 				return list()
 	var/list/names = list()
@@ -503,6 +554,10 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 			return TRUE
 		if("serve")
 			return serve(target, item)
+		if("grind")
+			return grind(target, item)
+		if("add")
+			return add_from(target, item)
 	return ..()
 
 /datum/component/llm_npc/bartender/proc/serve(mob/living/customer, obj/item/glass)
@@ -698,20 +753,24 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		fail_plan("(you do not know a drink called [query])")
 		return
 	var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
-	var/list/available = available_reagents(find_dispensers())
-	var/list/known_recipes = recipes()
-	var/datum/chemical_reaction/reaction = known_recipes[drink]
+	var/list/available = available_reagents(find_dispensers()) | supplies()
+	var/datum/chemical_reaction/reaction = all_recipes()[drink]
 	var/list/parts = list()
+	var/list/lacking = list()
 	if(reaction)
 		for(var/required in reaction.required_reagents)
 			var/datum/reagent/part = GLOB.chemical_reagents_list[required]
 			var/can_get = add_ingredients(required, 1, available, list(), 1)
 			parts += "[reaction.required_reagents[required]] [part?.name || required][can_get ? "" : " (you have none)"]"
+			if(!can_get)
+				lacking += "[part?.name || required]: [ingredient_hint(required)]"
 		if(reaction.requires_shaking)
 			parts += "shaken"
+		if(reaction.min_temp > T20C)
+			parts += "heated to [round(reaction.min_temp - T0C)]°C, which you cannot do at the bar"
 	var/on_menu = add_ingredients(drink, 1, available, list(), 0)
 	var/made_of = length(parts) ? "made of [parts.Join(" + ")]" : (reaction ? "a mix" : "poured as it is, not mixed")
-	recipe_info = "[reagent.name]: [made_of]; [on_menu ? "you can make it" : "you cannot make it here now"]."
+	recipe_info = "[reagent.name] ([is_alcoholic(drink) ? "with alcohol" : "no alcohol"]): [made_of]; [on_menu ? "you can make it" : "you cannot make it here now"][!on_menu && length(lacking) ? "; to get what is missing: [lacking.Join("; ")]" : ""]."
 	recipe_until = world.time + BARTENDER_RECIPE_TIME
 	log_llm("[parent]: recalled the recipe: [recipe_info]")
 	follow_up()
@@ -1078,7 +1137,9 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 
 /datum/component/llm_npc/bartender/proc/plan_drink(list/portions, drink_id, allow_vend = TRUE, list/order)
 	var/list/dispensers = find_dispensers()
-	var/list/available = available_reagents(dispensers)
+	var/list/dispensable = available_reagents(dispensers)
+	var/list/supply = supplies()
+	var/list/available = dispensable | supply
 	var/list/ingredients = list()
 	var/needs_shaker = FALSE
 	for(var/drink in portions)
@@ -1124,9 +1185,18 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 
 	var/obj/item/reagent_containers/mixer = shaker || glass
 	var/list/steps = list()
+	var/list/extra_steps = list()
 	var/obj/machinery/chem_dispenser/current_dispenser
 	var/list/portion
 	for(var/ingredient in ingredients)
+		if(!(ingredient in dispensable))
+			var/list/supply_part = supply_steps(ingredient, max(1, round(ingredients[ingredient], 1)), mixer, order, supply)
+			if(!length(supply_part))
+				var/datum/reagent/lacking = GLOB.chemical_reagents_list[ingredient]
+				fail_plan("(you did not make [drink_name]: there is not enough [lacking.name] at hand)")
+				return list()
+			extra_steps += supply_part
+			continue
 		if(!current_dispenser || !(ingredient in current_dispenser.dispensable_reagents))
 			for(var/obj/machinery/chem_dispenser/dispenser as anything in dispensers)
 				if(ingredient in dispenser.dispensable_reagents)
@@ -1135,13 +1205,187 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 			portion = list()
 			steps += list(list("do" = "dispense", "target" = WEAKREF(current_dispenser), "item" = WEAKREF(mixer), "reagents" = portion, "order" = order))
 		portion[ingredient] = max(1, round(ingredients[ingredient], 1))
-	var/list/first_step = steps[1]
-	first_step["empty_first"] = TRUE
+	steps += extra_steps
+	for(var/list/step as anything in steps)
+		if(step["do"] in list("dispense", "add"))
+			step["empty_first"] = TRUE
+			break
 	if(shaker)
 		steps += list(list("do" = "activate", "item" = WEAKREF(shaker), "order" = order))
 		steps += list(list("do" = "pour", "target" = WEAKREF(glass), "item" = WEAKREF(shaker), "order" = order))
 		steps += list(list("do" = "take", "target" = WEAKREF(glass), "order" = order))
 	return steps
+
+/datum/component/llm_npc/bartender/proc/is_alcoholic(drink)
+	var/datum/reagent/consumable/ethanol/alcohol = GLOB.chemical_reagents_list[drink]
+	return istype(alcohol) && alcohol.alcohol_perc > 0
+
+/datum/component/llm_npc/bartender/proc/all_recipes()
+	var/static/list/all_recipes
+	if(all_recipes)
+		return all_recipes
+	all_recipes = list()
+	for(var/reagent in GLOB.chemical_reactions_list)
+		for(var/datum/chemical_reaction/reaction as anything in GLOB.chemical_reactions_list[reagent])
+			if(reaction.result && reaction.result_amount && !all_recipes[reaction.result])
+				all_recipes[reaction.result] = reaction
+	return all_recipes
+
+/datum/component/llm_npc/bartender/proc/missing_ingredients(reagent_type, list/available, list/missing, depth)
+	if(reagent_type in available)
+		return TRUE
+	var/datum/chemical_reaction/reaction = depth < BARTENDER_RECIPE_DEPTH ? recipes()[reagent_type] : null
+	if(!reaction)
+		if(!depth)
+			return FALSE
+		missing |= reagent_type
+		return TRUE
+	for(var/required in reaction.required_reagents | reaction.required_catalysts)
+		missing_ingredients(required, available, missing, depth + 1)
+	return TRUE
+
+/datum/component/llm_npc/bartender/proc/find_wanted(text)
+	if(!istext(text) || !text)
+		return
+	var/id = short_id(text)
+	if(wanted_drinks[id])
+		return wanted_drinks[id]
+	var/wanted = drink_key(id)
+	if(!wanted)
+		return
+	for(var/wanted_id in wanted_drinks)
+		var/datum/reagent/reagent = GLOB.chemical_reagents_list[wanted_drinks[wanted_id]]
+		if(drink_key(reagent.name) == wanted)
+			return wanted_drinks[wanted_id]
+
+/datum/component/llm_npc/bartender/proc/find_grinder()
+	for(var/obj/machinery/reagentgrinder/grinder in range(BARTENDER_BAR_RANGE, work_origin()))
+		if(grinder.beaker && grinder.is_operational() && (!home_area || get_area(grinder) == home_area || staff_side(grinder)))
+			return grinder
+
+/datum/component/llm_npc/bartender/proc/grind_yield(obj/machinery/reagentgrinder/grinder, obj/item/thing)
+	. = list()
+	if(istype(thing, /obj/item/stack/sheet))
+		var/list/allowed = grinder.get_allowed_by_id(thing)
+		for(var/reagent_type in allowed)
+			if(allowed[reagent_type] > 0)
+				.[reagent_type] = allowed[reagent_type] * (grinder.efficiency || 1)
+	else if(istype(thing, /obj/item/reagent_containers/food/snacks/grown))
+		var/list/juice = grinder.get_allowed_juice_by_id(thing)
+		for(var/reagent_type in juice)
+			.[reagent_type] = grinder.get_juice_amount(thing) * (grinder.efficiency || 1)
+
+/datum/component/llm_npc/bartender/proc/raw_for(obj/machinery/reagentgrinder/grinder, reagent_type)
+	. = list()
+	for(var/item_type in grinder.blend_items)
+		var/list/yield = grinder.blend_items[item_type]
+		if(ispath(item_type, /obj/item/stack/sheet) && yield[reagent_type] > 0)
+			var/obj/item/raw = item_type
+			. += "grind [initial(raw.name)] sheets"
+	for(var/item_type in grinder.juice_items)
+		var/list/yield = grinder.juice_items[item_type]
+		if(reagent_type in yield)
+			var/obj/item/raw = item_type
+			. += "juice [initial(raw.name)]"
+
+/datum/component/llm_npc/bartender/proc/ingredient_hint(reagent_type)
+	var/ask = "ask chemistry or cargo for it"
+	if(ispath(reagent_type, /datum/reagent/consumable/ethanol))
+		ask = "ask cargo for a bottle"
+	else if(ispath(reagent_type, /datum/reagent/medicine))
+		ask = "ask medbay or chemistry for it"
+	else if(ispath(reagent_type, /datum/reagent/consumable))
+		ask = "ask the kitchen or botany for it"
+	var/obj/machinery/reagentgrinder/grinder = find_grinder()
+	var/list/raw = grinder ? raw_for(grinder, reagent_type) : list()
+	if(!length(raw))
+		return ask
+	return "[raw[1]] in your grinder, or [ask]"
+
+/datum/component/llm_npc/bartender/proc/staff_stock(obj/item/thing)
+	var/turf/spot = get_turf(thing)
+	if(!isturf(thing.loc))
+		return FALSE
+	if(counter_turfs[spot])
+		return FALSE
+	if(!length(staff_turfs))
+		return get_area(thing) == home_area
+	return staff_side(thing) || place_of(thing) == BARTENDER_BACKROOM
+
+/datum/component/llm_npc/bartender/proc/add_supply(list/supply, reagent_type, list/source)
+	var/list/sources = supply[reagent_type] || list()
+	sources += list(source)
+	supply[reagent_type] = sources
+
+/datum/component/llm_npc/bartender/proc/supplies()
+	. = list()
+	var/mob/living/npc = parent
+	var/list/reserved = reserved_containers()
+	var/list/candidates = npc.get_all_gear()
+	for(var/obj/item/thing in range(BARTENDER_BAR_RANGE, work_origin()))
+		if(staff_stock(thing))
+			candidates |= thing
+	for(var/obj/item/reagent_containers/cup/container in candidates)
+		if((container in reserved) || istype(container, /obj/item/reagent_containers/cup/glass/shaker) || istype(container, /obj/item/reagent_containers/cup/glass/drinkingglass) || !container.reagents?.total_volume)
+			continue
+		for(var/datum/reagent/reagent as anything in container.reagents.reagent_list)
+			add_supply(., reagent.type, list("source" = WEAKREF(container), "amount" = reagent.volume))
+	var/obj/machinery/reagentgrinder/grinder = find_grinder()
+	if(!grinder)
+		return
+	for(var/datum/reagent/reagent as anything in grinder.beaker.reagents.reagent_list)
+		add_supply(., reagent.type, list("source" = WEAKREF(grinder), "amount" = reagent.volume))
+	for(var/obj/item/thing in candidates)
+		var/list/yield = grind_yield(grinder, thing)
+		for(var/reagent_type in yield)
+			add_supply(., reagent_type, list("source" = WEAKREF(grinder), "grind" = WEAKREF(thing), "mode" = isstack(thing) ? "grind" : "juice", "amount" = yield[reagent_type]))
+
+/datum/component/llm_npc/bartender/proc/supply_steps(reagent_type, amount, obj/item/reagent_containers/mixer, list/order, list/supply)
+	for(var/list/source as anything in supply[reagent_type])
+		if(source["amount"] < amount)
+			continue
+		var/list/add = list("do" = "add", "target" = source["source"], "item" = WEAKREF(mixer), "reagent" = reagent_type, "amount" = amount, "order" = order)
+		if(!source["grind"])
+			return list(add)
+		return list(list("do" = "grind", "target" = source["source"], "item" = source["grind"], "mode" = source["mode"], "order" = order), add)
+
+/datum/component/llm_npc/bartender/proc/grind(obj/machinery/reagentgrinder/grinder, obj/item/thing)
+	var/mob/living/npc = parent
+	if(!istype(grinder) || grinder.operating || !grinder.beaker || !npc.Adjacent(grinder) || !hold_in_active_hand(thing) || length(grinder.holdingitems) >= grinder.limit)
+		return FALSE
+	var/obj/item/portion = thing
+	if(isstack(thing))
+		var/obj/item/stack/stack = thing
+		if(stack.amount > 1)
+			portion = stack.split(npc, 1)
+	if(portion == thing ? !npc.transfer_item_to_loc(thing, grinder) : !portion.forceMove(grinder))
+		return FALSE
+	grinder.holdingitems += portion
+	npc.face_atom(grinder)
+	npc.visible_message(span_notice("[npc] загружа[PLUR_ET_YUT(npc)] [portion.declent_ru(ACCUSATIVE)] в [grinder.declent_ru(ACCUSATIVE)]."))
+	if(current_step["mode"] == "juice")
+		grinder.juice()
+	else
+		grinder.grind()
+	return TRUE
+
+/datum/component/llm_npc/bartender/proc/add_from(atom/source, obj/item/reagent_containers/mixer)
+	var/mob/living/npc = parent
+	var/obj/machinery/reagentgrinder/grinder = source
+	var/datum/reagents/holder = istype(grinder) ? grinder.beaker?.reagents : source.reagents
+	var/reagent_type = current_step["reagent"]
+	var/amount = current_step["amount"]
+	if(!holder || !hold_in_active_hand(mixer) || (!npc.Adjacent(source) && !(source in npc.get_all_gear())) || holder.get_reagent_amount(reagent_type) < amount)
+		return FALSE
+	if(current_step["empty_first"] && mixer.reagents.total_volume)
+		mixer.reagents.clear_reagents()
+		npc.visible_message(span_notice("[npc] выплёскива[PLUR_ET_YUT(npc)] остатки из [mixer.declent_ru(GENITIVE)]."))
+	if(!holder.trans_id_to(mixer, reagent_type, amount))
+		return FALSE
+	var/datum/reagent/reagent = GLOB.chemical_reagents_list[reagent_type]
+	npc.face_atom(source)
+	npc.visible_message(span_notice("[npc] добавля[PLUR_ET_YUT(npc)] [lowertext(reagent.name)] в [mixer.declent_ru(ACCUSATIVE)]."))
+	return TRUE
 
 /datum/component/llm_npc/bartender/proc/dispense(obj/machinery/chem_dispenser/dispenser, obj/item/reagent_containers/container)
 	var/mob/living/npc = parent
@@ -1201,3 +1445,5 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 #undef BARTENDER_GLASS_LIMIT
 #undef BARTENDER_ALLOW_TIME
 #undef BARTENDER_ALLOW_MAX_MINUTES
+#undef BARTENDER_LISTED_WANTED
+#undef BARTENDER_LISTED_SUPPLIES

@@ -19,6 +19,19 @@
 #define SCIENTIST_RUN_ROUNDS 40
 #define SCIENTIST_MAX_BORROWS 4
 #define SCIENTIST_BORROW_COOLDOWN (10 MINUTES)
+#define SCIENTIST_MATCH_EXACT 1000
+#define SCIENTIST_MATCH_START 500
+#define SCIENTIST_MATCH_PART 300
+#define SCIENTIST_MATCH_WORDS 200
+#define SCIENTIST_MATCH_SCALE 1000
+#define SCIENTIST_LISTED_CHOICES 5
+#define SCIENTIST_DESIGN_REFS 30
+#define SCIENTIST_DESK_WALKS 3
+#define SCIENTIST_WINDOW_OPEN_TIME (2 SECONDS)
+#define SCIENTIST_AUTOLATHE_LOW 10
+#define SCIENTIST_AUTOLATHE_FILL 30
+#define SCIENTIST_LATHE_RESERVE 20
+#define SCIENTIST_AUTOLATHE_COOLDOWN (1 MINUTES)
 
 /datum/component/llm_npc/scientist
 	var/list/known_designs = list()
@@ -30,7 +43,12 @@
 	var/looked_up_until = 0
 	var/list/research_run
 	var/list/bad_sheets = list()
+	var/design_choices
+	var/last_lookup
+	var/list/design_refs = list()
+	var/design_ref_count = 0
 	COOLDOWN_DECLARE(research_cooldown)
+	COOLDOWN_DECLARE(autolathe_cooldown)
 	COOLDOWN_DECLARE(announce_cooldown)
 	COOLDOWN_DECLARE(materials_cooldown)
 	COOLDOWN_DECLARE(borrow_cooldown)
@@ -43,9 +61,10 @@
 
 You are a scientist of the research lab: you run the R&D console, the protolathe, the circuit imprinter, the destructive analyzer and the E.X.P.E.R.I-MENTOR. Help the crew with what they ask from science, and push research forward on your own when you are free.
 research target=level: the research run, what people call «разбивка», «разбор» or «прокачать НИО»: you load the material sheets you hold or that lie next to you, then print the designs that raise research levels and deconstruct them in the destructive analyzer, one after another, until the levels reach the target (empty target: as high as printing allows) or the materials run out, then sync. One step does the whole run and you hear how it went. Start it right away when asked, do not only talk about it.
-print target=design id or name item=person or name amount=number: print the design on the protolathe or the circuit imprinter (the right machine is picked for you), wait for it and hand it over: to the person if they are here, otherwise it is left on the front desk. Every known design can be printed by its Russian name, not only the listed ones. Orders queue up: you can take a new one while printing.
-lookup target=what: look up designs in the database: what they are, what they cost, which research levels they need. Use it before answering questions about designs.
-load target=protolathe or imprinter item=sheets amount=number: load material sheets into the machine; without amount the whole stack goes in. When someone brings sheets, take them from the floor or ask them to hand them over, then load them.
+print target=design id or name item=person or name amount=number: print the design on the protolathe or the circuit imprinter (the right machine is picked for you), wait for it and hand it over: into the hands of a person in your lab, otherwise you put it on the front desk window, where people outside the lab take it. Every known design can be printed by its name, not only the listed ones. When several designs match the name, you are told the choices with their ids: pick the one the person meant, or ask them. Printing takes a while: never say it is ready or on the desk before you hear that you handed it over or left it there. Orders queue up: you can take a new one while printing.
+lookup target=words: look up designs in the database: what they are, what they cost, which research levels they need. Many design names are in English: search with a key word, in English too («toolset», «implant»), not with a whole phrase. Use it before answering questions about designs, and never name a design you have not seen in your lists or lookups.
+load target=protolathe, imprinter or autolathe item=sheets amount=number: load material sheets into the machine; without amount the whole stack goes in. When someone brings sheets, take them from the floor or ask them to hand them over, then load them.
+You keep the autolathe of your lab stocked with metal and glass for the crew: when it runs low you refill it by yourself, from spare sheets in the lab or from the protolathe stock.
 analyze target=item: put the item into the destructive analyzer and deconstruct it at the console to raise research levels. The item is destroyed.
 experiment target=item: scan the item in the E.X.P.E.R.I-MENTOR; the right scan raises research, a wrong one can make the machine misbehave.
 copy_disk target=research field or design item=disk: write a research field onto a tech disk or a design onto a design disk. load_disk item=disk: upload a disk into your console.
@@ -69,7 +88,7 @@ Rules of your department: the research director is your boss, do what they ask f
 			var/turf/side = get_step(table, direction)
 			if(lab[side] && !(locate(/obj/structure/table) in side) && !side.is_blocked_turf(exclude_mobs = TRUE))
 				desk[side] = TRUE
-	add_place(SCIENTIST_DESK, "behind the front desk window, where you hand out prints", desk)
+	add_place(SCIENTIST_DESK, "behind the front desk window, where you leave prints for people outside the lab", desk)
 	add_place(SCIENTIST_LAB, "[home_area], your lab", lab)
 	home_place = SCIENTIST_LAB
 
@@ -123,6 +142,88 @@ Rules of your department: the research director is your boss, do what they ask f
 			return TRUE
 	return FALSE
 
+/datum/component/llm_npc/scientist/proc/find_autolathe()
+	for(var/obj/machinery/autolathe/autolathe in range(SCIENTIST_LAB_RANGE, work_origin()))
+		if(autolathe.is_operational() && (!home_area || get_area(autolathe) == home_area))
+			return autolathe
+
+/datum/component/llm_npc/scientist/proc/material_box(obj/machinery/machine) as /datum/component/material_container
+	if(istype(machine, /obj/machinery/r_n_d))
+		var/obj/machinery/r_n_d/rnd_machine = machine
+		return rnd_machine.materials
+	return machine?.GetComponent(/datum/component/material_container)
+
+/datum/component/llm_npc/scientist/proc/autolathe_needs(obj/machinery/autolathe/autolathe)
+	. = list()
+	var/datum/component/material_container/box = material_box(autolathe)
+	var/space = round((box.max_amount - box.total_amount) / MINERAL_MATERIAL_AMOUNT)
+	for(var/material_id in list(MAT_METAL, MAT_GLASS))
+		var/sheets = round(box.amount(material_id) / MINERAL_MATERIAL_AMOUNT)
+		if(sheets >= SCIENTIST_AUTOLATHE_LOW || space < 1)
+			continue
+		var/wanted = min(SCIENTIST_AUTOLATHE_FILL - sheets, space)
+		.[material_id] = wanted
+		space -= wanted
+
+/datum/component/llm_npc/scientist/proc/pure_sheets(obj/item/stack/sheet/sheets, material_id)
+	return length(sheets.materials) == 1 && sheets.materials[material_id] && !belongs_to_someone_else(sheets)
+
+/datum/component/llm_npc/scientist/proc/idle_sheets(material_id)
+	var/mob/living/npc = parent
+	for(var/obj/item/stack/sheet/sheets in npc.get_all_gear())
+		if(pure_sheets(sheets, material_id))
+			return sheets
+	var/obj/item/stack/sheet/loose
+	for(var/atom/movable/thing in range(SCIENTIST_LAB_RANGE, work_origin()))
+		if(home_area && get_area(thing) != home_area)
+			continue
+		if(istype(thing, /obj/structure/closet))
+			var/obj/structure/closet/closet = thing
+			if(closet.opened || closet.locked || closet.welded)
+				continue
+			for(var/obj/item/stack/sheet/sheets in closet)
+				if(pure_sheets(sheets, material_id))
+					return sheets
+		else if(!loose && istype(thing, /obj/item/stack/sheet) && isturf(thing.loc) && pure_sheets(thing, material_id))
+			loose = thing
+	return loose
+
+/datum/component/llm_npc/scientist/proc/restock_autolathe(obj/machinery/computer/rdconsole/console)
+	if(!COOLDOWN_FINISHED(src, autolathe_cooldown))
+		return FALSE
+	var/obj/machinery/autolathe/autolathe = find_autolathe()
+	if(!autolathe)
+		return FALSE
+	var/list/needs = autolathe_needs(autolathe)
+	if(!length(needs))
+		return FALSE
+	COOLDOWN_START(src, autolathe_cooldown, SCIENTIST_AUTOLATHE_COOLDOWN)
+	var/list/missing = list()
+	for(var/material_id in needs)
+		var/wanted = needs[material_id]
+		var/obj/item/stack/sheet/sheets = idle_sheets(material_id)
+		if(sheets)
+			log_llm("[parent]: restocking [autolathe] with [sheets] ([min(wanted, sheets.amount)])")
+			report_failures = FALSE
+			accept_plan(list(list("do" = "load", "target" = WEAKREF(autolathe), "item" = WEAKREF(sheets), "amount" = min(wanted, sheets.amount), "work" = TRUE)))
+			return TRUE
+		for(var/obj/machinery/r_n_d/donor in list(console?.linked_lathe, console?.linked_imprinter))
+			var/spare = round(donor.materials.amount(material_id) / MINERAL_MATERIAL_AMOUNT) - SCIENTIST_LATHE_RESERVE
+			if(spare < 1)
+				continue
+			log_llm("[parent]: restocking [autolathe] with [min(wanted, spare)] sheets of [CallMaterialName(material_id)] from [donor]")
+			report_failures = FALSE
+			accept_plan(list(list("do" = "borrow", "target" = WEAKREF(donor), "into" = WEAKREF(autolathe), "material" = material_id, "amount" = min(wanted, spare), "work" = TRUE)))
+			return TRUE
+		missing += CallMaterialName(material_id)
+	if(!COOLDOWN_FINISHED(src, materials_cooldown) || !length(headset_channels()))
+		return FALSE
+	COOLDOWN_START(src, materials_cooldown, SCIENTIST_MATERIALS_COOLDOWN)
+	cue = "(The autolathe of your lab is running out of [missing.Join(" and ")], and there are no spare sheets in the lab or in the protolathe. You may ask cargo or the miners for them over the radio, in one short line.)"
+	unanswered = TRUE
+	think()
+	return TRUE
+
 /datum/component/llm_npc/scientist/proc/find_experimentor()
 	for(var/obj/machinery/r_n_d/experimentor/experimentor in range(SCIENTIST_LAB_RANGE, work_origin()))
 		if(experimentor.is_operational())
@@ -157,10 +258,11 @@ Rules of your department: the research director is your boss, do what they ask f
 		parts += "[tech?.name || tech_id] [gain[tech_id]]"
 	return parts.Join(", ")
 
-/datum/component/llm_npc/scientist/proc/describe_materials(obj/machinery/r_n_d/machine)
+/datum/component/llm_npc/scientist/proc/describe_materials(obj/machinery/machine)
+	var/datum/component/material_container/box = material_box(machine)
 	var/list/parts = list()
-	for(var/material_id in machine.materials.materials)
-		var/amount = machine.materials.amount(material_id)
+	for(var/material_id in box.materials)
+		var/amount = box.amount(material_id)
 		if(amount)
 			parts += "[CallMaterialName(material_id)] [round(amount / MINERAL_MATERIAL_AMOUNT, 0.1)]"
 	return length(parts) ? "[parts.Join(", ")] sheets" : "no materials"
@@ -257,6 +359,9 @@ Rules of your department: the research director is your boss, do what they ask f
 		for(var/material_id in machine_materials(machine, files))
 			used += CallMaterialName(material_id)
 		situation += "[id_of(machine) || list_atom(machine, "o")][machine.busy ? " (working)" : ""] holds [describe_materials(machine)]; it prints only from [used.Join(", ")]."
+	var/obj/machinery/autolathe/autolathe = find_autolathe()
+	if(autolathe)
+		situation += "[id_of(autolathe) || list_atom(autolathe, "o")] holds [describe_materials(autolathe)][length(autolathe_needs(autolathe)) ? ", running low" : ""]; the crew prints basic tools there, you keep it stocked with metal and glass."
 	var/obj/machinery/r_n_d/destructive_analyzer/analyzer = console.linked_destroy
 	if(analyzer)
 		situation += "[id_of(analyzer) || list_atom(analyzer, "o")][analyzer.busy ? " (working)" : ""]: [analyzer.loaded_item ? "holds [analyzer.loaded_item.declent_ru(ACCUSATIVE)]" : "empty"]."
@@ -311,42 +416,108 @@ Rules of your department: the research director is your boss, do what they ask f
 	if(length(lines))
 		situation += "Slimes: [lines.Join(", ")]."
 
+/datum/component/llm_npc/scientist/proc/search_stems(text)
+	. = list()
+	for(var/word in splittext(text, " "))
+		var/word_length = length_char(word)
+		if(word_length < 3)
+			continue
+		. += word_length > 5 ? copytext_char(word, 1, word_length - 1) : (word_length > 3 ? copytext_char(word, 1, word_length) : word)
+
+/datum/component/llm_npc/scientist/proc/design_score(datum/design/design, text, list/stems)
+	. = 0
+	var/obj/item/build_path = design.build_path
+	for(var/design_name in list(design.build_object_name, design.name == /datum/design::name ? null : design.name, build_path ? initial(build_path.name) : null))
+		if(!design_name)
+			continue
+		design_name = replacetext(lowertext(design_name), "ё", "е")
+		if(design_name == text)
+			return SCIENTIST_MATCH_EXACT
+		var/position = findtext(design_name, text)
+		if(position)
+			. = max(., position == 1 ? SCIENTIST_MATCH_START : SCIENTIST_MATCH_PART)
+			continue
+		var/matched = 0
+		for(var/stem in stems)
+			if(findtext(design_name, stem))
+				matched++
+		if(matched)
+			. = max(., round(SCIENTIST_MATCH_WORDS * matched / length(stems)))
+
+/datum/component/llm_npc/scientist/proc/rank_designs(text, list/designs)
+	. = list()
+	text = replacetext(lowertext(trim(text)), "ё", "е")
+	if(!text)
+		return
+	var/list/stems = search_stems(text)
+	for(var/datum/design/design as anything in designs)
+		var/score = design_score(design, text, stems)
+		if(score)
+			.[design] = score * SCIENTIST_MATCH_SCALE - min(length_char(design.build_object_name), SCIENTIST_MATCH_SCALE - 1)
+	sortTim(., GLOBAL_PROC_REF(cmp_numeric_dsc), associative = TRUE)
+
 /datum/component/llm_npc/scientist/proc/find_design(text, obj/machinery/computer/rdconsole/console)
+	design_choices = null
 	if(!istext(text) || !text)
 		return
-	var/datum/design/design = known_designs[short_id(text)]
+	var/id = short_id(text)
+	var/datum/design/design = known_designs[id] || console.files.known_designs[design_refs[id]]
 	if(design)
 		return design
-	text = lowertext(trim(text))
-	var/datum/design/best
+	var/list/printable = list()
 	for(var/design_id in console.files.known_designs)
 		var/datum/design/candidate = console.files.known_designs[design_id]
-		if(!design_machine(console, candidate) || length(candidate.make_reagents))
-			continue
-		var/candidate_name = lowertext(candidate.build_object_name)
-		if(candidate_name == text || lowertext(candidate.name) == text)
-			return candidate
-		if(!findtext(candidate_name, text) && !findtext(lowertext(candidate.name), text))
-			continue
-		if(!best || length_char(candidate.build_object_name) < length_char(best.build_object_name))
-			best = candidate
-	return best
+		if(design_machine(console, candidate) && !length(candidate.make_reagents))
+			printable += candidate
+	var/list/ranked = rank_designs(text, printable)
+	if(!length(ranked))
+		return
+	var/datum/design/best = ranked[1]
+	var/best_score = round(ranked[best] / SCIENTIST_MATCH_SCALE, 1)
+	var/list/tied = list()
+	for(var/datum/design/candidate as anything in ranked)
+		if(round(ranked[candidate] / SCIENTIST_MATCH_SCALE, 1) < best_score)
+			break
+		tied += candidate
+	if(best_score >= SCIENTIST_MATCH_EXACT || (length(tied) == 1 && best_score >= SCIENTIST_MATCH_WORDS))
+		return best
+	var/list/choices = list()
+	for(var/datum/design/candidate as anything in ranked)
+		var/description = candidate.build_object_desc || candidate.desc
+		description = description && description != /datum/design::desc ? "; [copytext_char(html_decode(STRIP_HTML_FULL(description, 60)), 1, 60)]" : ""
+		var/obj/machinery/r_n_d/machine = design_machine(console, candidate)
+		choices += "[design_ref(candidate)] [candidate.build_object_name] ([machine.declent_ru(NOMINATIVE)][description])"
+		if(length(choices) >= SCIENTIST_LISTED_CHOICES)
+			break
+	design_choices = choices.Join("; ")
+
+/datum/component/llm_npc/scientist/proc/design_ref(datum/design/design)
+	for(var/id in design_refs)
+		if(design_refs[id] == design.id)
+			return id
+	var/id = "c[++design_ref_count]"
+	design_refs[id] = design.id
+	if(length(design_refs) > SCIENTIST_DESIGN_REFS)
+		design_refs.Cut(1, 2)
+	return id
+
+/datum/component/llm_npc/scientist/proc/no_design(text)
+	if(design_choices)
+		return "(several designs match [text]: [design_choices]. Use the id of the one they meant, or ask them which one)"
+	return "(there is no design called [text] in your R&D database: look it up by a key word, in English too)"
 
 /datum/component/llm_npc/scientist/proc/lookup(text, obj/machinery/computer/rdconsole/console)
 	looked_up = list()
 	if(!istext(text) || !length(trim(text)))
 		return
-	text = lowertext(trim(text))
+	text = trim(text)
+	last_lookup = lowertext(text)
 	var/datum/research/files = console.files
-	var/list/matches = list()
+	var/list/candidates = list()
 	for(var/datum/design/design as anything in files.possible_designs)
-		if(!(design.build_type & (PROTOLATHE | IMPRINTER)) || !islist(design.req_tech))
-			continue
-		var/design_name = lowertext(design.build_object_name || design.name)
-		if(findtext(design_name, text) || findtext(lowertext(design.name), text))
-			matches[design] = length_char(design_name)
-	sortTim(matches, GLOBAL_PROC_REF(cmp_numeric_asc), associative = TRUE)
-	for(var/datum/design/design as anything in matches)
+		if((design.build_type & (PROTOLATHE | IMPRINTER)) && islist(design.req_tech))
+			candidates += design
+	for(var/datum/design/design as anything in rank_designs(text, candidates))
 		var/list/needs = list()
 		for(var/tech_id in design.req_tech)
 			var/datum/tech/tech = files.known_tech[tech_id]
@@ -361,13 +532,13 @@ Rules of your department: the research director is your boss, do what they ask f
 		if(design.locked)
 			parts += "comes out in a lockbox for [get_access_desc(design.access_requirement[1])]"
 		var/description = design.build_object_desc || design.desc
-		if(description && description != "Desc")
+		if(description && description != /datum/design::desc)
 			parts += copytext_char(html_decode(STRIP_HTML_FULL(description, 120)), 1, 120)
-		looked_up += "[design.build_object_name || design.name]: [parts.Join("; ")]"
+		looked_up += "[known && machine ? "[design_ref(design)] " : ""][design.build_object_name || design.name]: [parts.Join("; ")]"
 		if(length(looked_up) >= SCIENTIST_LISTED_LOOKUPS)
 			break
 	if(!length(looked_up))
-		looked_up += "nothing called [text] in the database"
+		looked_up += "nothing called [text] in the database; many names are in English, try another key word or an English one"
 	looked_up_until = world.time + SCIENTIST_LOOKUP_TIME
 
 /datum/component/llm_npc/scientist/proc/find_tech(text, datum/research/files)
@@ -388,7 +559,7 @@ Rules of your department: the research director is your boss, do what they ask f
 			return analyze_steps(item)
 		if(istype(machine, /obj/machinery/r_n_d/experimentor) && isitem(item))
 			return experiment_steps(item)
-		if(istype(machine, /obj/machinery/r_n_d) && isstack(item))
+		if((istype(machine, /obj/machinery/r_n_d) || istype(machine, /obj/machinery/autolathe)) && isstack(item))
 			action = "load"
 	if(action == "feed")
 		return feed_steps(find_atom(raw_step["target"]))
@@ -418,7 +589,11 @@ Rules of your department: the research director is your boss, do what they ask f
 			return list(list("do" = "research_run", "target" = WEAKREF(console), "goal" = goal, "work" = TRUE))
 		if("lookup")
 			step_feedback = TRUE
-			lookup(raw_step["target"] || raw_step["item"], console)
+			var/wanted = raw_step["target"] || raw_step["item"]
+			if(istext(wanted) && lowertext(trim(wanted)) == last_lookup && world.time < looked_up_until)
+				fail_plan("(you have just looked up [wanted]: the result is under \"Designs you looked up\"; try another key word or answer with what you found)")
+				return list()
+			lookup(wanted, console)
 			follow_up()
 			return list()
 		if("load")
@@ -427,6 +602,15 @@ Rules of your department: the research director is your boss, do what they ask f
 			if(!isstack(sheets))
 				fail_plan("(you can load only material sheets)")
 				return list()
+			var/obj/machinery/autolathe/autolathe = istype(machine, /obj/machinery/autolathe) ? machine : null
+			if(!autolathe && istext(raw_step["target"]) && (findtext(raw_step["target"], "autolathe") || findtext(raw_step["target"], "автолат")))
+				autolathe = find_autolathe()
+			if(autolathe)
+				if(!material_box(autolathe).get_item_material_amount(sheets))
+					fail_plan("(the autolathe takes only metal and glass)")
+					return list()
+				var/autolathe_amount = round(text2num("[raw_step["amount"]]"))
+				return list(list("do" = "load", "target" = WEAKREF(autolathe), "item" = WEAKREF(sheets), "amount" = autolathe_amount > 0 ? autolathe_amount : null))
 			if(!istype(machine) || !uses_sheets(machine, sheets, console.files))
 				machine = null
 				for(var/obj/machinery/r_n_d/linked in list(console.linked_lathe, console.linked_imprinter))
@@ -464,12 +648,16 @@ Rules of your department: the research director is your boss, do what they ask f
 /datum/component/llm_npc/scientist/proc/print_steps(list/raw_step, obj/machinery/computer/rdconsole/console, datum/design/auto_design)
 	var/auto = !!auto_design
 	var/datum/design/design = auto_design || find_design(raw_step["target"], console)
+	var/choices = design_choices
 	var/for_whom = raw_step["item"]
-	if(!design)
+	if(!design && !choices)
 		design = find_design(raw_step["item"], console)
-		for_whom = raw_step["target"]
+		choices = design_choices
+		if(design || choices)
+			for_whom = raw_step["target"]
 	if(!design)
-		fail_plan("(there is no design called [raw_step["target"]] in your R&D database, look it up to see what it needs)")
+		design_choices = choices
+		fail_plan(no_design(for_whom == raw_step["item"] ? raw_step["target"] : raw_step["item"]))
 		return list()
 	var/obj/machinery/r_n_d/machine = design_machine(console, design)
 	if(!machine)
@@ -482,7 +670,7 @@ Rules of your department: the research director is your boss, do what they ask f
 	var/mob/living/customer = find_atom(for_whom)
 	if(!isliving(customer) || customer == parent)
 		customer = null
-	var/who = customer?.name || person_name(for_whom)
+	var/who = customer?.name || (find_place(for_whom) ? "the one who asked" : person_name(for_whom))
 	if(who && !is_boss(customer))
 		var/recent = printed_recently(who)
 		if(recent + amount > SCIENTIST_PERSON_LIMIT)
@@ -580,7 +768,10 @@ Rules of your department: the research director is your boss, do what they ask f
 		step["what"] = "[tech.name] [tech.level]"
 		return list(step)
 	var/datum/design/design = find_design(wanted, console)
-	if(!design || !console.can_copy_design(design))
+	if(!design)
+		fail_plan(no_design(wanted))
+		return list()
+	if(!console.can_copy_design(design))
 		fail_plan("(you cannot copy [wanted] onto a design disk)")
 		return list()
 	step["button"] = "copy_design"
@@ -652,15 +843,23 @@ Rules of your department: the research director is your boss, do what they ask f
 		if("deliver")
 			return deliver(item)
 		if("load")
-			var/obj/machinery/r_n_d/machine = target
 			var/obj/item/stack/sheets = item
-			if(!istype(machine) || !isstack(sheets) || !hold_in_active_hand(sheets) || !machine.is_insertion_ready(npc))
+			var/datum/component/material_container/box = material_box(target)
+			if(!box || !isstack(sheets) || !hold_in_active_hand(sheets))
+				return FALSE
+			var/obj/machinery/r_n_d/rnd_machine = target
+			if(istype(rnd_machine) && !rnd_machine.is_insertion_ready(npc))
 				return FALSE
 			var/sheet_type = sheets.type
-			var/inserted = machine.materials.insert_stack(sheets, current_step["amount"] || sheets.amount)
+			var/inserted = box.insert_stack(sheets, current_step["amount"] || sheets.amount)
 			if(!inserted)
 				return FALSE
-			machine.AfterMaterialInsert(sheet_type, machine.materials.last_inserted_id, inserted)
+			if(istype(rnd_machine))
+				rnd_machine.AfterMaterialInsert(sheet_type, box.last_inserted_id, inserted)
+			else if(istype(target, /obj/machinery/autolathe))
+				var/obj/machinery/autolathe/autolathe = target
+				autolathe.AfterMaterialInsert(sheet_type, box.last_inserted_id, inserted)
+			npc.face_atom(target)
 			current_step["loaded"] = inserted
 			return TRUE
 		if("analyze")
@@ -699,7 +898,7 @@ Rules of your department: the research director is your boss, do what they ask f
 /datum/component/llm_npc/scientist/proc/borrow(obj/machinery/r_n_d/donor)
 	var/mob/living/npc = parent
 	var/datum/weakref/into_ref = current_step["into"]
-	var/obj/machinery/r_n_d/machine = into_ref?.resolve()
+	var/obj/machinery/machine = into_ref?.resolve()
 	var/material_id = current_step["material"]
 	var/datum/material/material = donor?.materials?.materials[material_id]
 	if(!machine || !material || !npc.Adjacent(donor) || !free_active_hand())
@@ -783,7 +982,7 @@ Rules of your department: the research director is your boss, do what they ask f
 		return FALSE
 	var/datum/weakref/customer_ref = order?["customer"]
 	var/mob/living/customer = customer_ref?.resolve()
-	if(customer && customer.stat != DEAD && get_dist(npc, customer) <= SCIENTIST_LAB_RANGE && (customer in view(SCIENTIST_LAB_RANGE, npc)))
+	if(customer && customer.stat != DEAD && (!home_area || get_area(customer) == home_area) && (customer in view(SCIENTIST_LAB_RANGE, npc)))
 		plan.Insert(1, list(list("do" = "give", "target" = customer_ref, "item" = WEAKREF(thing), "order" = order)))
 		return TRUE
 	var/obj/structure/table/desk = nearest_desk()
@@ -792,14 +991,48 @@ Rules of your department: the research director is your boss, do what they ask f
 		remember("([thing.declent_ru(NOMINATIVE)] for [who] is ready, but they are not here and there is no front desk; you keep it in your hands)", own = TRUE)
 		follow_up()
 		return TRUE
-	if(!npc.Adjacent(desk))
-		plan.Insert(1, list(list("do" = "go", "target" = WEAKREF(desk), "order" = order), current_step))
+	if(get_dist(npc, desk) > 1)
+		var/turf/spot = desk_spot(desk)
+		if(!spot || ++current_step["walks"] > SCIENTIST_DESK_WALKS)
+			return FALSE
+		plan.Insert(1, list(list("do" = "go", "target" = WEAKREF(spot), "place" = SCIENTIST_DESK, "order" = order, "quiet" = TRUE), current_step))
 		return TRUE
-	if(!place_on_table(thing, desk))
+	var/obj/machinery/door/window/window = open_desk_window(desk)
+	if(!place_on_table(thing, desk, get_dir(npc, desk)))
 		return FALSE
-	remember("(you left [thing.declent_ru(ACCUSATIVE)] on the front desk for [who][order?["channel"] ? ", who ordered it over the radio [order["channel"]]: tell them it is ready" : ": tell them it is ready"])", own = TRUE)
+	npc.visible_message(span_notice("[npc] клад[PLUR_ET_UT(npc)] [thing.declent_ru(ACCUSATIVE)] на стойку."))
+	if(window)
+		addtimer(CALLBACK(src, PROC_REF(close_desk_window), window), SCIENTIST_WINDOW_OPEN_TIME)
+	var/waiting = customer && get_dist(customer, desk) <= 1 && (customer in view(SCIENTIST_LAB_RANGE, npc))
+	remember("(you left [thing.declent_ru(ACCUSATIVE)] on the front desk for [who][waiting ? ", they stand at the desk" : ""][order?["channel"] ? ", who ordered it over the radio [order["channel"]]" : ""]: tell them it is there)", own = TRUE)
 	follow_up()
 	return TRUE
+
+/datum/component/llm_npc/scientist/proc/desk_spot(obj/structure/table/desk)
+	var/mob/living/npc = parent
+	var/list/desk_turfs = get_places()[SCIENTIST_DESK]
+	var/turf/best
+	for(var/direction in GLOB.cardinal)
+		var/turf/side = get_step(desk, direction)
+		if(desk_turfs?[side] && (!best || get_dist(npc, side) < get_dist(npc, best)))
+			best = side
+	return best
+
+/datum/component/llm_npc/scientist/proc/open_desk_window(obj/structure/table/desk)
+	var/mob/living/npc = parent
+	var/facing = get_dir(desk, npc)
+	for(var/obj/machinery/door/window/window in desk.loc)
+		if(!window.density || window.dir != facing || !window.allowed(npc))
+			continue
+		npc.face_atom(window)
+		INVOKE_ASYNC(window, TYPE_PROC_REF(/obj/machinery/door, try_to_activate_door), npc)
+		return window
+
+/datum/component/llm_npc/scientist/proc/close_desk_window(obj/machinery/door/window/window)
+	var/mob/living/npc = parent
+	if(QDELETED(window) || QDELETED(npc) || window.density || get_dist(npc, window) > 1)
+		return
+	INVOKE_ASYNC(window, TYPE_PROC_REF(/obj/machinery/door, try_to_activate_door), npc)
 
 /datum/component/llm_npc/scientist/proc/deconstruct(obj/machinery/computer/rdconsole/console)
 	var/mob/living/npc = parent
@@ -1086,6 +1319,8 @@ Rules of your department: the research director is your boss, do what they ask f
 	if(home_area && get_area(npc) != home_area)
 		return
 	var/obj/machinery/computer/rdconsole/console = find_console()
+	if(restock_autolathe(console))
+		return
 	if(!console?.linked_destroy || !console.allowed(npc))
 		return
 	if(load_found_sheets(console))
@@ -1158,3 +1393,16 @@ Rules of your department: the research director is your boss, do what they ask f
 #undef SCIENTIST_RUN_ROUNDS
 #undef SCIENTIST_MAX_BORROWS
 #undef SCIENTIST_BORROW_COOLDOWN
+#undef SCIENTIST_MATCH_EXACT
+#undef SCIENTIST_MATCH_START
+#undef SCIENTIST_MATCH_PART
+#undef SCIENTIST_MATCH_WORDS
+#undef SCIENTIST_MATCH_SCALE
+#undef SCIENTIST_LISTED_CHOICES
+#undef SCIENTIST_DESIGN_REFS
+#undef SCIENTIST_DESK_WALKS
+#undef SCIENTIST_WINDOW_OPEN_TIME
+#undef SCIENTIST_AUTOLATHE_LOW
+#undef SCIENTIST_AUTOLATHE_FILL
+#undef SCIENTIST_LATHE_RESERVE
+#undef SCIENTIST_AUTOLATHE_COOLDOWN
