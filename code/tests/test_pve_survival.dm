@@ -127,6 +127,41 @@
 	TEST_ASSERT_EQUAL(player.maxHealth, base_max_health + 15, "The toughness upgrade was lost on revival.")
 	TEST_ASSERT_NOTNULL(player.get_organ(BODY_ZONE_L_ARM), "A revived defender did not regrow a lost arm.")
 
+	var/obj/item/organ/external/survivor_arm = player.get_organ(BODY_ZONE_R_ARM)
+	survivor_arm.droplimb(TRUE, DROPLIMB_SHARP, FALSE, TRUE, TRUE)
+	player.apply_damage(40, BRUTE, BODY_ZONE_CHEST)
+	mode.restore_survivors()
+	TEST_ASSERT_NOTNULL(player.get_organ(BODY_ZONE_R_ARM), "A surviving defender did not regrow a lost arm after the wave.")
+	TEST_ASSERT_EQUAL(player.getBruteLoss(), 0, "A surviving defender was not healed after the wave.")
+	TEST_ASSERT_EQUAL(player.maxHealth, base_max_health + 15, "The toughness upgrade was lost on restoration.")
+
+	var/obj/machinery/autodoc/pve/autodoc
+	for(var/obj/machinery/autodoc/pve/candidate as anything in SSmachines.get_by_type(/obj/machinery/autodoc/pve))
+		if(candidate.z == mode.arena_z)
+			autodoc = candidate
+			break
+	TEST_ASSERT_NOTNULL(autodoc, "PvE arena has no autodoc.")
+	TEST_ASSERT(autodoc.get_fuel() > 0, "The PvE autodoc starts without synthflesh.")
+	TEST_ASSERT(autodoc.allowed(player), "The PvE autodoc is locked for defenders.")
+
+	var/obj/machinery/computer/pve_shop/mutations/mutations
+	for(var/obj/machinery/computer/pve_shop/mutations/candidate as anything in SSmachines.get_by_type(/obj/machinery/computer/pve_shop/mutations))
+		if(candidate.z == mode.arena_z)
+			mutations = candidate
+			break
+	TEST_ASSERT_NOTNULL(mutations, "PvE arena has no mutation terminal.")
+	var/turf/previous_turf = get_turf(player)
+	player.forceMove(get_step(mutations, EAST))
+	var/credits_before_mutation = account.credits
+	account.credits = 8000
+	TEST_ASSERT(mutations.purchase(player, "[/datum/pve_product/mutation/changeling]"), "Buying the changeling mutation failed.")
+	TEST_ASSERT(ischangeling(player), "The changeling mutation did not make a changeling.")
+	TEST_ASSERT(!mutations.purchase(player, "[/datum/pve_product/mutation/vampire]"), "A defender mutated twice.")
+	TEST_ASSERT_EQUAL(account.credits, 4000, "The mutation price was not charged once.")
+	player.mind.remove_antag_datum(/datum/antagonist/changeling)
+	account.credits = credits_before_mutation
+	player.forceMove(previous_turf)
+
 	var/datum/pve_contract/beacon/beacon_contract = allocate(/datum/pve_contract/beacon)
 	beacon_contract.start(mode)
 	beacon_contract.on_core_damage(mode, 10)

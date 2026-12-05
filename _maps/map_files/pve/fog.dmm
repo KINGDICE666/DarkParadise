@@ -381,6 +381,10 @@
 /obj/structure/closet/crate/engineering/pve,
 /turf/simulated/floor/indestructible/grime_floor,
 /area/pve/base/engineering)
+"iJ" = (
+/obj/machinery/autodoc/pve,
+/turf/simulated/floor/indestructible/medical_white,
+/area/pve/base/medbay)
 "iS" = (
 /obj/machinery/computer/arcade{
 	dir = 1
@@ -410,6 +414,12 @@
 /obj/item/reagent_containers/iv_bag/blood/OMinus,
 /turf/simulated/floor/indestructible/medical_white,
 /area/pve/base/medbay)
+"rb" = (
+/obj/machinery/computer/pve_shop/mutations{
+	dir = 4
+	},
+/turf/simulated/floor/indestructible/stone_floor,
+/area/pve/base)
 "uP" = (
 /obj/structure/table/glass,
 /obj/item/circular_saw,
@@ -570,7 +580,7 @@ ac
 ai
 ai
 aj
-ak
+rb
 al
 ac
 am
@@ -689,7 +699,7 @@ aw
 aw
 az
 ac
-as
+iJ
 as
 as
 as

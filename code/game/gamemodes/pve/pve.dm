@@ -37,6 +37,7 @@
 #define PVE_BOUNTY_PERK_BONUS 1.15
 #define PVE_REVIVE_REWARD 40
 #define PVE_HEAL_PER_CREDIT 5
+#define PVE_VAMPIRE_BLOOD_PER_BOUNTY 2
 #define PVE_VOTE_TIME (25 SECONDS)
 #define PVE_DIFFICULTY_VOTE_DELAY (40 SECONDS)
 #define PVE_COVER_CLUSTERS_MIN 7
@@ -903,6 +904,8 @@
 	team_fund += round(reward * PVE_FUND_KILL_SHARE)
 	killer.kills++
 	killer.add_credits(reward)
+	var/datum/antagonist/vampire/vampire = killer_mind.has_antag_datum(/datum/antagonist/vampire)
+	vampire?.adjust_blood(null, round(enemy.bounty * PVE_VAMPIRE_BLOOD_PER_BOUNTY))
 	var/mob/killer_body = killer.get_body()
 	killer_body?.balloon_alert(killer_body, "+[reward]")
 
@@ -948,6 +951,7 @@
 		account.add_credits((body?.stat == DEAD ? round(reward / 2) : reward) + contract_reward)
 	core?.repair_damage(core.max_integrity * PVE_CORE_WAVE_REGEN)
 	team_fund += PVE_FUND_PER_WAVE
+	restore_survivors()
 	respawn_dead()
 	if(wave >= PVE_FINAL_WAVE)
 		finish(TRUE, "Сердце гнезда разрушено, и туман рассеивается.")
@@ -972,6 +976,11 @@
 		if(respawn_player(account))
 			. = TRUE
 
+/datum/game_mode/pve/proc/restore_survivors()
+	for(var/mob/living/carbon/human/survivor as anything in living_players())
+		survivor.revive()
+		to_chat(survivor, span_notice("Передышка: раны затянулись, утраченные конечности и органы восстановлены."))
+
 /datum/game_mode/pve/proc/respawn_player(datum/pve_account/account)
 	var/datum/mind/player_mind = account.mind_ref?.resolve()
 	if(!player_mind)
@@ -979,8 +988,7 @@
 	var/turf/spawn_turf = pick(player_spawns)
 	var/mob/living/carbon/human/body = player_mind.current
 	if(ishuman(body) && !QDELETED(body) && body.stat != DEAD)
-		body.check_and_regenerate_organs()
-		body.rejuvenate()
+		body.revive()
 		body.forceMove(spawn_turf)
 		to_chat(body, span_boldnotice("Вы снова в строю!"))
 		return TRUE
@@ -1295,6 +1303,7 @@
 #undef PVE_BOUNTY_PERK_BONUS
 #undef PVE_REVIVE_REWARD
 #undef PVE_HEAL_PER_CREDIT
+#undef PVE_VAMPIRE_BLOOD_PER_BOUNTY
 #undef PVE_VOTE_TIME
 #undef PVE_DIFFICULTY_VOTE_DELAY
 #undef PVE_COVER_CLUSTERS_MIN

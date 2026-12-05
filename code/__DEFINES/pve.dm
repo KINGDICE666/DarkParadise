@@ -28,6 +28,7 @@
 #define PVE_CATEGORY_STRUCTURES "structures"
 #define PVE_CATEGORY_SUPPORT "support"
 #define PVE_CATEGORY_UPGRADES "upgrades"
+#define PVE_CATEGORY_MUTATIONS "mutations"
 
 #define PVE_MUTATOR_NIGHT "night"
 #define PVE_MUTATOR_FRENZY "frenzy"

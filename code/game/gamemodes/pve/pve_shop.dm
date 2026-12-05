@@ -666,6 +666,73 @@
 	item_path = /obj/item/reagent_containers/hypospray/CMO
 	class_only = PVE_CLASS_MEDIC
 
+/datum/pve_product/medicine/handheld_defibrillator
+	title = "Ручной дефибриллятор"
+	description = "Жёлтый карманный дефибриллятор. Вытаскивает из критического состояния и запускает остановившееся сердце."
+	price = 250
+	item_path = /obj/item/handheld_defibrillator
+
+/datum/pve_product/medicine/advanced_handheld_defibrillator
+	title = "Продвинутый ручной дефибриллятор"
+	description = "Три заряда подряд и никаких осечек."
+	price = 600
+	item_path = /obj/item/handheld_defibrillator/advanced
+	class_only = PVE_CLASS_MEDIC
+
+/datum/pve_product/medicine/charcoal_pills
+	title = "Баночка угля"
+	description = "Таблетки активированного угля против яда гнезда и любой отравы."
+	price = 90
+	item_path = /obj/item/storage/pill_bottle/charcoal
+
+/datum/pve_product/medicine/salbutamol
+	title = "Автоинъектор сальбутамола"
+	description = "Снимает удушье."
+	price = 40
+	item_path = /obj/item/reagent_containers/hypospray/autoinjector/salbutamol
+
+/datum/pve_product/medicine/traneksam
+	title = "Автоинъектор транексама"
+	description = "Останавливает кровотечения, в том числе внутренние."
+	price = 40
+	item_path = /obj/item/reagent_containers/hypospray/autoinjector/traneksam
+
+/datum/pve_product/medicine/sanguinius
+	title = "Автоинъектор сангвиния"
+	description = "Быстро восполняет потерянную кровь."
+	price = 60
+	item_path = /obj/item/reagent_containers/hypospray/autoinjector/sanguinius
+
+/datum/pve_product/medicine/mannitol
+	title = "Таблетка маннитола"
+	description = "Восстанавливает повреждённый мозг."
+	price = 30
+	item_path = /obj/item/reagent_containers/food/pill/mannitol
+
+/datum/pve_product/medicine/nanocalcium
+	title = "Автоинъектор нанокальция"
+	description = "Сращивает кости и лечит внутренние повреждения. Побочные эффекты прилагаются."
+	price = 250
+	item_path = /obj/item/reagent_containers/hypospray/autoinjector/nanocalcium
+
+/datum/pve_product/medicine/brute_mender
+	title = "Авто-мендер от травм"
+	description = "Двести единиц кровоостанавливающего порошка в удобном распылителе."
+	price = 300
+	item_path = /obj/item/reagent_containers/applicator/brute
+
+/datum/pve_product/medicine/burn_mender
+	title = "Авто-мендер от ожогов"
+	description = "Двести единиц сульфадиазина серебра в удобном распылителе."
+	price = 300
+	item_path = /obj/item/reagent_containers/applicator/burn
+
+/datum/pve_product/medicine/synthflesh
+	title = "Стакан синт-плоти"
+	description = "Сто единиц синт-плоти для заправки автодока."
+	price = 120
+	item_path = /obj/item/reagent_containers/cup/beaker/large/pve_synthflesh
+
 /datum/pve_product/structure
 	abstract_type = /datum/pve_product/structure
 	category = PVE_CATEGORY_STRUCTURES
@@ -978,6 +1045,43 @@
 	upgrade_id = PVE_UPGRADE_LOOTER
 	max_level = 2
 
+/datum/pve_product/mutation
+	abstract_type = /datum/pve_product/mutation
+	category = PVE_CATEGORY_MUTATIONS
+	var/datum/antagonist/antag_path
+
+/datum/pve_product/mutation/get_error(datum/game_mode/pve/mode, datum/pve_account/account)
+	var/datum/mind/buyer_mind = account.mind_ref?.resolve()
+	if(length(buyer_mind?.antag_datums))
+		return "вы уже изменены"
+	return ..()
+
+/datum/pve_product/mutation/deliver(mob/living/user, datum/game_mode/pve/mode)
+	if(!ishuman(user) || !user.mind || length(user.mind.antag_datums))
+		return FALSE
+	user.mind.add_antag_datum(antag_path)
+	mode.broadcast(span_boldwarning("[user.real_name] выходит из хранилища другим. [title] теперь сражается на стороне Маяка."))
+	return TRUE
+
+/datum/pve_product/mutation/changeling
+	title = "Генокрад"
+	description = "Чужой генокод перестраивает тело: руки-клинки, хитиновая броня, регенерация. 20 очков эволюции на способности, химикаты восполняются сами."
+	price = 4000
+	antag_path = /datum/antagonist/changeling/pve
+
+/datum/pve_product/mutation/vampire
+	title = "Вампир"
+	description = "Проклятие крови. Каждая убитая тварь даёт кровь, кровь открывает новые силы и специализацию. Пить союзников можно, но не нужно."
+	price = 4000
+	antag_path = /datum/antagonist/vampire/new_vampire/pve
+
+/datum/antagonist/changeling/pve
+	give_objectives = FALSE
+	genetic_points = 20
+
+/datum/antagonist/vampire/new_vampire/pve
+	give_objectives = FALSE
+
 /datum/movespeed_modifier/pve_sprint
 	multiplicative_slowdown = -0.25
 
@@ -1235,6 +1339,23 @@
 		ACCUSATIVE = "терминал штаба",
 		INSTRUMENTAL = "терминалом штаба",
 		PREPOSITIONAL = "терминале штаба",
+	)
+
+/obj/machinery/computer/pve_shop/mutations
+	name = "mutation terminal"
+	desc = "Терминал запретных мутаций. Превращение необратимо и стоит целое состояние."
+	terminal_title = "Мутации"
+	icon_screen = "dna"
+	categories = list(PVE_CATEGORY_MUTATIONS)
+
+/obj/machinery/computer/pve_shop/mutations/get_ru_names()
+	return alist(
+		NOMINATIVE = "терминал мутаций",
+		GENITIVE = "терминала мутаций",
+		DATIVE = "терминалу мутаций",
+		ACCUSATIVE = "терминал мутаций",
+		INSTRUMENTAL = "терминалом мутаций",
+		PREPOSITIONAL = "терминале мутаций",
 	)
 
 #undef PVE_CORE_REPAIR_AMOUNT

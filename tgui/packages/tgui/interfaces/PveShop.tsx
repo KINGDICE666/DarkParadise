@@ -94,6 +94,7 @@ const CATEGORY_TITLES: Record<string, string> = {
   structures: 'Сооружения',
   support: 'Поддержка',
   upgrades: 'Тренировки',
+  mutations: 'Мутации',
 };
 
 const CATEGORY_ICONS: Record<string, string> = {
@@ -105,6 +106,7 @@ const CATEGORY_ICONS: Record<string, string> = {
   structures: 'hammer',
   support: 'satellite-dish',
   upgrades: 'dumbbell',
+  mutations: 'dna',
 };
 
 const TEAM_TAB = 'team';
