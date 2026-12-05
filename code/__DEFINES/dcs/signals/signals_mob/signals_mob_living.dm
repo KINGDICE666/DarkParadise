@@ -28,6 +28,7 @@
 #define COMSIG_LIVING_WET_TICK "living_wet_tick"
 //sent from living mobs when they are ahealed
 #define COMSIG_LIVING_AHEAL "living_aheal"
+#define COMSIG_LIVING_HEALED_BY "living_healed_by"
 ///From living/Life(). (deltatime)
 #define COMSIG_LIVING_PRE_LIFE "living_pre_life"
 	/// Block the Life() proc from proceeding... this should really only be done in some really wacky situations.

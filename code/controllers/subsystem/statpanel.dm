@@ -27,6 +27,7 @@ SUBSYSTEM_DEF(statpanels)
 			list("Карта:", SSmapping.map_datum?.station_name ? SSmapping.map_datum?.station_name : "Загрузка..."),
 			cached ? list("Следующая карта:", "[cached.station_name]") : null,
 			list("ID раунда:", "[GLOB.round_id ? GLOB.round_id : "NULL"]"),
+			list("Режим:", "[SSticker.mode ? SSticker.mode.name : GLOB.master_mode]"),
 			list("Серверное время:", "[time2text(world.timeofday, "DD-MM-YYYY hh:mm:ss")]"),
 			list("[SSticker.time_game_started ? "Длительность раунда" : "Длительность лобби"]:", "[round_time > MIDNIGHT_ROLLOVER ? "[round(round_time / MIDNIGHT_ROLLOVER)]:[roundtime2text()]" : roundtime2text()]"),
 			list("Внутриигровое время:", "[station_time_timestamp()]"),
