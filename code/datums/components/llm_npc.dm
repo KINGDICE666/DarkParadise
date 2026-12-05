@@ -702,23 +702,39 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 	var/list/place_lines = list()
 	for(var/place in get_places())
 		place_lines += "[place] ([place_descriptions[place]])"
-	if(length(place_lines))
+	var/places = length(place_lines) ? "Places: [place_lines.Join(", ")]." : null
+	var/here_line
+	if(places)
 		var/here = place_of(npc)
-		situation += "Places: [place_lines.Join(", ")]. You are [here ? "in the [here]" : "away from them, in [get_area(npc)]"] now."
-	situation += "Your hands: left: [list_atom(npc.l_hand, "i") || "empty"]; right: [list_atom(npc.r_hand, "i") || "empty"]; active hand: [npc.hand ? "left" : "right"]."
-
-	var/list/worn = list()
-	var/list/bags = list()
-	for(var/obj/item/thing as anything in npc.get_equipped_items(INCLUDE_POCKETS | INCLUDE_HELD))
-		if(!npc.is_in_hands(thing))
-			worn += list_atom(thing, "i")
-		if(isstorage(thing))
-			bags += describe_storage(thing)
-	situation += "You wear: [length(worn) ? worn.Join(", ") : "nothing"]."
+		here_line = "You are [here ? "in the [here]" : "away from them, in [get_area(npc)]"] now."
 	var/list/channels = headset_channels()
-	if(length(channels))
-		situation += "Your headset channels: [channels.Join(", ")]."
-	situation += bags
+	var/channel_line = length(channels) ? "Your headset channels: [channels.Join(", ")]." : null
+	var/list/role_context = list()
+	describe_role_static(role_context)
+	var/list/bags = list()
+
+	if(length(role_context))
+		if(places)
+			situation += places
+		if(channel_line)
+			situation += channel_line
+		situation += role_context
+		situation += describe_worn(bags, FALSE)
+		situation += bags
+		if(here_line)
+			situation += here_line
+		situation += describe_hands()
+		for(var/obj/item/hand_item in list(npc.l_hand, npc.r_hand))
+			if(isstorage(hand_item))
+				situation += describe_storage(hand_item)
+	else
+		if(places)
+			situation += "[places] [here_line]"
+		situation += describe_hands()
+		situation += describe_worn(bags, TRUE)
+		if(channel_line)
+			situation += channel_line
+		situation += bags
 
 	var/static/list/object_types = typecacheof(list(
 		/obj/machinery,
@@ -856,6 +872,24 @@ Do what the people talking to you reasonably ask, right away, with steps, not on
 
 /datum/component/llm_npc/proc/role_instructions()
 	return ""
+
+/datum/component/llm_npc/proc/describe_hands()
+	var/mob/living/npc = parent
+	return "Your hands: left: [list_atom(npc.l_hand, "i") || "empty"]; right: [list_atom(npc.r_hand, "i") || "empty"]; active hand: [npc.hand ? "left" : "right"]."
+
+/datum/component/llm_npc/proc/describe_worn(list/bags, with_held_bags)
+	var/mob/living/npc = parent
+	var/list/worn = list()
+	for(var/obj/item/thing as anything in npc.get_equipped_items(INCLUDE_POCKETS | INCLUDE_HELD))
+		var/held = npc.is_in_hands(thing)
+		if(!held)
+			worn += list_atom(thing, "i")
+		if(isstorage(thing) && (!held || with_held_bags))
+			bags += describe_storage(thing)
+	return "You wear: [length(worn) ? worn.Join(", ") : "nothing"]."
+
+/datum/component/llm_npc/proc/describe_role_static(list/situation)
+	return
 
 /datum/component/llm_npc/proc/describe_role(list/situation)
 	return

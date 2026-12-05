@@ -212,26 +212,30 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 /datum/component/llm_npc/bartender/role_names()
 	return list("бармен")
 
-/datum/component/llm_npc/bartender/describe_role(list/situation)
+/datum/component/llm_npc/bartender/describe_role_static(list/situation)
 	known_drinks = list()
-	prune_orders()
 	var/list/dispensers = find_dispensers()
 	if(!length(dispensers))
 		situation += "There are no working drink dispensers at your bar, you cannot mix drinks now."
-	else
-		var/list/available = available_reagents(dispensers)
+		return
+	var/list/available = available_reagents(dispensers)
+	var/has_shaker = !!find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
+	var/list/menu = list()
+	for(var/drink in available | recipes())
+		if(!is_drink(drink) || !add_ingredients(drink, 1, available, list(), 0))
+			continue
+		if(!has_shaker && needs_shaking(drink, available, 0))
+			continue
+		var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
+		var/id = "d[length(known_drinks) + 1]"
+		known_drinks[id] = drink
+		menu += "[id] [reagent.name]"
+	situation += "Drinks you can make: [menu.Join(", ")]."
+
+/datum/component/llm_npc/bartender/describe_role(list/situation)
+	prune_orders()
+	if(length(known_drinks))
 		var/has_shaker = !!find_container(/obj/item/reagent_containers/cup/glass/shaker, allow_used = TRUE)
-		var/list/menu = list()
-		for(var/drink in available | recipes())
-			if(!is_drink(drink) || !add_ingredients(drink, 1, available, list(), 0))
-				continue
-			if(!has_shaker && needs_shaking(drink, available, 0))
-				continue
-			var/datum/reagent/reagent = GLOB.chemical_reagents_list[drink]
-			var/id = "d[length(known_drinks) + 1]"
-			known_drinks[id] = drink
-			menu += "[id] [reagent.name]"
-		situation += "Drinks you can make: [menu.Join(", ")]."
 		if(work_origin() != parent)
 			situation += "You are away from your bar: mixing a drink takes you back to it first."
 		if(!has_shaker)
