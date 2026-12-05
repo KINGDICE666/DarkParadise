@@ -4,6 +4,7 @@ import {
   Box,
   Button,
   Divider,
+  Input,
   LabeledList,
   Section,
   Stack,
@@ -37,6 +38,8 @@ type AccessListProps = Partial<{
   usedByRcd: boolean;
   rcdButtons?: ReactNode[];
   accesses: Access[];
+  title: string;
+  searchable: boolean;
   selectedList: number[];
   grantableList: number[];
   grantAll: () => void;
@@ -52,6 +55,8 @@ export const AccessList = (props: AccessListProps) => {
     usedByRcd,
     rcdButtons,
     accesses = [],
+    title = 'Access',
+    searchable,
     selectedList = [],
     grantableList = [],
     accessMod,
@@ -63,12 +68,20 @@ export const AccessList = (props: AccessListProps) => {
   const [selectedAccessName, setSelectedAccessName] = useState(
     accesses[0]?.name,
   );
-  const selectedAccess = accesses.find(
-    (access) => access.name === selectedAccessName,
+  const [search, setSearch] = useState('');
+  const selectedAccess =
+    accesses.find((access) => access.name === selectedAccessName) ||
+    accesses[0];
+  const needle = search.trim().toLowerCase();
+  const selectedAccessEntries = sortBy<Access>(
+    (selectedAccess?.accesses || []).filter(
+      (entry) =>
+        !searchable ||
+        entry.desc.toLowerCase().includes(needle) ||
+        String(entry.ref) === needle,
+    ),
+    [(entry) => entry.desc],
   );
-  const selectedAccessEntries = sortBy<Access>(selectedAccess?.accesses || [], [
-    (entry) => entry.desc,
-  ]);
 
   const checkAccessIcon = (accesses: Access[]) => {
     let oneAccess = false;
@@ -93,7 +106,7 @@ export const AccessList = (props: AccessListProps) => {
     <Section
       fill
       scrollable
-      title="Access"
+      title={title}
       buttons={
         <>
           <Button icon="check-double" color="good" onClick={() => grantAll?.()}>
@@ -119,8 +132,11 @@ export const AccessList = (props: AccessListProps) => {
                     key={access.name}
                     color={color}
                     icon={icon}
-                    selected={access.name === selectedAccessName}
-                    onClick={() => setSelectedAccessName(access.name)}
+                    selected={access.name === selectedAccess?.name}
+                    onClick={() => {
+                      setSelectedAccessName(access.name);
+                      setSearch('');
+                    }}
                   >
                     {access.name}
                   </Tabs.Tab>
@@ -133,6 +149,15 @@ export const AccessList = (props: AccessListProps) => {
           <Divider vertical />
         </Stack.Item>
         <Stack.Item grow basis="80%">
+          {searchable && (
+            <Input
+              fluid
+              mb={1}
+              placeholder="Поиск в разделе по названию или коду"
+              value={search}
+              onChange={setSearch}
+            />
+          )}
           {!!selectedAccess && (
             <Stack mb={1}>
               <Stack.Item grow>
@@ -166,10 +191,13 @@ export const AccessList = (props: AccessListProps) => {
               </LabeledList>
             </Box>
           )}
+          {searchable && needle && !selectedAccessEntries.length && (
+            <Box color="label">Доступы не найдены</Box>
+          )}
           {selectedAccessEntries.map((entry) => (
             <Button.Checkbox
               fluid
-              key={entry.desc}
+              key={entry.ref}
               disabled={
                 grantableList?.length > 0 &&
                 !grantableList.includes(entry.ref) &&

@@ -24,6 +24,8 @@
 #include "test_blob_overmind_lists.dm"
 #include "test_components.dm"
 #include "test_create_and_destroy.dm"
+#include "test_custom_outfit.dm"
+#include "test_custom_outfit_draft.dm"
 #include "test_detect_room.dm"
 #include "test_dna_genes.dm"
 #include "test_elements.dm"

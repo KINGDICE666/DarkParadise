@@ -442,11 +442,11 @@
 	user.drop_item_ground(src, force = TRUE, silent = TRUE)
 	insert(user)
 
-/obj/item/organ/internal/cyberimp/arm/katana/Retract()
+/obj/item/organ/internal/cyberimp/arm/katana/Retract(silent = FALSE)
 	var/obj/item/cursed_katana/katana = active_item
 	if(!katana || katana.shattered)
 		return FALSE
-	if(!katana.drew_blood)
+	if(!silent && !katana.drew_blood)
 		to_chat(owner, span_userdanger("[DECLENT_RU_CAP(katana, NOMINATIVE)] жадно атакует вас!"))
 		playsound(owner, 'sound/misc/demon_attack1.ogg', 50, TRUE)
 		owner.apply_damage(25, BRUTE, parent_organ_zone, TRUE)

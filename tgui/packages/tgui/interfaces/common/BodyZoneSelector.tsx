@@ -1,8 +1,7 @@
-import { Component, createRef } from 'react';
+import { Component, createRef, type MouseEvent } from 'react';
 import { Image } from 'tgui-core/components';
 
 import { resolveAsset } from '../../assets';
-import { useBackend } from 'tgui/backend';
 
 export enum BodyZone {
   Head = 'head',
@@ -74,13 +73,7 @@ type BodyImageProps = {
 };
 
 function BodyImage(props: BodyImageProps) {
-  const {
-    zone,
-    scale = 3,
-    theme = 'midnight',
-    opacity = 1,
-    precise = true,
-  } = props;
+  const { zone, scale = 3, opacity = 1, precise = true } = props;
 
   return (
     <>
@@ -92,6 +85,7 @@ function BodyImage(props: BodyImageProps) {
           position: 'absolute',
           width: `${32 * scale}px`,
           height: `${32 * scale}px`,
+          imageRendering: 'pixelated',
         }}
       />
       {!precise &&
@@ -105,6 +99,7 @@ function BodyImage(props: BodyImageProps) {
               position: 'absolute',
               width: `${32 * scale}px`,
               height: `${32 * scale}px`,
+              imageRendering: 'pixelated',
             }}
           />
         ))}
@@ -122,6 +117,7 @@ type BodyZoneSelectorProps = {
   selectedZone: BodyZone | null;
   theme?: string;
   precise?: boolean;
+  selectedOpacity?: number;
 };
 
 type BodyZoneSelectorState = {
@@ -137,20 +133,31 @@ export class BodyZoneSelector extends Component<
     hoverZone: null,
   };
 
+  zoneAtPointer(event: MouseEvent) {
+    const rect = this.ref.current?.getBoundingClientRect();
+    if (!rect?.width || !rect.height) {
+      return null;
+    }
+    return bodyZonePixelToZone(
+      ((event.clientX - rect.left) * 32) / rect.width,
+      ((rect.bottom - event.clientY) * 32) / rect.height,
+      this.props.precise ?? true,
+    );
+  }
+
   render() {
     const { hoverZone } = this.state;
     const {
       scale = 3,
       selectedZone,
       theme = 'midnight',
-      precise = true,
+      selectedOpacity = 1,
     } = this.props;
-
-	const{config} = useBackend()
 
     return (
       <div
         ref={this.ref}
+        onMouseLeave={() => this.setState({ hoverZone: null })}
         style={{
           width: `${32 * scale}px`,
           height: `${32 * scale}px`,
@@ -159,10 +166,10 @@ export class BodyZoneSelector extends Component<
       >
         <Image
           src={resolveAsset(`body_zones.base_${theme}.png`)}
-          onClick={() => {
-            const onClick = this.props.onClick;
-            if (onClick && this.state.hoverZone) {
-              onClick(this.state.hoverZone);
+          onClick={(event) => {
+            const zone = this.zoneAtPointer(event);
+            if (zone) {
+              this.props.onClick?.(zone);
             }
           }}
           onMouseMove={(event) => {
@@ -170,26 +177,25 @@ export class BodyZoneSelector extends Component<
               return;
             }
 
-            const rect = this.ref.current?.getBoundingClientRect();
-            if (!rect) {
-              return;
-            }
-			const dpr = (config.window.scale? window.devicePixelRatio : 1) || 1;
-			const no_dpr = (config.window.scale? 1 : window.devicePixelRatio ) || 1;
-            const x = (event.clientX - rect.left)/dpr;
-            const y = rect.height * no_dpr - (event.clientY - rect.top)/dpr;
-
             this.setState({
-              hoverZone: bodyZonePixelToZone(x / scale, y / scale, precise),
+              hoverZone: this.zoneAtPointer(event),
             });
           }}
           style={{
             position: 'absolute',
             width: `${32 * scale}px`,
             height: `${32 * scale}px`,
+            imageRendering: 'pixelated',
+            cursor: this.props.onClick ? 'pointer' : undefined,
           }}
         />
-        {selectedZone && <BodyImage {...this.props} zone={selectedZone} />}
+        {selectedZone && (
+          <BodyImage
+            {...this.props}
+            zone={selectedZone}
+            opacity={selectedOpacity}
+          />
+        )}
         {hoverZone && hoverZone !== selectedZone && (
           <HoverImage {...this.props} zone={hoverZone} />
         )}

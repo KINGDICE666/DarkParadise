@@ -19,6 +19,16 @@ export const CustomOutfitID = (props) => {
   const [assignmentMode, setAssignmentMode] = useState('dropdown');
   const [customAssignment, setCustomAssignment] = useState('');
 
+  if (!data.id_card) {
+    return (
+      <Window title="Редактор ID-карты" width={900} height={600} theme="admin">
+        <Window.Content>
+          <Section fill>В слоте снаряжения нет ID-карты для настройки.</Section>
+        </Window.Content>
+      </Window>
+    );
+  }
+
   const idCard = data.id_card || {};
   const joblist = Array.isArray(data.joblist) ? data.joblist : [];
   const ranklist = Array.isArray(data.ranklist) ? data.ranklist : [];
@@ -232,6 +242,8 @@ export const CustomOutfitID = (props) => {
 
           <Stack.Item grow={3} basis={0}>
             <AccessList
+              title="Доступы ID-карты"
+              searchable
               accesses={data.access_regions || []}
               selectedList={idCard.access || []}
               accessMod={(ref) => act('toggle_id_access', { access: ref })}

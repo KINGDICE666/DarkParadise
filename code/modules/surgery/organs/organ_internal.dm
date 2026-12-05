@@ -79,7 +79,8 @@ GLOBAL_LIST_EMPTY(organ_rott_overlay_icons)
 
 	. = TRUE
 
-	do_pickup_animation(src, target)
+	if(special != ORGAN_MANIPULATION_NOEFFECT && special != ORGAN_MANIPULATION_INITIALIZE)
+		do_pickup_animation(src, target)
 
 	var/obj/item/organ/internal/replaced = target.get_organ_slot(slot)
 
@@ -187,7 +188,7 @@ GLOBAL_LIST_EMPTY(organ_rott_overlay_icons)
 	return .
 
 /obj/item/organ/internal/replaced(mob/living/carbon/human/target, special = ORGAN_MANIPULATION_DEFAULT)
-	insert(target)
+	insert(target, special)
 
 /obj/item/organ/internal/item_action_slot_check(slot, mob/user, datum/action/action)
 	return FALSE
