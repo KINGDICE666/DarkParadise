@@ -51,7 +51,7 @@
 
 GLOBAL_LIST_EMPTY(restricted_door_tags)
 GLOBAL_LIST_EMPTY(airlock_overlays)
-GLOBAL_LIST_EMPTY(airlock_emissive_underlays)
+GLOBAL_LIST_EMPTY(airlock_emissives)
 GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 
 /obj/machinery/door/airlock
@@ -441,16 +441,16 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 	if(light_state)
 		new_overlays += get_airlock_overlay(light_state, overlays_file)
 		var/light_mask = "[light_state]_lightmask"
-		glows += get_airlock_emissive_underlay(icon_exists(overlays_file, light_mask) ? light_mask : light_state, overlays_file, src)
+		glows += get_airlock_emissive(icon_exists(overlays_file, light_mask) ? light_mask : light_state, overlays_file, src)
 
 	if(powered_lights && !panel_open)
 		var/button_state = "[frame_state]_button"
 		var/button_mask = "[frame_state]_lightmask"
 		if(light_state && icon_exists(icon, button_state))
 			new_overlays += get_airlock_overlay(button_state, icon, status_color)
-			glows += get_airlock_emissive_underlay(button_state, icon, src)
+			glows += get_airlock_emissive(button_state, icon, src)
 		else if(icon_exists(overlays_file, button_mask))
-			glows += get_airlock_emissive_underlay(button_mask, overlays_file, src)
+			glows += get_airlock_emissive(button_mask, overlays_file, src)
 
 	if(state != AIRLOCK_OPENING && state != AIRLOCK_CLOSING)
 		var/glow_color = light_state ? status_color : null
@@ -474,7 +474,7 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 	for(var/sparks_state in sparks_states)
 		new_overlays += get_airlock_overlay(sparks_state, overlays_file)
 		var/sparks_mask = "[sparks_state]_lightmask"
-		glows += get_airlock_emissive_underlay(icon_exists(overlays_file, sparks_mask) ? sparks_mask : sparks_state, overlays_file, src)
+		glows += get_airlock_emissive(icon_exists(overlays_file, sparks_mask) ? sparks_mask : sparks_state, overlays_file, src)
 
 	var/notetype = note_type()
 	if(notetype)
@@ -482,14 +482,13 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 		new_overlays += note_overlay
 		solid_parts += note_overlay
 
+	for(var/image/body_part as anything in solid_parts)
+		new_overlays += get_airlock_emissive_blocker(body_part.icon_state, body_part.icon, src)
+	new_overlays += glows
+
 	cut_overlays()
 	add_overlay(new_overlays)
 	add_overlay(check_unres())
-
-	underlays.Cut()
-	for(var/image/body_part as anything in solid_parts)
-		underlays += get_airlock_emissive_blocker(body_part.icon_state, body_part.icon, src)
-	underlays += glows
 
 /proc/get_airlock_overlay(icon_state, icon_file, state_color)
 	var/iconkey = "[icon_state][icon_file][state_color]"
@@ -500,13 +499,13 @@ GLOBAL_LIST_EMPTY(airlock_emissive_blockers)
 	GLOB.airlock_overlays[iconkey] = airlock_overlay
 	return airlock_overlay
 
-/proc/get_airlock_emissive_underlay(icon_state, icon_file, atom/offset_spokesman)
+/proc/get_airlock_emissive(icon_state, icon_file, atom/offset_spokesman)
 	var/turf/our_turf = get_turf(offset_spokesman)
 	var/iconkey = "[icon_state][icon_file][GET_TURF_PLANE_OFFSET(our_turf)]"
-	if(GLOB.airlock_emissive_underlays[iconkey])
-		return GLOB.airlock_emissive_underlays[iconkey]
-	GLOB.airlock_emissive_underlays[iconkey] = emissive_appearance(icon_file, icon_state, offset_spokesman = offset_spokesman)
-	return GLOB.airlock_emissive_underlays[iconkey]
+	if(GLOB.airlock_emissives[iconkey])
+		return GLOB.airlock_emissives[iconkey]
+	GLOB.airlock_emissives[iconkey] = emissive_appearance(icon_file, icon_state, offset_spokesman = offset_spokesman)
+	return GLOB.airlock_emissives[iconkey]
 
 /proc/get_airlock_emissive_blocker(icon_state, icon_file, atom/offset_spokesman)
 	var/turf/our_turf = get_turf(offset_spokesman)
