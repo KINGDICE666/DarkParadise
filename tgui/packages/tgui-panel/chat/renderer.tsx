@@ -5,6 +5,7 @@
  */
 
 import { createLogger } from 'common/logging';
+import DOMPurify from 'dompurify';
 import { createRoot } from 'react-dom/client';
 import { Tooltip } from 'tgui-core/components';
 import { EventEmitter } from 'tgui-core/events';
@@ -28,6 +29,10 @@ import { canPageAcceptType, createMessage, isSameMessage } from './model';
 import { highlightNode, linkifyNode } from './replaceInTextNode';
 
 const logger = createLogger('chatRenderer');
+
+// DOMPurify's own list plus byond: (Topic and winset links)
+const CHAT_URI_REGEXP =
+  /^(?:(?:https?|byond|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.\-:]|$))/i;
 
 // We consider this as the smallest possible scroll offset
 // that is still trackable.
@@ -466,7 +471,9 @@ class ChatRenderer {
         }
         // Payload is HTML
         else if (message.html) {
-          node.innerHTML = message.html;
+          node.innerHTML = DOMPurify.sanitize(message.html, {
+            ALLOWED_URI_REGEXP: CHAT_URI_REGEXP,
+          });
         } else {
           logger.error('Error: message is missing text payload', message);
         }
