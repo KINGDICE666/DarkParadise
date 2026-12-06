@@ -71,20 +71,6 @@ GLOBAL_LIST_EMPTY(launcher_account_aliases)
 	if(!launcher_link_target)
 		return LAUNCHER_LINK_NONE
 
-	if(from_ss14)
-		var/datum/db_query/query_approve = SSdbcore.NewQuery({"
-			INSERT INTO [format_table_name("launcher_link_request")] (launcher_ckey, ckey, resolved, approved)
-			VALUES (:launcher_ckey, :ckey, Now(), 1)
-			ON DUPLICATE KEY UPDATE resolved = Now(), approved = 1
-		"}, list("launcher_ckey" = launcher_claimed_ckey, "ckey" = launcher_link_target))
-		if(!query_approve.warn_execute())
-			qdel(query_approve)
-			return LAUNCHER_LINK_NONE
-		qdel(query_approve)
-		log_game("SS14 account [launcher_claimed_ckey] linked to [launcher_link_target] by their shared Discord")
-		GLOB.launcher_account_aliases[launcher_claimed_ckey] = launcher_link_target
-		return LAUNCHER_LINK_APPROVED
-
 	var/datum/db_query/query_request = SSdbcore.NewQuery({"
 		SELECT approved FROM [format_table_name("launcher_link_request")]
 		WHERE launcher_ckey = :launcher_ckey AND ckey = :ckey
@@ -138,9 +124,14 @@ GLOBAL_LIST_EMPTY(launcher_account_aliases)
 			return TRUE
 	return FALSE
 
+/client/proc/owns_byond_account()
+	if(launcher_state == LAUNCHER_PENDING || !has_persistent_identity())
+		return FALSE
+	return !is_launcher_ckey(account_ckey) && !is_ss14_ckey(account_ckey)
+
 /client/proc/check_launcher_link_requests()
 	set waitfor = FALSE
-	if(is_launcher_client() || !SSdbcore.IsConnected())
+	if(!owns_byond_account() || !SSdbcore.IsConnected())
 		return
 
 	var/datum/db_query/query = SSdbcore.NewQuery({"
@@ -161,7 +152,10 @@ GLOBAL_LIST_EMPTY(launcher_account_aliases)
 		prompt_launcher_link(launcher_ckey)
 
 /client/proc/prompt_launcher_link(launcher_ckey)
-	var/answer = tgui_alert(src, "Аккаунт лаунчера [launcher_ckey] просит связать себя с вашим аккаунтом. После связки вход из Steam будет идти под [account_ckey]: те же персонажи, настройки и наигранное время. Если это не вы — откажите и смените пароль от Discord.", "Связка аккаунтов", list("Подтвердить", "Отклонить"), timeout = 5 MINUTES)
+	if(!owns_byond_account())
+		return
+	var/from_ss14 = is_ss14_ckey(launcher_ckey)
+	var/answer = tgui_alert(src, "Аккаунт [from_ss14 ? "SS14" : "лаунчера"] [launcher_ckey] просит связать себя с вашим аккаунтом. После связки вход из [from_ss14 ? "SS14" : "Steam"] будет идти под [account_ckey]: те же персонажи, настройки, наигранное время[holder ? " и ваши админские права" : ""]. Если это не вы — откажите и смените пароль от Discord.", "Связка аккаунтов", list("Отклонить", "Подтвердить"), timeout = 5 MINUTES)
 	if(!answer)
 		return
 
