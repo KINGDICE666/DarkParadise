@@ -76,7 +76,7 @@
 
 	var/admin_key = client.rights_ckey()
 	if((admin_key in GLOB.de_admins) || (admin_key in GLOB.de_mentors) || (admin_key in GLOB.de_devs))
-		ASSIGN_GAME_VERB(src, /client, readmin)
+		ASSIGN_GAME_VERB(client, /client, readmin)
 
 	client.update_active_keybindings()
 

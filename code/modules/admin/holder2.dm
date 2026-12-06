@@ -147,7 +147,7 @@ GLOBAL_PROTECT(href_token)
 		to_chat(usr, span_boldannounceooc("Deadmin blocked: Advanced ProcCall detected."), confidential = TRUE)
 		log_and_message_admins("attempted to de-admin a client via advanced proc-call")
 		return
-	GLOB.admin_datums -= ckey
+	GLOB.admin_datums -= rights_ckey()
 	if(holder)
 		holder.disassociate()
 		qdel(holder)
