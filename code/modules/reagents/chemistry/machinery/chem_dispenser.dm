@@ -168,23 +168,7 @@
 			amount = clamp(round(text2num(params["amount"]), 1), 0, 100) //Round to nearest 1 and clamp to 0 - 100
 
 		if("dispense")
-			if(!is_operational() || QDELETED(cell))
-				return
-
-			var/reagent_type = text2path(params["reagent"])
-			if(!beaker || !dispensable_reagents.Find(reagent_type))
-				return
-
-			var/datum/reagents/reagents = beaker.reagents
-			var/free = reagents.maximum_volume - reagents.total_volume
-			var/actual = min(amount, (cell.charge * powerefficiency) * 10, free)
-			var/reagent = reagent_type
-
-			if(!cell.use(actual / powerefficiency))
-				atom_say("Недостаточно энергии для завершения операции!")
-				return
-			reagents.add_reagent(reagent, actual)
-			update_icon(UPDATE_OVERLAYS)
+			dispense(text2path(params["reagent"]), amount)
 		if("remove")
 			var/amount = text2num(params["amount"])
 
@@ -206,17 +190,32 @@
 		if("ejectBeaker")
 			if(!beaker)
 				return
-
-			beaker.forceMove(loc)
-			if(Adjacent(usr) && !issilicon(usr))
-				usr.put_in_hands(beaker, ignore_anim = FALSE)
-
-			beaker = null
-			update_icon(UPDATE_OVERLAYS)
+			eject_beaker(usr)
 		else
 			return FALSE
 
 	add_fingerprint(usr)
+
+/obj/machinery/chem_dispenser/proc/dispense(reagent_type, dispense_amount)
+	if(!is_operational() || QDELETED(cell) || !beaker || !dispensable_reagents.Find(reagent_type))
+		return FALSE
+
+	var/datum/reagents/reagents = beaker.reagents
+	var/free = reagents.maximum_volume - reagents.total_volume
+	var/actual = min(dispense_amount, (cell.charge * powerefficiency) * 10, free)
+	if(!cell.use(actual / powerefficiency))
+		atom_say("Недостаточно энергии для завершения операции!")
+		return FALSE
+	reagents.add_reagent(reagent_type, actual)
+	update_icon(UPDATE_OVERLAYS)
+	return TRUE
+
+/obj/machinery/chem_dispenser/proc/eject_beaker(mob/user)
+	beaker.forceMove(loc)
+	if(Adjacent(user) && !issilicon(user))
+		user.put_in_hands(beaker, ignore_anim = FALSE)
+	beaker = null
+	update_icon(UPDATE_OVERLAYS)
 
 /obj/machinery/chem_dispenser/attackby(obj/item/I, mob/user, params)
 	if(user.a_intent == INTENT_HARM)

@@ -1,0 +1,4337 @@
+{
+	"/datum/achievement_admin_panel": {
+		"archive": [
+			"key"
+		],
+		"cleanup_orphan": [
+			"key"
+		]
+	},
+	"/datum/action/changeling/evolution_menu": {
+		"purchase": [
+			"power_path"
+		],
+		"readapt": [],
+		"set_view_mode": [
+			"mode"
+		]
+	},
+	"/datum/action/cooldown/spell/vamp_specialize": {
+		"bestia": [],
+		"dantalion": [],
+		"gargantua": [],
+		"hemomancer": [],
+		"umbrae": []
+	},
+	"/datum/action/innate/mimicking": {
+		"Add": [],
+		"Choose": [],
+		"Delete": []
+	},
+	"/datum/action/item_action/chameleon/change": {
+		"change_appearance": [
+			"new_appearance"
+		]
+	},
+	"/datum/admin_spell_creator": {
+		"give_spell": [],
+		"load_preset": [
+			"json"
+		],
+		"pick_icon_file": [],
+		"select_base": [
+			"path"
+		],
+		"set_field": [
+			"field",
+			"value"
+		],
+		"toggle_flag": [
+			"flag"
+		],
+		"toggle_invocation": []
+	},
+	"/datum/admin_verb_panel": {
+		"invoke": [
+			"verb_type",
+			"args"
+		],
+		"select_verb": [
+			"verb_type"
+		]
+	},
+	"/datum/ai_core_display_picker": {
+		"select_option": [
+			"option"
+		]
+	},
+	"/datum/antagonist/chrono_legionnaire": {
+		"leave_reality": []
+	},
+	"/datum/antagonist/heretic": {
+		"research": [
+			"path"
+		]
+	},
+	"/datum/appearance_debugger": {
+		"refreshAppearance": [],
+		"swapMapViewHover": [
+			"id"
+		],
+		"swapMapViewSelected": [
+			"id"
+		],
+		"vvAppearance": [
+			"id"
+		]
+	},
+	"/datum/beaker_panel": {
+		"spawn": [
+			"spawn_info"
+		],
+		"spawngrenade": [
+			"spawn_info",
+			"grenade_info"
+		]
+	},
+	"/datum/borgpanel": {
+		"allow_set_skin": [],
+		"change_cell": [],
+		"lawmanager": [],
+		"remove_cell": [],
+		"rename": [],
+		"reset_module": [],
+		"set_charge": [],
+		"set_skin_permission": [],
+		"setmodule": [
+			"module"
+		],
+		"slavetoai": [
+			"slavetoai"
+		],
+		"toggle_emagged": [],
+		"toggle_lawupdate": [],
+		"toggle_lockdown": [],
+		"toggle_radio": [
+			"channel"
+		],
+		"toggle_scrambledcodes": [],
+		"toggle_upgrade": [
+			"upgrade"
+		]
+	},
+	"/datum/buildmode_mode/atmos": {
+		"set_gas_ratio": [
+			"gas_id",
+			"ratio"
+		],
+		"set_pressure": [
+			"pressure"
+		],
+		"set_temperature": [
+			"temperature"
+		]
+	},
+	"/datum/buildmode_mode/builder": {
+		"clear_selection": [],
+		"request_previews": [
+			"paths"
+		],
+		"select_item": [
+			"path"
+		],
+		"set_direction": [
+			"direction"
+		],
+		"toggle_pixel": []
+	},
+	"/datum/buildmode_mode/link": {
+		"allow_animals": [],
+		"allow_characters": [],
+		"allow_items": [],
+		"allow_mechs": [],
+		"allow_objects": [],
+		"bring_dragged": [],
+		"close": [],
+		"copy": [],
+		"count_cargo": [],
+		"defaults": [],
+		"duration": [
+			"value"
+		],
+		"effects": [],
+		"instability": [],
+		"light": [],
+		"limit": [
+			"value"
+		],
+		"paste": [],
+		"preset": [
+			"value"
+		],
+		"state": [
+			"value"
+		],
+		"tint": [],
+		"tint_reset": [],
+		"upload": []
+	},
+	"/datum/centcom_podlauncher": {
+		"Launch Mode": [],
+		"buildMode": [],
+		"clearBay": [],
+		"clearDropoffTurf": [],
+		"damageCustom": [],
+		"damageGib": [],
+		"editTiming": [
+			"timer",
+			"value",
+			"reverse"
+		],
+		"effectAnnounce": [],
+		"effectBluespace": [],
+		"effectBurst": [],
+		"effectCircle": [],
+		"effectGas": [],
+		"effectLimb": [],
+		"effectMissile": [],
+		"effectName": [],
+		"effectOrgans": [],
+		"effectQuiet": [],
+		"effectReverse": [],
+		"effectShrapnel": [],
+		"effectStealth": [],
+		"effectStun": [],
+		"effectTarget": [],
+		"explosionBus": [],
+		"explosionCustom": [],
+		"fallingSound": [],
+		"gamePanel": [],
+		"giveLauncher": [],
+		"landingSound": [],
+		"launchAll": [],
+		"launchClone": [],
+		"launchOrdered": [],
+		"launchRandomItem": [],
+		"launchRandomTurf": [],
+		"launchWholeTurf": [],
+		"leavingSound": [],
+		"loadDataFromPreset": [
+			"payload"
+		],
+		"openingSound": [],
+		"pickDropoffTurf": [],
+		"refresh": [],
+		"refreshView": [],
+		"renderLighting": [],
+		"resetTiming": [],
+		"reverseOption": [
+			"reverseOption"
+		],
+		"setStyle": [
+			"style"
+		],
+		"soundVolume": [],
+		"switchBay": [
+			"bayNumber"
+		],
+		"tabSwitch": [
+			"tabIndex"
+		],
+		"teleportBack": [],
+		"teleportCentcom": [],
+		"teleportDropoff": [],
+		"toggleRevDelays": []
+	},
+	"/datum/changelog": {
+		"get_month": []
+	},
+	"/datum/circuit_admin_panel": {
+		"duplicate_circuit": [],
+		"follow_circuit": [],
+		"open_circuit": [],
+		"open_player_panel": [],
+		"save_circuit": [],
+		"vv_circuit": []
+	},
+	"/datum/color_matrix_editor": {
+		"confirm": [],
+		"transition_color": [
+			"color"
+		]
+	},
+	"/datum/command_report_menu": {
+		"set_report_sound": [
+			"picked_sound"
+		],
+		"set_subheader": [
+			"new_subheader"
+		],
+		"submit_report": [
+			"report"
+		],
+		"toggle_announce": [],
+		"toggle_printing": [],
+		"update_announcement_color": [
+			"updated_announcement_color"
+		],
+		"update_command_name": [
+			"updated_name"
+		]
+	},
+	"/datum/component/logistics_interface": {
+		"create_request": [
+			"wanted",
+			"dest",
+			"source"
+		],
+		"set_name": [],
+		"toggle_export": [],
+		"toggle_notify_status": [],
+		"toggle_sound_notify": []
+	},
+	"/datum/component/ritual_object": {
+		"select_ritual": [
+			"selected_ritual"
+		],
+		"start_ritual": []
+	},
+	"/datum/component/surgery_initiator": {
+		"change_zone": [
+			"new_zone"
+		],
+		"start_surgery": [
+			"surgery_name"
+		]
+	},
+	"/datum/contractor_hub": {
+		"abort": [],
+		"activate": [
+			"uid",
+			"difficulty"
+		],
+		"claim": [],
+		"complete_load_animation": [],
+		"extract": [],
+		"page": [
+			"page"
+		],
+		"purchase": [
+			"uid"
+		],
+		"refund": [
+			"uid"
+		]
+	},
+	"/datum/controller/master": {
+		"set_rolling_length": [
+			"rolling_length"
+		],
+		"toggle_fast_update": [],
+		"view_variables": [
+			"ref"
+		]
+	},
+	"/datum/controller/subsystem/vote": {
+		"callVote": [
+			"voteName"
+		],
+		"cancel": [],
+		"endNow": [],
+		"resetCooldown": [],
+		"toggleDeadVote": [],
+		"toggleVote": [
+			"voteName"
+		],
+		"voteMulti": [
+			"voteOption"
+		],
+		"voteSingle": [
+			"voteOption"
+		]
+	},
+	"/datum/custom_outfit_id_editor": {
+		"clear_id_access": [],
+		"clear_region_access": [
+			"region"
+		],
+		"grant_id_all_access": [],
+		"grant_region_access": [
+			"region"
+		],
+		"set_id_account": [
+			"account"
+		],
+		"set_id_age": [
+			"age"
+		],
+		"set_id_assignment": [
+			"assignment"
+		],
+		"set_id_blood_type": [
+			"blood_type"
+		],
+		"set_id_dna_hash": [
+			"dna_hash"
+		],
+		"set_id_fingerprint_hash": [
+			"fingerprint_hash"
+		],
+		"set_id_mining_points": [
+			"mining_points"
+		],
+		"set_id_name": [
+			"name"
+		],
+		"set_id_rank": [
+			"rank"
+		],
+		"set_id_sex": [
+			"sex"
+		],
+		"set_id_untrackable": [
+			"untrackable"
+		],
+		"toggle_id_access": [
+			"access"
+		]
+	},
+	"/datum/custom_outfit_item_picker": {
+		"change_appearance": [
+			"new_appearance"
+		]
+	},
+	"/datum/custom_outfit_mod_editor": {
+		"add_module": [
+			"path"
+		],
+		"deploy_all_parts": [],
+		"remove_module": [
+			"path"
+		],
+		"retract_all_parts": [],
+		"toggle_active": [],
+		"toggle_part": [
+			"path"
+		]
+	},
+	"/datum/data/pda/app/bank": {
+		"add_subscription": [
+			"available_subscription_uid"
+		],
+		"cancel_subscription": [
+			"uid"
+		],
+		"login_logout": [],
+		"resume_subscription": [
+			"uid"
+		],
+		"transfer": [
+			"target",
+			"amount",
+			"purpose"
+		]
+	},
+	"/datum/data/pda/app/crew_records": {
+		"Back": [],
+		"Records": [
+			"target"
+		]
+	},
+	"/datum/data/pda/app/department_order": {
+		"cancel": [],
+		"order": [
+			"ref"
+		]
+	},
+	"/datum/data/pda/app/emergency_call": {
+		"call": [
+			"service",
+			"reason"
+		],
+		"cancel": []
+	},
+	"/datum/data/pda/app/main_menu": {
+		"UpdateInfo": [],
+		"pai": [
+			"option"
+		]
+	},
+	"/datum/data/pda/app/messenger": {
+		"Back": [],
+		"Clear": [
+			"option"
+		],
+		"Message": [
+			"target"
+		],
+		"Messenger Plugin": [
+			"target",
+			"plugin"
+		],
+		"Select Conversation": [
+			"target"
+		],
+		"Toggle Messenger": [],
+		"Toggle Ringer": []
+	},
+	"/datum/data/pda/app/mule_control": {
+		"AccessBot": [
+			"uid"
+		],
+		"Back": [],
+		"Rescan": [],
+		"ReturnHome": [],
+		"SetAutoPickup": [
+			"autoPickupType"
+		],
+		"SetAutoReturn": [
+			"autoReturnType"
+		],
+		"SetDest": [],
+		"Start": [],
+		"Stop": [],
+		"Unload": []
+	},
+	"/datum/data/pda/app/notekeeper": {
+		"Edit": []
+	},
+	"/datum/data/pda/app/ntnet": {
+		"Back": [],
+		"ntnet_login": [],
+		"ntnet_open": [
+			"site_id",
+			"slug"
+		],
+		"ntnet_refresh": [],
+		"ntnet_search": [
+			"query"
+		],
+		"ntnet_theme": [],
+		"ntnet_token": [
+			"renew"
+		]
+	},
+	"/datum/data/pda/app/request_console": {
+		"back": [],
+		"mute": [],
+		"select": []
+	},
+	"/datum/data/pda/app/secbot_control": {
+		"AccessBot": [
+			"uid"
+		],
+		"Back": [],
+		"Go": [],
+		"Home": [],
+		"Rescan": [],
+		"Stop": [],
+		"Summon": []
+	},
+	"/datum/data/pda/app/signaller": {
+		"code": [
+			"code"
+		],
+		"freq": [
+			"freq"
+		],
+		"signal": []
+	},
+	"/datum/data/pda/app/status_display": {
+		"Status": [
+			"statdisp",
+			"alert"
+		]
+	},
+	"/datum/deathmatch_controller": {
+		"admin": [
+			"id",
+			"func"
+		],
+		"host": [],
+		"join": [
+			"id"
+		],
+		"spectate": [
+			"id"
+		]
+	},
+	"/datum/deathmatch_lobby": {
+		"admin": [
+			"func"
+		],
+		"change_loadout": [
+			"player",
+			"loadout"
+		],
+		"exit_mod_menu": [],
+		"host": [
+			"id",
+			"func",
+			"map"
+		],
+		"leave_game": [],
+		"observe": [],
+		"open_mod_menu": [],
+		"ready": [],
+		"start_game": [],
+		"toggle_modifier": [
+			"modpath"
+		]
+	},
+	"/datum/drop_lightning_bolt_ui": {
+		"drop": [],
+		"pick_player": [
+			"ckey"
+		],
+		"set_damage": [
+			"damage"
+		],
+		"set_delay": [
+			"delay"
+		],
+		"set_mode": [
+			"mode"
+		],
+		"set_pointing": [
+			"val"
+		],
+		"set_radius": [
+			"radius"
+		]
+	},
+	"/datum/dynamic_panel": {
+		"add_ruleset_count": [
+			"category"
+		],
+		"disable_all": [],
+		"enable_all": [],
+		"execute_ruleset": [
+			"ruleset_type"
+		],
+		"queue_ruleset": [
+			"ruleset_type"
+		],
+		"reset_latejoin_cooldown": [],
+		"reset_midround_cooldown": [],
+		"roll_midround": [],
+		"set_tier": [],
+		"toggle_ruleset": [
+			"ruleset_type"
+		],
+		"unqueue_ruleset": [
+			"index"
+		],
+		"vv": [],
+		"zero_ruleset_count": [
+			"category"
+		]
+	},
+	"/datum/emote_panel": {
+		"play_emote": [
+			"emote_key",
+			"use_params"
+		],
+		"preview_sound": [
+			"emote_key"
+		]
+	},
+	"/datum/event_logger": {
+		"clear": [],
+		"disable_evlogging": [
+			"ref"
+		],
+		"remove_track": [
+			"ref"
+		],
+		"select_events": [
+			"ids"
+		],
+		"select_track": [
+			"ref"
+		],
+		"start_pick_target": [],
+		"teleport_to_event": [
+			"id"
+		],
+		"toggle_category": [
+			"name"
+		],
+		"toggle_running": []
+	},
+	"/datum/filter_editor": {
+		"add_filter": [
+			"name",
+			"priority",
+			"type"
+		],
+		"add_preset": [
+			"preset"
+		],
+		"animate_filter": [
+			"name"
+		],
+		"change_priority": [
+			"new_priority",
+			"name"
+		],
+		"clear_filters": [],
+		"copy_filters": [],
+		"edit_filter": [
+			"name",
+			"priority",
+			"new_filter"
+		],
+		"jitter_filter_value": [
+			"name",
+			"radius",
+			"field"
+		],
+		"mass_apply": [
+			"path"
+		],
+		"modify_color_value": [
+			"name"
+		],
+		"modify_filter_value": [
+			"name",
+			"new_data"
+		],
+		"modify_icon_value": [
+			"name"
+		],
+		"modify_transform_value": [
+			"name",
+			"field_name",
+			"transform_key",
+			"transform_value"
+		],
+		"paste_filters": [],
+		"remove_filter": [
+			"name"
+		],
+		"rename_filter": [
+			"name",
+			"new_name"
+		],
+		"stop_animation": [
+			"name"
+		],
+		"transition_filter_value": [
+			"name",
+			"new_data"
+		]
+	},
+	"/datum/greyscale_modify_menu": {
+		"apply": [],
+		"load_config_from_string": [
+			"config_string"
+		],
+		"pick_color": [
+			"color_index"
+		],
+		"random_all_colors": [],
+		"random_color": [
+			"color_index"
+		],
+		"recolor": [
+			"color_index",
+			"new_color"
+		],
+		"recolor_from_string": [
+			"color_string"
+		],
+		"refresh_file": [],
+		"select_config": [],
+		"select_icon_state": [
+			"new_icon_state"
+		],
+		"toggle_full_preview": []
+	},
+	"/datum/hotkeys_help": {
+		"open_keybindings": []
+	},
+	"/datum/language_menu": {
+		"grant_language": [],
+		"remove_language": [],
+		"select_default": [],
+		"toggle_omnitongue": []
+	},
+	"/datum/latejoin_menu": {
+		"select_job": [
+			"job"
+		]
+	},
+	"/datum/lootpanel": {
+		"grab": []
+	},
+	"/datum/minigames_explorer": {
+		"deathmatch": [],
+		"jump": [],
+		"spawn": [],
+		"toggle_minigames": [],
+		"toggle_notifications": []
+	},
+	"/datum/multitool_menu_host": {
+		"buffer_add": [],
+		"buffer_flush": []
+	},
+	"/datum/orbit_menu": {
+		"orbit": [
+			"ref"
+		],
+		"refresh": [],
+		"toggle_observe": []
+	},
+	"/datum/pai_software/adv_sec_records": {
+		"ui_interact": []
+	},
+	"/datum/pai_software/cam_bug": {
+		"ui_interact": []
+	},
+	"/datum/pai_software/directives": {
+		"getdna": []
+	},
+	"/datum/pai_software/door_jack": {
+		"cable": [],
+		"cancel": [],
+		"jack": []
+	},
+	"/datum/pai_software/gps": {
+		"ui_interact": []
+	},
+	"/datum/pai_software/main_menu": {
+		"purchaseSoftware": [
+			"key"
+		],
+		"setEmotion": [
+			"emotion"
+		],
+		"setToggle": [
+			"toggle_key"
+		],
+		"startSoftware": [
+			"software_key"
+		]
+	},
+	"/datum/pai_software/pai_encoder": {
+		"set_newname": [
+			"newname"
+		],
+		"set_newrank": [
+			"newrank"
+		]
+	},
+	"/datum/pai_software/radio_config": {
+		"freq": [
+			"freq"
+		],
+		"toggleBroadcast": []
+	},
+	"/datum/pai_software/sec_chem": {
+		"secreteChemicals": [
+			"key"
+		]
+	},
+	"/datum/pai_software/signaler": {
+		"code": [
+			"code"
+		],
+		"freq": [
+			"freq"
+		],
+		"signal": []
+	},
+	"/datum/paintings_manager": {
+		"add_tag": [],
+		"delete": [],
+		"dumpit": [],
+		"remove_tag": [
+			"tag"
+		],
+		"rename": [],
+		"rename_author": []
+	},
+	"/datum/particle_editor": {
+		"copy": [],
+		"delete_and_close": [],
+		"edit": [
+			"var",
+			"new_value",
+			"var_mod"
+		],
+		"make_trail": [],
+		"new_type": [],
+		"paste": [],
+		"remove_trail": [],
+		"transform_size": [
+			"new_value"
+		]
+	},
+	"/datum/personal_crafting": {
+		"make": [
+			"recipe"
+		],
+		"toggle_compact": [],
+		"toggle_recipes": []
+	},
+	"/datum/plane_master_debug": {
+		"connect_relay": [
+			"source",
+			"target",
+			"mode"
+		],
+		"disconnect_filter": [
+			"target",
+			"name"
+		],
+		"disconnect_relay": [
+			"source",
+			"target"
+		],
+		"edit_color_matrix": [
+			"edit"
+		],
+		"edit_filters": [
+			"edit"
+		],
+		"rebuild": [],
+		"reset_mob": [],
+		"set_alpha": [
+			"edit",
+			"alpha"
+		],
+		"set_group": [
+			"target_group"
+		],
+		"toggle_mirroring": [],
+		"vv_mob": [],
+		"vv_plane": [
+			"edit"
+		]
+	},
+	"/datum/player_panel_veth": {
+		"adminaiinteract": [],
+		"checkAntags": [],
+		"createCommandReport": [],
+		"faxPanel": [],
+		"follow": [],
+		"gamePanel": [],
+		"logs": [],
+		"notes": [],
+		"obs": [],
+		"openAdditionalPanel": [],
+		"refresh": [],
+		"sendPrivateMessage": [],
+		"smite": [],
+		"tp": [],
+		"vv": []
+	},
+	"/datum/portrait_picker": {
+		"change_search_mode": [],
+		"search": [
+			"to_search"
+		],
+		"select": [
+			"tab",
+			"selected"
+		]
+	},
+	"/datum/preferences": {
+		"change_slot": [
+			"slot"
+		],
+		"hide_preview": [],
+		"remove_current_slot": [],
+		"rotate": [],
+		"set_color_preference": [
+			"preference"
+		],
+		"set_preference": [
+			"preference",
+			"value"
+		],
+		"show_preview": []
+	},
+	"/datum/program_picker": {
+		"select": [
+			"uid"
+		]
+	},
+	"/datum/reagents_editor": {
+		"add_new_reagent": [],
+		"add_reagent": [
+			"reagentID"
+		],
+		"delete_reagent": [
+			"uid"
+		],
+		"edit_volume": [
+			"uid"
+		],
+		"react_reagents": [],
+		"update_total": []
+	},
+	"/datum/request_manager": {
+		"bless": [],
+		"ertreply": [],
+		"getcode": [],
+		"logs": [],
+		"play": [],
+		"pp": [],
+		"rply": [],
+		"sm": [],
+		"smite": [],
+		"tp": [],
+		"vv": []
+	},
+	"/datum/robot_control": {
+		"callbot": [],
+		"interface": []
+	},
+	"/datum/smite_ui": {
+		"activate": [],
+		"change_choosen": [
+			"new_choosen"
+		],
+		"change_reason": [
+			"new_reason"
+		]
+	},
+	"/datum/song": {
+		"deleteline": [
+			"line"
+		],
+		"edit": [],
+		"help": [],
+		"import": [
+			"import"
+		],
+		"modifyline": [
+			"line"
+		],
+		"newline": [],
+		"newsong": [],
+		"play": [],
+		"repeat": [
+			"new"
+		],
+		"reset": [],
+		"setdropoffvolume": [
+			"new"
+		],
+		"setexpfalloff": [
+			"new"
+		],
+		"setlinearfalloff": [
+			"new"
+		],
+		"setnoteshift": [
+			"new"
+		],
+		"setsustainmode": [
+			"new"
+		],
+		"setvolume": [
+			"new"
+		],
+		"stop": [],
+		"switchinstrument": [
+			"name"
+		],
+		"tempo": [
+			"new"
+		],
+		"togglesustainhold": []
+	},
+	"/datum/spawn_menu": {
+		"cancel": [],
+		"setFancyTypes": [
+			"fancyTypes"
+		],
+		"setIncludeAbstracts": [
+			"includeAbstracts"
+		],
+		"setNameSearch": [
+			"searchNames"
+		],
+		"setRegexSearch": [
+			"regexSearch"
+		],
+		"spawn": [
+			"type",
+			"amount"
+		]
+	},
+	"/datum/spawners_menu": {
+		"jump": [],
+		"spawn": []
+	},
+	"/datum/spawnpanel": {
+		"create-atom-action": [
+			"offset",
+			"dir",
+			"atom_amount",
+			"atom_name",
+			"where_target_type",
+			"atom_icon_size",
+			"offset_type",
+			"selected_atom_icon",
+			"selected_atom_icon_state"
+		],
+		"get-icon-states": [],
+		"reset-DMI-icon": [],
+		"reset-icon-size": [],
+		"reset-icon-state": [],
+		"select-new-DMI": [],
+		"select-new-icon-state": [
+			"new_state"
+		],
+		"selected-atom-changed": [
+			"newObj"
+		],
+		"set-apply-icon-override": [
+			"value"
+		],
+		"set-icon-size": [
+			"size"
+		],
+		"toggle-precise-mode": [
+			"newPreciseType",
+			"where_target_type"
+		],
+		"update-settings": [
+			"atom_amount",
+			"atom_dir",
+			"offset",
+			"atom_name",
+			"where_target_type",
+			"offset_type",
+			"atom_icon_size",
+			"selected_atom_icon",
+			"selected_atom_icon_state"
+		]
+	},
+	"/datum/station_traits_panel": {
+		"clear_future_traits": [],
+		"revert": [
+			"uid"
+		],
+		"setup_future_traits": [
+			"station_traits"
+		]
+	},
+	"/datum/strip_menu": {
+		"alt": [
+			"key",
+			"action_key"
+		],
+		"use": [
+			"key"
+		]
+	},
+	"/datum/tgui_alert": {
+		"cancel": [],
+		"choose": [
+			"choice"
+		]
+	},
+	"/datum/tgui_input_color": {
+		"cancel": [],
+		"submit": [
+			"entry"
+		]
+	},
+	"/datum/tgui_input_keycombo": {
+		"cancel": [],
+		"submit": [
+			"entry"
+		]
+	},
+	"/datum/tgui_input_number": {
+		"cancel": [],
+		"submit": [
+			"entry"
+		]
+	},
+	"/datum/tgui_input_text": {
+		"cancel": [],
+		"submit": [
+			"entry"
+		]
+	},
+	"/datum/tgui_list_input": {
+		"cancel": [],
+		"submit": [
+			"entry"
+		]
+	},
+	"/datum/transform_matrix_editor": {
+		"change_var": [
+			"var_name",
+			"var_value"
+		],
+		"scale": [
+			"x",
+			"y"
+		],
+		"shear": [
+			"x",
+			"y"
+		],
+		"toggle_pixel": [],
+		"translate": [
+			"x",
+			"y"
+		],
+		"turn": [
+			"angle"
+		]
+	},
+	"/datum/ui_module/admin/antagonist_menu": {
+		"follow": [
+			"datum_uid"
+		],
+		"obj_owner": [
+			"owner_uid"
+		],
+		"obs": [
+			"mind_uid"
+		],
+		"pm": [
+			"ckey"
+		],
+		"refresh": [],
+		"show_player_panel": [
+			"mind_uid"
+		],
+		"tp": [
+			"mind_uid"
+		],
+		"vv": [
+			"uid"
+		]
+	},
+	"/datum/ui_module/appearance_changer": {
+		"alt_head": [
+			"alt_head"
+		],
+		"body_accessory": [
+			"body_accessory"
+		],
+		"body_marking": [
+			"body_marking"
+		],
+		"body_marking_color": [],
+		"eye_color": [],
+		"facial_hair": [
+			"facial_hair"
+		],
+		"facial_hair_color": [],
+		"gender": [
+			"gender"
+		],
+		"hair": [
+			"hair"
+		],
+		"hair_color": [],
+		"hair_gradient": [],
+		"hair_gradient_alpha": [],
+		"hair_gradient_colour": [],
+		"hair_gradient_offset": [],
+		"head_accessory": [
+			"head_accessory"
+		],
+		"head_accessory_color": [],
+		"head_marking": [
+			"head_marking"
+		],
+		"head_marking_color": [],
+		"race": [
+			"race"
+		],
+		"secondary_facial_hair_color": [],
+		"secondary_hair_color": [],
+		"skin_color": [],
+		"skin_tone": [],
+		"tail_marking": [
+			"tail_marking"
+		],
+		"tail_marking_color": []
+	},
+	"/datum/ui_module/atmos_control": {
+		"open_alarm": [
+			"aref"
+		]
+	},
+	"/datum/ui_module/crew_monitor": {
+		"add_highlighted_name": [
+			"name"
+		],
+		"clear_highlighted_names": [],
+		"remove_highlighted_name": [
+			"name"
+		],
+		"set_offset": [
+			"offset_x",
+			"offset_y"
+		],
+		"set_tab_index": [
+			"tab_index"
+		],
+		"set_zoom": [
+			"zoom"
+		],
+		"track": [
+			"track"
+		]
+	},
+	"/datum/ui_module/ert_manager": {
+		"deny_ert": [
+			"reason"
+		],
+		"dispatch_ert": [
+			"silent"
+		],
+		"ert_type": [
+			"ert_type"
+		],
+		"set_cyb": [
+			"set_cyb"
+		],
+		"set_eng": [
+			"set_eng"
+		],
+		"set_jan": [
+			"set_jan"
+		],
+		"set_med": [
+			"set_med"
+		],
+		"set_par": [
+			"set_par"
+		],
+		"set_sec": [
+			"set_sec"
+		],
+		"toggle_com": [],
+		"toggle_ert_request_answered": [],
+		"view_player_panel": [
+			"uid"
+		]
+	},
+	"/datum/ui_module/ghost_hud_panel": {
+		"ahud_off": [],
+		"ahud_on": [],
+		"hud_off": [
+			"hud_type"
+		],
+		"hud_on": [
+			"hud_type"
+		]
+	},
+	"/datum/ui_module/item_pixel_shift": {
+		"custom_x": [
+			"pixel_x"
+		],
+		"custom_y": [
+			"pixel_y"
+		],
+		"move_to_top": [],
+		"shift_down": [],
+		"shift_left": [],
+		"shift_right": [],
+		"shift_up": [],
+		"toggle": []
+	},
+	"/datum/ui_module/law_manager": {
+		"add_devil_law": [],
+		"add_inherent_law": [],
+		"add_ion_law": [],
+		"add_supplied_law": [],
+		"add_zeroth_law": [],
+		"change_devil_law": [],
+		"change_inherent_law": [],
+		"change_ion_law": [],
+		"change_supplied_law": [],
+		"change_supplied_law_position": [],
+		"change_zeroth_law": [],
+		"delete_law": [
+			"delete_law"
+		],
+		"edit_law": [
+			"edit_law"
+		],
+		"law_channel": [
+			"law_channel"
+		],
+		"notify_laws": [],
+		"set_view": [
+			"set_view"
+		],
+		"state_law": [
+			"ref",
+			"state_law"
+		],
+		"state_law_set": [
+			"state_law_set"
+		],
+		"state_laws": [],
+		"transfer_laws": [
+			"transfer_laws"
+		]
+	},
+	"/datum/ui_module/open_gps": {
+		"same_z": [],
+		"tag": [
+			"newtag"
+		],
+		"toggle": []
+	},
+	"/datum/ui_module/permissions_edit": {
+		"add_flag": [
+			"ckey",
+			"selected_flag"
+		],
+		"create_new_admin": [
+			"ckey",
+			"rank",
+			"preset"
+		],
+		"edit_rank": [
+			"ckey",
+			"rank"
+		],
+		"force_de_admin": [
+			"ckey"
+		],
+		"force_re_admin": [
+			"ckey"
+		],
+		"load_preset": [
+			"selected_ckey",
+			"selected_preset"
+		],
+		"remove_admin": [
+			"ckey"
+		],
+		"remove_flag": [
+			"ckey",
+			"selected_flag"
+		]
+	},
+	"/datum/ui_module/poll_list_panel": {
+		"deletepoll": [
+			"poll_to_delete"
+		],
+		"editpoll": [
+			"poll_to_edit"
+		],
+		"newpoll": [],
+		"resultspoll": [
+			"poll_to_result",
+			"startat"
+		]
+	},
+	"/datum/ui_module/poll_management_panel": {
+		"add_poll_option": [],
+		"clear_poll_votes": [],
+		"delete_poll_option": [
+			"option_to_edit"
+		],
+		"edit_poll_option": [
+			"option_to_edit"
+		],
+		"initialize_poll": [
+			"question",
+			"poll_type",
+			"options_allowed",
+			"admin_only",
+			"dont_show",
+			"allow_revoting",
+			"interval",
+			"duration",
+			"start_datetime",
+			"end_datetime",
+			"subtitle",
+			"poll_votes",
+			"minimum_playtime",
+			"run_duration",
+			"run_start",
+			"clear_votes"
+		],
+		"submit_poll": [
+			"question",
+			"poll_type",
+			"options_allowed",
+			"admin_only",
+			"dont_show",
+			"allow_revoting",
+			"interval",
+			"duration",
+			"start_datetime",
+			"end_datetime",
+			"subtitle",
+			"poll_votes",
+			"minimum_playtime",
+			"run_duration",
+			"run_start",
+			"clear_votes"
+		]
+	},
+	"/datum/ui_module/poll_option_panel": {
+		"submit_option": [
+			"text",
+			"default_percentage_calc",
+			"min_val",
+			"max_val",
+			"desc_min_check",
+			"desc_mid_check",
+			"desc_max_check",
+			"desc_min_text",
+			"desc_mid_text",
+			"desc_max_text"
+		]
+	},
+	"/datum/ui_module/power_monitor": {
+		"return": [],
+		"selectmonitor": [
+			"selectmonitor"
+		]
+	},
+	"/datum/ui_module/referrals": {
+		"apply": [
+			"code"
+		],
+		"refresh": []
+	},
+	"/datum/ui_module/sat_control": {
+		"begin_test": [],
+		"set_offset": [
+			"offset_x",
+			"offset_y"
+		],
+		"set_tab_index": [
+			"tab_index"
+		],
+		"set_zoom": [
+			"zoom"
+		],
+		"toggle": [
+			"id"
+		]
+	},
+	"/datum/ui_module/supermatter_monitor": {
+		"PRG_focus": [
+			"focus_uid"
+		],
+		"PRG_refresh": []
+	},
+	"/datum/ui_module/tts_seeds_explorer": {
+		"listen": [
+			"phrase",
+			"seed"
+		],
+		"select": [
+			"seed"
+		]
+	},
+	"/datum/ui_module/volume_mixer": {
+		"volume": [
+			"channel",
+			"volume"
+		]
+	},
+	"/datum/vuap_personal": {
+		"adminroom": [],
+		"aheal": [],
+		"appban": [],
+		"ban": [],
+		"bless": [],
+		"ccdb": [],
+		"changevoice": [],
+		"checkcontents": [],
+		"chemscan": [],
+		"contractor_release": [],
+		"contractor_start": [],
+		"contractor_stop": [],
+		"cryo": [],
+		"cureAllDiseases": [],
+		"cureDisease": [],
+		"customquip": [],
+		"eraseflavortext": [],
+		"flw": [],
+		"forcesay": [],
+		"geoip": [],
+		"get": [],
+		"giveDisease": [],
+		"healthscan": [],
+		"jobban": [],
+		"jumpto": [],
+		"kick": [],
+		"lobby": [],
+		"logs": [],
+		"makeai": [],
+		"makeanimal": [],
+		"makeborg": [],
+		"makeghost": [],
+		"makehuman": [],
+		"makemonkey": [],
+		"manup": [],
+		"mirroradmin": [],
+		"mirrorplayer": [],
+		"mutate": [],
+		"narrate": [],
+		"notes": [],
+		"obs": [],
+		"old_pp": [],
+		"playsoundto": [],
+		"playtime": [],
+		"pm": [],
+		"prison": [],
+		"randomizename": [],
+		"refresh": [],
+		"relatedbycid": [],
+		"relatedbyip": [],
+		"respawnability": [],
+		"reviveghost": [],
+		"selectequip": [],
+		"send": [],
+		"sendalert": [],
+		"sm": [],
+		"smite": [],
+		"someadminbutton": [],
+		"spawncookie": [],
+		"thunderdome1": [],
+		"thunderdome2": [],
+		"thunderdomeadmin": [],
+		"thunderdomeobserve": [],
+		"toggleMute": [
+			"type"
+		],
+		"tp": [],
+		"userandomname": [],
+		"vv": [],
+		"watchlist": []
+	},
+	"/datum/wires": {
+		"attach": [],
+		"cut": [],
+		"pulse": []
+	},
+	"/mob/living/silicon/pai": {
+		"MASTER_back": []
+	},
+	"/mob/living/simple_animal/bot/cleanbot": {
+		"autopatrol": [],
+		"blood": [],
+		"disableremote": [],
+		"ejectpai": [],
+		"hack": [],
+		"power": []
+	},
+	"/mob/living/simple_animal/bot/ed209": {
+		"arrdeclare": [],
+		"arrtype": [],
+		"authid": [],
+		"authwarrant": [],
+		"authweapon": [],
+		"autopatrol": [],
+		"disableremote": [],
+		"ejectpai": [],
+		"hack": [],
+		"power": []
+	},
+	"/mob/living/simple_animal/bot/secbot": {
+		"arrdeclare": [],
+		"arrtype": [],
+		"authid": [],
+		"authwarrant": [],
+		"authweapon": [],
+		"autopatrol": [],
+		"disableremote": [],
+		"ejectpai": [],
+		"hack": [],
+		"power": []
+	},
+	"/obj/item/access_control": {
+		"clear_all": [],
+		"deny_region": [
+			"region"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"set": [
+			"access"
+		],
+		"set_one_access": [
+			"access"
+		],
+		"set_shell": [
+			"on"
+		],
+		"unrestricted_access": [
+			"unres_dir"
+		]
+	},
+	"/obj/item/aicard": {
+		"radio": [],
+		"wipe": [],
+		"wireless": []
+	},
+	"/obj/item/airlock_painter/decal": {
+		"pick_custom_color": [],
+		"select_category": [
+			"category"
+		],
+		"select_color": [
+			"color"
+		],
+		"select_decal": [
+			"decal",
+			"dir"
+		]
+	},
+	"/obj/item/analyzer": {
+		"autoscantoggle": [],
+		"clearhistory": [],
+		"input": [
+			"target"
+		],
+		"modekpa": [],
+		"modemol": []
+	},
+	"/obj/item/autopsy_scanner": {
+		"clear": [],
+		"print_data": [],
+		"print_report": []
+	},
+	"/obj/item/book/codex_gigas": {
+		"clear": [],
+		"reset": [],
+		"search": []
+	},
+	"/obj/item/bot_assembly": {
+		"clear_all": [],
+		"deny_region": [
+			"region"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"set": [
+			"access"
+		]
+	},
+	"/obj/item/canvas": {
+		"finalize": [],
+		"onAddPaletteColor": [
+			"color"
+		],
+		"onRemovePaletteColor": [
+			"index"
+		],
+		"onSelectColor": [
+			"color"
+		],
+		"patronage": [],
+		"spriteEditorCommand": [
+			"command",
+			"transaction"
+		]
+	},
+	"/obj/item/card/id/syndicate": {
+		"change_age": [],
+		"change_ai_tracking": [],
+		"change_appearance": [],
+		"change_appearance_new": [
+			"new_appearance"
+		],
+		"change_blood_type": [],
+		"change_dna_hash": [],
+		"change_fingerprints": [],
+		"change_money_account": [],
+		"change_name": [],
+		"change_occupation": [],
+		"change_photo": [],
+		"change_sex": [],
+		"clear_access": [],
+		"clear_slot": [
+			"slot"
+		],
+		"delete_info": [],
+		"load_slot": [
+			"slot"
+		],
+		"save_slot": [
+			"slot"
+		]
+	},
+	"/obj/item/cardhand": {
+		"pick": [
+			"card"
+		],
+		"turn": []
+	},
+	"/obj/item/circuit_component/compare/access": {
+		"clear_all": [],
+		"deny_region": [
+			"region"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"one_access": [],
+		"set": [
+			"access"
+		]
+	},
+	"/obj/item/circuit_component/module": {
+		"add_input_port": [],
+		"add_output_port": [],
+		"open_internal_circuit": [],
+		"remove_input_port": [
+			"port_id"
+		],
+		"remove_output_port": [
+			"port_id"
+		],
+		"set_port_name": [
+			"port_id",
+			"is_input",
+			"port_type",
+			"port_name"
+		],
+		"set_port_type": [
+			"port_id",
+			"is_input",
+			"port_type",
+			"port_name"
+		]
+	},
+	"/obj/item/clothing/mask/painted": {
+		"finalize": [],
+		"onAddPaletteColor": [
+			"color"
+		],
+		"onRemovePaletteColor": [
+			"index"
+		],
+		"onSelectColor": [
+			"color"
+		],
+		"spriteEditorCommand": [
+			"command",
+			"transaction"
+		]
+	},
+	"/obj/item/clothing/suit/space/space_ninja": {
+		"give_ability": [
+			"style",
+			"row"
+		],
+		"initialise_suit": [],
+		"move": [
+			"move"
+		],
+		"set_UI_state": [
+			"suit_tgui_state"
+		],
+		"set_color": [
+			"color_choice"
+		],
+		"set_design": [
+			"design_choice"
+		],
+		"set_gender": [
+			"preferred_clothes_gender"
+		],
+		"set_scarf_design": [
+			"scarf_design_choice"
+		],
+		"toggle_scarf": [],
+		"toggle_ui_charge": [],
+		"toggle_ui_concentration": []
+	},
+	"/obj/item/contract/apprentice_choose_book": {
+		"choose_school": []
+	},
+	"/obj/item/destTagger": {
+		"select_cc_destination": [
+			"destination"
+		],
+		"select_destination": [
+			"destination"
+		]
+	},
+	"/obj/item/dna_notepad": {
+		"clear": [],
+		"edit_dna_block": [
+			"id"
+		],
+		"print": []
+	},
+	"/obj/item/eftpos": {
+		"change_code": [],
+		"link_account": [],
+		"reset": [],
+		"scan_card": [],
+		"toggle_lock": [],
+		"trans_purpose": [],
+		"trans_value": []
+	},
+	"/obj/item/fauna_bomb": {
+		"attack": [],
+		"create": [
+			"index"
+		],
+		"forget": [
+			"index"
+		],
+		"go": [],
+		"kill": [
+			"index"
+		],
+		"stop": []
+	},
+	"/obj/item/floor_painter": {
+		"cycle_style": [],
+		"select_direction": [],
+		"select_style": []
+	},
+	"/obj/item/geiger_counter": {
+		"reset_dose": [],
+		"reset_peak": [],
+		"set_beep_level": [
+			"value"
+		],
+		"toggle_power": []
+	},
+	"/obj/item/gps": {
+		"same_z": [],
+		"tag": [
+			"newtag"
+		],
+		"toggle": []
+	},
+	"/obj/item/gun": {
+		"detach_module": [
+			"slot"
+		],
+		"install_module": [
+			"slot",
+			"module"
+		],
+		"request_modules": [
+			"slot",
+			"request_id"
+		]
+	},
+	"/obj/item/gun/energy/anomaly_stabilizer": {
+		"change_pull_dist": [
+			"new_val"
+		],
+		"change_stability": [
+			"new_val"
+		],
+		"eject1": [],
+		"eject2": [],
+		"toggle_full_info": []
+	},
+	"/obj/item/gun/portal_gun": {
+		"close_portals": [],
+		"eject_canister": [],
+		"set_lifespan": [
+			"lifespan"
+		],
+		"set_location": [
+			"location"
+		],
+		"set_mode": [
+			"mode"
+		]
+	},
+	"/obj/item/handheld_chem_dispenser": {
+		"amount": [
+			"amount"
+		],
+		"dispense": [
+			"reagent"
+		],
+		"mode": [
+			"mode"
+		]
+	},
+	"/obj/item/headphone_case": {
+		"eject": [
+			"side"
+		],
+		"play": [
+			"url"
+		],
+		"power": [],
+		"replay": [],
+		"stop": [],
+		"volume": [
+			"volume"
+		]
+	},
+	"/obj/item/healthanalyzer": {
+		"clear": [],
+		"insurance": [],
+		"localize": [],
+		"print": []
+	},
+	"/obj/item/implantpad": {
+		"eject_case": [],
+		"tag": [
+			"newtag"
+		]
+	},
+	"/obj/item/integrated_circuit": {
+		"add_connection": [
+			"input_component_id",
+			"output_component_id",
+			"input_port_id",
+			"output_port_id"
+		],
+		"add_setter_or_getter": [
+			"is_setter",
+			"variable",
+			"rel_x",
+			"rel_y"
+		],
+		"add_variable": [
+			"variable_name",
+			"variable_datatype",
+			"is_list",
+			"is_assoc_list"
+		],
+		"detach_component": [
+			"component_id"
+		],
+		"get_component_value": [
+			"component_id",
+			"port_id"
+		],
+		"move_screen": [
+			"screen_x",
+			"screen_y"
+		],
+		"perform_action": [
+			"component_id",
+			"action_name"
+		],
+		"print_component": [
+			"component_to_print",
+			"rel_x",
+			"rel_y"
+		],
+		"remove_connection": [
+			"component_id",
+			"is_input",
+			"port_id"
+		],
+		"remove_examined_component": [],
+		"remove_variable": [
+			"variable_name"
+		],
+		"save_circuit": [],
+		"set_component_coordinates": [
+			"component_id",
+			"rel_x",
+			"rel_y"
+		],
+		"set_component_input": [
+			"component_id",
+			"port_id",
+			"set_null",
+			"marked_atom",
+			"input"
+		],
+		"set_display_name": [
+			"display_name"
+		],
+		"set_examined_component": [
+			"component_id",
+			"x",
+			"y"
+		],
+		"toggle_grid_mode": []
+	},
+	"/obj/item/mecha_parts/mecha_equipment": {
+		"detach": [],
+		"select": [],
+		"toggle": []
+	},
+	"/obj/item/mod/control": {
+		"activate": [],
+		"configure": [
+			"ref",
+			"key",
+			"value"
+		],
+		"deploy": [
+			"ref"
+		],
+		"lock": [],
+		"pin": [
+			"ref"
+		],
+		"select": [
+			"ref"
+		]
+	},
+	"/obj/item/newspaper": {
+		"next_page": [],
+		"prev_page": []
+	},
+	"/obj/item/organ/internal/cyberimp/eyes/map": {
+		"close": []
+	},
+	"/obj/item/pda": {
+		"Authenticate": [],
+		"Available_Ringtones": [
+			"selected_ringtone"
+		],
+		"CycleTheme": [],
+		"Eject": [],
+		"Eject_Request": [],
+		"Home": [],
+		"Ringtone": [],
+		"StartProgram": [
+			"program"
+		],
+		"VPNConnect": []
+	},
+	"/obj/item/radio": {
+		"broadcast": [],
+		"channel": [
+			"channel"
+		],
+		"frequency": [
+			"tune",
+			"adjust"
+		],
+		"ichannel": [
+			"ichannel"
+		],
+		"listen": [],
+		"loudspeaker": []
+	},
+	"/obj/item/radio/electropack": {
+		"code": [
+			"code"
+		],
+		"freq": [
+			"freq"
+		],
+		"power": [],
+		"reset": [
+			"reset"
+		]
+	},
+	"/obj/item/rcd": {
+		"clear_all": [],
+		"deny_region": [
+			"region"
+		],
+		"door_type": [
+			"door_type"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"mode": [
+			"mode"
+		],
+		"set": [
+			"access"
+		],
+		"set_lock": [
+			"new_lock"
+		],
+		"set_one_access": [
+			"access"
+		],
+		"set_tab": [
+			"tab"
+		]
+	},
+	"/obj/item/rpd": {
+		"auto_wrench": [],
+		"iconrotation": [
+			"iconrotation"
+		],
+		"mode": [
+			"mode"
+		],
+		"pipe_category": [
+			"pipe_category"
+		],
+		"whatdpipe": [
+			"whatdpipe"
+		],
+		"whatlpipe": [
+			"whatlpipe"
+		],
+		"whatpipe": [
+			"whatpipe"
+		],
+		"whattpipe": [
+			"whattpipe"
+		]
+	},
+	"/obj/item/tank": {
+		"internals": [],
+		"pressure": [
+			"pressure"
+		]
+	},
+	"/obj/item/thief_kit": {
+		"clear": [],
+		"open": [],
+		"randomKit": [],
+		"takeKit": [
+			"item"
+		],
+		"undoKit": [
+			"item"
+		]
+	},
+	"/obj/item/transfer_valve": {
+		"device": [],
+		"remove_device": [],
+		"tankone": [],
+		"tanktwo": [],
+		"toggle": []
+	},
+	"/obj/item/uplink/hidden": {
+		"add_to_cart": [
+			"item"
+		],
+		"buyItem": [
+			"item"
+		],
+		"buyRandom": [],
+		"empty_cart": [],
+		"lock": [],
+		"purchase_cart": [],
+		"refund": [],
+		"remove_from_cart": [
+			"item"
+		],
+		"set_cart_item_quantity": [
+			"quantity",
+			"item"
+		],
+		"shuffle_lucky_numbers": [],
+		"spawn_objective_item": [
+			"obj_uid"
+		]
+	},
+	"/obj/machinery/abductor/gland_dispenser": {
+		"dispense": [
+			"gland_id"
+		]
+	},
+	"/obj/machinery/alarm": {
+		"atmos_alarm": [],
+		"atmos_reset": [],
+		"command": [
+			"uid",
+			"cmd",
+			"val"
+		],
+		"mode": [
+			"mode"
+		],
+		"preset": [
+			"preset"
+		],
+		"set_rcon": [
+			"rcon"
+		],
+		"set_threshold": [
+			"env",
+			"var"
+		],
+		"temperature": [],
+		"thermostat_state": []
+	},
+	"/obj/machinery/arcade/minesweeper": {
+		"Mode": [],
+		"Square": [
+			"mode",
+			"X",
+			"Y"
+		]
+	},
+	"/obj/machinery/atm": {
+		"attempt_auth": [
+			"account_num",
+			"account_pin"
+		],
+		"balance_statement": [],
+		"change_insurance_type": [
+			"new_insurance_type"
+		],
+		"change_security_level": [
+			"new_security_level"
+		],
+		"insert_card": [],
+		"insurance": [
+			"insurance_amount"
+		],
+		"insurance_replenishment": [],
+		"logout": [],
+		"transfer": [
+			"funds_amount",
+			"target_acc_number",
+			"purpose"
+		],
+		"view_screen": [
+			"view_screen"
+		],
+		"withdrawal": [
+			"funds_amount"
+		]
+	},
+	"/obj/machinery/atmospherics/binary/crystallizer": {
+		"gas_input": [
+			"gas_input"
+		],
+		"power": [],
+		"recipe": [
+			"mode"
+		]
+	},
+	"/obj/machinery/atmospherics/binary/passive_gate": {
+		"custom_rate": [
+			"rate"
+		],
+		"max_rate": [],
+		"min_rate": [],
+		"power": []
+	},
+	"/obj/machinery/atmospherics/binary/pump": {
+		"custom_rate": [
+			"rate"
+		],
+		"max_rate": [],
+		"min_rate": [],
+		"power": []
+	},
+	"/obj/machinery/atmospherics/binary/temperature_gate": {
+		"custom_temperature": [
+			"temperature"
+		],
+		"inverted": [],
+		"max_temp": [],
+		"min_temp": [],
+		"power": []
+	},
+	"/obj/machinery/atmospherics/binary/volume_pump": {
+		"custom_rate": [
+			"rate"
+		],
+		"max_rate": [],
+		"min_rate": [],
+		"power": []
+	},
+	"/obj/machinery/atmospherics/trinary/filter": {
+		"custom_pressure": [
+			"pressure"
+		],
+		"max_pressure": [],
+		"min_pressure": [],
+		"power": [],
+		"set_filter": [
+			"filter"
+		]
+	},
+	"/obj/machinery/atmospherics/trinary/mixer": {
+		"custom_pressure": [
+			"pressure"
+		],
+		"max_pressure": [],
+		"min_pressure": [],
+		"power": [],
+		"set_node": [
+			"node_name",
+			"concentration"
+		]
+	},
+	"/obj/machinery/atmospherics/unary/cryo_cell": {
+		"auto_eject_dead_off": [],
+		"auto_eject_dead_on": [],
+		"auto_eject_healthy_off": [],
+		"auto_eject_healthy_on": [],
+		"ejectBeaker": [],
+		"ejectOccupant": [],
+		"switchOff": [],
+		"switchOn": []
+	},
+	"/obj/machinery/atmospherics/unary/thermomachine": {
+		"cooling": [],
+		"maximum": [],
+		"minimum": [],
+		"power": [],
+		"target": [
+			"target",
+			"adjust"
+		],
+		"temp": [
+			"temp"
+		]
+	},
+	"/obj/machinery/autodoc": {
+		"add_all": [],
+		"add_order": [
+			"id",
+			"organUid"
+		],
+		"clear": [],
+		"eject": [],
+		"eject_module": [
+			"uid"
+		],
+		"extract_organ": [
+			"uid"
+		],
+		"install_organ": [
+			"uid"
+		],
+		"lobotomy": [
+			"uid"
+		],
+		"pause": [],
+		"raise_order": [
+			"uid"
+		],
+		"remove_order": [
+			"uid"
+		],
+		"set_mode": [
+			"mode"
+		],
+		"start": [],
+		"toggle_auto_eject": [],
+		"tray_eject": [
+			"uid"
+		]
+	},
+	"/obj/machinery/autolathe": {
+		"clear_queue": [],
+		"make": [
+			"make",
+			"multiplier"
+		],
+		"remove_from_queue": [
+			"remove_from_queue"
+		]
+	},
+	"/obj/machinery/biogenerator": {
+		"activate": [],
+		"create": [
+			"id",
+			"amount"
+		],
+		"detach_container": [],
+		"eject_plants": []
+	},
+	"/obj/machinery/bioprinter": {
+		"print": [
+			"slot"
+		],
+		"species": [
+			"species"
+		]
+	},
+	"/obj/machinery/bodyscanner": {
+		"eject_id": [],
+		"ejectify": [],
+		"insurance": [],
+		"print_p": []
+	},
+	"/obj/machinery/brs_portable_scanner": {
+		"toggle": []
+	},
+	"/obj/machinery/brs_server": {
+		"probe": [
+			"rift_id"
+		],
+		"reward": [
+			"rift_id"
+		],
+		"toggle_scanner": [
+			"scanner_id"
+		]
+	},
+	"/obj/machinery/chem_dispenser": {
+		"amount": [
+			"amount"
+		],
+		"dispense": [
+			"reagent"
+		],
+		"ejectBeaker": [],
+		"remove": [
+			"amount",
+			"reagent"
+		]
+	},
+	"/obj/machinery/chem_heater": {
+		"adjust_temperature": [
+			"target"
+		],
+		"eject_beaker": [],
+		"toggle_autoeject": [],
+		"toggle_on": []
+	},
+	"/obj/machinery/chem_master": {
+		"add": [
+			"id",
+			"amount"
+		],
+		"clear_container_style": [],
+		"create_items": [
+			"production_mode"
+		],
+		"eject": [],
+		"ejectp": [],
+		"print": [
+			"idx",
+			"beaker"
+		],
+		"remove": [
+			"id",
+			"amount"
+		],
+		"set_container_style": [
+			"style"
+		],
+		"set_items_amount": [
+			"production_mode",
+			"amount"
+		],
+		"set_items_name": [
+			"production_mode",
+			"name"
+		],
+		"set_production_mode": [
+			"production_mode"
+		],
+		"set_sprite_style": [
+			"production_mode",
+			"style"
+		],
+		"toggle": []
+	},
+	"/obj/machinery/computer/account_database": {
+		"back": [],
+		"create_new_account": [],
+		"finalise_create_account": [
+			"holder_name",
+			"starting_funds"
+		],
+		"print_account_details": [],
+		"print_records": [],
+		"set_salary_modifier": [
+			"salary_modifier_uid"
+		],
+		"toggle_suspension": [],
+		"view_account_detail": [
+			"index"
+		],
+		"view_audit": []
+	},
+	"/obj/machinery/computer/addition_goals": {
+		"accept_goal": [
+			"goal"
+		],
+		"complete_goal": [],
+		"refresh_available_goals": []
+	},
+	"/obj/machinery/computer/ai_resource": {
+		"menu": [
+			"screen"
+		],
+		"reassign": [
+			"uid"
+		]
+	},
+	"/obj/machinery/computer/aifixer": {
+		"fix": [],
+		"radio": [],
+		"wireless": []
+	},
+	"/obj/machinery/computer/aiupload": {
+		"authorization": [],
+		"change_laws": [],
+		"choose_silicon": [],
+		"insert_module": []
+	},
+	"/obj/machinery/computer/atmos_alert": {
+		"clear": [
+			"zone"
+		]
+	},
+	"/obj/machinery/computer/bitrunner_orders": {
+		"logoff": [],
+		"purchase": [
+			"cat",
+			"name"
+		]
+	},
+	"/obj/machinery/computer/brigcells": {
+		"release": []
+	},
+	"/obj/machinery/computer/bsa_control": {
+		"aim": [],
+		"build": [],
+		"fire": [],
+		"recalibrate": [],
+		"select_mode": []
+	},
+	"/obj/machinery/computer/card": {
+		"account": [],
+		"assign": [
+			"assign_target"
+		],
+		"clear_all": [],
+		"demote": [],
+		"deny_region": [
+			"region"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"make_job_available": [
+			"job"
+		],
+		"make_job_unavailable": [
+			"job"
+		],
+		"mode": [
+			"mode"
+		],
+		"modify": [],
+		"prioritize_job": [
+			"job"
+		],
+		"reg": [],
+		"remote_demote": [
+			"remote_demote"
+		],
+		"scan": [],
+		"set": [
+			"access"
+		],
+		"set_law_level": [
+			"level"
+		],
+		"skin": [
+			"skin_target"
+		],
+		"terminate": [],
+		"wipe_all_logs": [],
+		"wipe_my_logs": []
+	},
+	"/obj/machinery/computer/casino/crash": {
+		"cashout": [],
+		"start": [
+			"auto_cashout",
+			"bet"
+		]
+	},
+	"/obj/machinery/computer/civilian_bounty": {
+		"bounty": [],
+		"eject": [],
+		"pick": [
+			"value"
+		],
+		"print": [],
+		"recalc": [],
+		"send": [
+			"global"
+		],
+		"stop": [],
+		"update_list": []
+	},
+	"/obj/machinery/computer/cloning": {
+		"autoprocess": [
+			"on"
+		],
+		"cleartemp": [],
+		"clone": [
+			"ref"
+		],
+		"del_rec": [],
+		"disk": [
+			"option",
+			"savetype"
+		],
+		"eject": [],
+		"lock": [],
+		"menu": [
+			"num"
+		],
+		"refresh": [],
+		"scan": [],
+		"selectpod": [
+			"ref"
+		],
+		"toggle_mode": [],
+		"view_rec": [
+			"ref"
+		]
+	},
+	"/obj/machinery/computer/communications": {
+		"MessageCentcomm": [],
+		"MessageSyndicate": [],
+		"RestoreBackup": [],
+		"announce": [],
+		"auth": [],
+		"callshuttle": [],
+		"cancelshuttle": [],
+		"delmessage": [
+			"msgid"
+		],
+		"dispatch_ert": [],
+		"main": [],
+		"make_cc_announcement": [
+			"classified",
+			"text",
+			"subtitle"
+		],
+		"make_other_announcement": [],
+		"messagelist": [
+			"msgid"
+		],
+		"move_gamma_armory": [],
+		"newalertlevel": [
+			"level"
+		],
+		"nukerequest": [],
+		"send_nuke_codes": [],
+		"send_to_cc_announcement_page": [],
+		"setmsg1": [],
+		"setmsg2": [],
+		"setstat": [
+			"statdisp",
+			"alert"
+		],
+		"status": [],
+		"toggle_ert_allowed": [],
+		"view_fax": []
+	},
+	"/obj/machinery/computer/cryopod": {
+		"all_items": [],
+		"one_item": [
+			"item"
+		]
+	},
+	"/obj/machinery/computer/drone_control": {
+		"find_fab": [],
+		"ping": [],
+		"resync": [
+			"uid"
+		],
+		"set_area": [
+			"area"
+		],
+		"shutdown": [
+			"uid"
+		],
+		"toggle_fab": []
+	},
+	"/obj/machinery/computer/fission_monitor": {
+		"scram": [],
+		"set_throttle": [
+			"throttle"
+		],
+		"toggle_vent": []
+	},
+	"/obj/machinery/computer/general_air_control": {
+		"command": []
+	},
+	"/obj/machinery/computer/guestpass": {
+		"deny_all": [],
+		"deny_region": [
+			"region"
+		],
+		"eject_id": [],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"issue": [],
+		"set_duration": [
+			"value"
+		],
+		"set_mode": [
+			"mode"
+		],
+		"set_name": [
+			"value"
+		],
+		"set_reason": [
+			"value"
+		],
+		"toggle_access": [
+			"id"
+		]
+	},
+	"/obj/machinery/computer/logistics_core": {
+		"cancel_request": [
+			"uid"
+		],
+		"execute_request": [
+			"uid"
+		],
+		"move_request": [
+			"uid",
+			"dir"
+		],
+		"open_interface": [
+			"uid"
+		],
+		"pause_request": [
+			"uid"
+		],
+		"rename_interface": [
+			"uid"
+		],
+		"set_net_color": [
+			"uid",
+			"color"
+		],
+		"set_net_name": [
+			"uid"
+		],
+		"toggle_auto_execute": [
+			"uid"
+		],
+		"toggle_interface_block": [
+			"uid"
+		],
+		"toggle_interface_export": [
+			"uid"
+		]
+	},
+	"/obj/machinery/computer/mech_bay_power_console": {
+		"reconnect": []
+	},
+	"/obj/machinery/computer/mecha": {
+		"send_message": [
+			"mt"
+		],
+		"shock": [
+			"mt"
+		]
+	},
+	"/obj/machinery/computer/med_data": {
+		"cleartemp": [],
+		"del_all_med_records": [],
+		"del_comment": [
+			"del_comment"
+		],
+		"del_med_record": [],
+		"new_med_record": [],
+		"print_record": [],
+		"screen": [
+			"screen"
+		],
+		"view_record": [
+			"view_record"
+		],
+		"vir": [
+			"vir"
+		]
+	},
+	"/obj/machinery/computer/operating": {
+		"choiceOff": [],
+		"choiceOn": [],
+		"critOff": [],
+		"critOn": [],
+		"healthOff": [],
+		"healthOn": [],
+		"health_adj": [
+			"new"
+		],
+		"oxyOff": [],
+		"oxyOn": [],
+		"oxy_adj": [
+			"new"
+		],
+		"verboseOff": [],
+		"verboseOn": []
+	},
+	"/obj/machinery/computer/pandemic": {
+		"addSympthom": [
+			"index"
+		],
+		"clearAndExtractBeaker": [],
+		"createExample": [
+			"index"
+		],
+		"createVaccine": [
+			"index"
+		],
+		"extractBeaker": [],
+		"printForm": [
+			"index"
+		],
+		"removeSympthom": [
+			"index"
+		],
+		"renameDisease": [
+			"index"
+		]
+	},
+	"/obj/machinery/computer/portrait_printer": {
+		"change_search_mode": [],
+		"download": [
+			"selected"
+		],
+		"print": [
+			"selected"
+		],
+		"search": [
+			"to_search"
+		]
+	},
+	"/obj/machinery/computer/prisoner": {
+		"id_card": [],
+		"inject": [
+			"uid",
+			"amount"
+		],
+		"reset_points": []
+	},
+	"/obj/machinery/computer/quantum_console": {
+		"broadcast": [],
+		"random_domain": [],
+		"set_domain": [
+			"id"
+		],
+		"stop_domain": []
+	},
+	"/obj/machinery/computer/radiation_monitor": {
+		"cancel_evacuation": [
+			"department"
+		],
+		"evacuate": [
+			"department"
+		],
+		"reset_meter": [
+			"uid"
+		]
+	},
+	"/obj/machinery/computer/rdconsole": {
+		"build": [
+			"amount",
+			"id"
+		],
+		"clear_design": [],
+		"clear_tech": [],
+		"copy_design": [
+			"id"
+		],
+		"copy_tech": [
+			"id"
+		],
+		"deconstruct": [],
+		"disconnect": [
+			"item"
+		],
+		"disposeI": [
+			"id"
+		],
+		"disposeP": [
+			"id"
+		],
+		"disposeallI": [],
+		"disposeallP": [],
+		"eject_design": [],
+		"eject_item": [],
+		"eject_tech": [],
+		"find_device": [],
+		"imprint": [
+			"id",
+			"amount"
+		],
+		"imprinter_ejectsheet": [
+			"id",
+			"amount"
+		],
+		"lathe_ejectsheet": [
+			"id",
+			"amount"
+		],
+		"maxresearch": [],
+		"nav": [
+			"menu",
+			"submenu"
+		],
+		"open_logistics": [],
+		"reset": [],
+		"search": [
+			"to_search"
+		],
+		"setCategory": [
+			"category"
+		],
+		"sync": [],
+		"togglesync": [],
+		"updt_design": [],
+		"updt_tech": []
+	},
+	"/obj/machinery/computer/rdservercontrol": {
+		"clear_logs": [],
+		"reset_tech": [
+			"tech_id"
+		],
+		"select_server": [
+			"id"
+		],
+		"set_screen": [
+			"target"
+		],
+		"toggle_access": [
+			"console_id",
+			"type"
+		],
+		"toggle_blacklist": [
+			"design_id"
+		]
+	},
+	"/obj/machinery/computer/roboquest": {
+		"ChangeStyle": [],
+		"Check": [],
+		"GetTask": [],
+		"RemoveID": [],
+		"RemoveTask": [],
+		"SendMech": [
+			"type"
+		],
+		"buyItem": [
+			"item"
+		],
+		"printOrder": []
+	},
+	"/obj/machinery/computer/robotics": {
+		"arm": [],
+		"hackbot": [
+			"uid"
+		],
+		"killbot": [
+			"uid"
+		],
+		"nuke": [],
+		"stopbot": [
+			"uid"
+		]
+	},
+	"/obj/machinery/computer/scan_consolenew": {
+		"pulseRadiation": [],
+		"radiationDuration": [
+			"value"
+		],
+		"radiationIntensity": [
+			"value"
+		],
+		"selectMenuKey": [
+			"key"
+		],
+		"toggleLock": []
+	},
+	"/obj/machinery/computer/secure_data": {
+		"cleartemp": [],
+		"comment_delete": [
+			"id"
+		],
+		"delete_cell_logs": [],
+		"delete_general": [],
+		"delete_security": [],
+		"delete_security_all": [],
+		"new_general": [],
+		"new_security": [],
+		"page": [
+			"page"
+		],
+		"print_record": [],
+		"view": [
+			"uid_gen",
+			"uid_sec"
+		]
+	},
+	"/obj/machinery/computer/security": {
+		"switch_camera": []
+	},
+	"/obj/machinery/computer/security/camera_bug": {
+		"toggle_advanced": []
+	},
+	"/obj/machinery/computer/shuttle": {
+		"move": [],
+		"set_destination": []
+	},
+	"/obj/machinery/computer/shuttle/ferry/request": {
+		"request": []
+	},
+	"/obj/machinery/computer/supplycomp": {
+		"moveShuttle": [],
+		"order": [
+			"crate"
+		]
+	},
+	"/obj/machinery/computer/supplyquest": {
+		"activate": [
+			"uid"
+		],
+		"add_time": [
+			"uid"
+		],
+		"buy_tech": [
+			"cost",
+			"tech_name"
+		],
+		"denied": [
+			"uid"
+		],
+		"print_order": [
+			"uid"
+		]
+	},
+	"/obj/machinery/computer/syndicate_depot": {
+		"primary": [],
+		"secondary": []
+	},
+	"/obj/machinery/computer/syndie_supplycomp": {
+		"add_money": [],
+		"approve": [
+			"ordernum"
+		],
+		"deny": [
+			"ordernum"
+		],
+		"order": [
+			"multiple",
+			"crate"
+		],
+		"showMessages": [],
+		"teleport": [],
+		"withdraw": []
+	},
+	"/obj/machinery/computer/teleporter": {
+		"calibrate": [],
+		"eject": [],
+		"load": [],
+		"setregime": [
+			"regime"
+		],
+		"settarget": [
+			"x",
+			"y",
+			"z"
+		]
+	},
+	"/obj/machinery/computer/turbine_computer": {
+		"disconnect": [],
+		"set_throttle": [
+			"throttle"
+		],
+		"toggle_power": []
+	},
+	"/obj/machinery/conveyor_switch": {
+		"slowFactor": [
+			"value"
+		],
+		"toggleOneWay": []
+	},
+	"/obj/machinery/customat": {
+		"toggle_voice": [],
+		"vend": [
+			"Key"
+		]
+	},
+	"/obj/machinery/disposal": {
+		"disengageHandle": [],
+		"eject": [],
+		"engageHandle": [],
+		"pumpOff": [],
+		"pumpOn": []
+	},
+	"/obj/machinery/dna_vault": {
+		"gene": [
+			"choice"
+		]
+	},
+	"/obj/machinery/door/airlock": {
+		"bolt-toggle": [],
+		"disrupt-backup": [],
+		"disrupt-main": [],
+		"emergency-toggle": [],
+		"idscan-toggle": [],
+		"light-toggle": [],
+		"open-close": [],
+		"safe-toggle": [],
+		"shock-perm": [],
+		"shock-restore": [],
+		"shock-temp": [],
+		"speed-toggle": []
+	},
+	"/obj/machinery/door_timer": {
+		"add_timer": [],
+		"flash": [],
+		"prisoner_charge": [],
+		"prisoner_name": [
+			"prisoner_name"
+		],
+		"prisoner_time": [],
+		"restart_timer": [],
+		"start": [],
+		"stop": []
+	},
+	"/obj/machinery/doppler_array": {
+		"delete_logs": [],
+		"delete_record": [
+			"index"
+		],
+		"print_logs": []
+	},
+	"/obj/machinery/embedded_controller/radio/airlock/access_controller": {
+		"cycle_ext_door": [],
+		"cycle_int_door": [],
+		"force_ext": [],
+		"force_int": []
+	},
+	"/obj/machinery/gravity_generator/main": {
+		"gentoggle": []
+	},
+	"/obj/machinery/hologram/holopad": {
+		"AIrequest": [],
+		"connectcall": [
+			"holopad"
+		],
+		"disconnectcall": [
+			"holopad"
+		],
+		"disk_eject": [],
+		"hang_up": [],
+		"holocall": [
+			"headcall"
+		],
+		"loop_mode": [],
+		"offset": [],
+		"record_clear": [],
+		"record_mode": [],
+		"rejectall": [],
+		"replay_mode": []
+	},
+	"/obj/machinery/hypertorus/interface": {
+		"cooling_volume": [
+			"cooling_volume"
+		],
+		"current_damper": [
+			"current_damper"
+		],
+		"filter": [
+			"mode"
+		],
+		"fuel": [
+			"mode"
+		],
+		"fuel_injection_rate": [
+			"fuel_injection_rate"
+		],
+		"heating_conductor": [
+			"heating_conductor"
+		],
+		"magnetic_constrictor": [
+			"magnetic_constrictor"
+		],
+		"mod_filtering_rate": [
+			"mod_filtering_rate"
+		],
+		"moderator_injection_rate": [
+			"moderator_injection_rate"
+		],
+		"start_cooling": [],
+		"start_fuel": [],
+		"start_moderator": [],
+		"start_power": [],
+		"waste_remove": []
+	},
+	"/obj/machinery/icemachine": {
+		"add": [
+			"id",
+			"amount"
+		],
+		"createcone": [],
+		"createcup": [],
+		"eject": [],
+		"remove": [
+			"id",
+			"amount"
+		],
+		"synthcond": [
+			"type"
+		]
+	},
+	"/obj/machinery/jukebox": {
+		"loop": [
+			"looping"
+		],
+		"select_track": [
+			"track"
+		],
+		"set_volume": [
+			"volume"
+		],
+		"toggle": []
+	},
+	"/obj/machinery/keycard_auth": {
+		"ert": [],
+		"reset": [],
+		"triggerevent": [
+			"triggerevent"
+		]
+	},
+	"/obj/machinery/kitchen_machine": {
+		"eject": [],
+		"start": []
+	},
+	"/obj/machinery/materials_market": {
+		"buy": [
+			"material",
+			"quantity"
+		],
+		"clear": [],
+		"toggle_budget": []
+	},
+	"/obj/machinery/mecha_part_fabricator": {
+		"build": [
+			"id"
+		],
+		"category": [
+			"cat"
+		],
+		"process": [],
+		"queue": [
+			"id"
+		],
+		"queueall": [],
+		"queueswap": [
+			"from",
+			"to"
+		],
+		"sync": [],
+		"unqueue": [
+			"index"
+		],
+		"unqueueall": [],
+		"withdraw": [
+			"id"
+		]
+	},
+	"/obj/machinery/mineral/equipment_vendor": {
+		"logoff": [],
+		"purchase": [
+			"cat",
+			"name"
+		]
+	},
+	"/obj/machinery/mineral/labor_claim_console": {
+		"claim_points": [],
+		"handle_id": [],
+		"move_shuttle": []
+	},
+	"/obj/machinery/mineral/mint": {
+		"activate": [],
+		"ejectBag": [],
+		"ejectMat": [],
+		"selectMaterial": [
+			"material"
+		]
+	},
+	"/obj/machinery/mineral/ore_redemption": {
+		"alloy": [
+			"id",
+			"amount"
+		],
+		"claim": [],
+		"download": [],
+		"eject_disk": [],
+		"eject_id": [],
+		"insert_id": [],
+		"sheet": [
+			"id",
+			"amount"
+		]
+	},
+	"/obj/machinery/newscaster": {
+		"attach_photo": [],
+		"censor_author": [
+			"uid"
+		],
+		"censor_channel": [
+			"uid"
+		],
+		"censor_story": [
+			"uid"
+		],
+		"channel": [
+			"uid"
+		],
+		"clear_wanted_notice": [],
+		"cleartemp": [],
+		"eject_photo": [],
+		"headlines": [],
+		"jobs": [],
+		"print_newspaper": [],
+		"toggle_mute": []
+	},
+	"/obj/machinery/ninja_bloodscan_machine": {
+		"scan_blood": [],
+		"vial_out": [
+			"button_num"
+		]
+	},
+	"/obj/machinery/ninja_mindscan_machine": {
+		"go_out": [],
+		"scan_occupant": [],
+		"teleport_out": []
+	},
+	"/obj/machinery/nuclear_rod_fabricator": {
+		"eject_material": [
+			"id",
+			"amount"
+		],
+		"fabricate_rod": [
+			"type_path"
+		]
+	},
+	"/obj/machinery/nuclearbomb": {
+		"auth": [],
+		"code": [],
+		"deploy": [],
+		"set_time": [],
+		"toggle_anchor": [],
+		"toggle_armed": [],
+		"toggle_safety": []
+	},
+	"/obj/machinery/particle_accelerator/control_box": {
+		"add_strength": [],
+		"power": [],
+		"remove_strength": [],
+		"scan": []
+	},
+	"/obj/machinery/pdapainter": {
+		"choose_pda": [
+			"selectedPda"
+		],
+		"eject_pda": [],
+		"erase_pda": [],
+		"insert_pda": []
+	},
+	"/obj/machinery/photocopier": {
+		"add": [],
+		"ai_pic": [],
+		"ai_text": [],
+		"choose_category": [
+			"category"
+		],
+		"choose_form": [
+			"path",
+			"id"
+		],
+		"copies": [
+			"new"
+		],
+		"copy": [],
+		"deletefile": [
+			"uid"
+		],
+		"filecopy": [
+			"uid"
+		],
+		"minus": [],
+		"print_form": [],
+		"remove_toner": [],
+		"removedocument": [],
+		"removefolder": [],
+		"scandocument": []
+	},
+	"/obj/machinery/photocopier/faxmachine": {
+		"auth": [],
+		"dept": [],
+		"paper": [],
+		"rename": [],
+		"scan": [],
+		"send": []
+	},
+	"/obj/machinery/plantgenes": {
+		"eject_disk": [],
+		"eject_seed": [],
+		"extract": [],
+		"insert": [],
+		"remove": [],
+		"replace": [],
+		"variant_name": []
+	},
+	"/obj/machinery/poolcontroller": {
+		"setTemp": [
+			"temp"
+		]
+	},
+	"/obj/machinery/porta_turret": {
+		"authaccess": [],
+		"autharrest": [],
+		"authborgs": [],
+		"authnorecord": [],
+		"authsynth": [],
+		"authweapon": [],
+		"authxeno": [],
+		"clear_all": [],
+		"deny_region": [
+			"region"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"lethal": [],
+		"one_access": [],
+		"power": [],
+		"set": [
+			"access"
+		]
+	},
+	"/obj/machinery/portable_atmospherics/canister": {
+		"eject": [],
+		"pressure": [
+			"pressure"
+		],
+		"reaction_suppression": [],
+		"relabel": [],
+		"select_color": [],
+		"valve": []
+	},
+	"/obj/machinery/portable_atmospherics/pump": {
+		"power": [],
+		"reaction_suppression": [],
+		"remove_tank": [],
+		"set_direction": [
+			"direction"
+		],
+		"set_pressure": [
+			"pressure"
+		]
+	},
+	"/obj/machinery/portable_atmospherics/scrubber": {
+		"power": [],
+		"reaction_suppression": [],
+		"remove_tank": [],
+		"set_rate": [
+			"rate"
+		]
+	},
+	"/obj/machinery/power/anomaly_generator": {
+		"beakon": [],
+		"choose_tier": [
+			"tier"
+		],
+		"choose_type": [
+			"type"
+		],
+		"eject_all": [],
+		"generate": [],
+		"stop": [],
+		"toggle_apcs": [],
+		"toggle_powernet": [],
+		"toggle_smeses": []
+	},
+	"/obj/machinery/power/apc": {
+		"breaker": [],
+		"channel": [
+			"eqp",
+			"lgt",
+			"env"
+		],
+		"charge": [],
+		"cover": [],
+		"deoccupy": [],
+		"emergency_lighting": [],
+		"hack": [],
+		"lock": [],
+		"occupy": [],
+		"overload": [],
+		"toggle_nightshift": []
+	},
+	"/obj/machinery/power/bluespace_tap": {
+		"decrease": [],
+		"increase": [],
+		"set": [
+			"set_level"
+		],
+		"vend": [
+			"target"
+		]
+	},
+	"/obj/machinery/power/brs_stationary_scanner": {
+		"toggle": []
+	},
+	"/obj/machinery/power/electrolyzer": {
+		"eject": [],
+		"power": []
+	},
+	"/obj/machinery/power/generator": {
+		"check": []
+	},
+	"/obj/machinery/power/port_gen/pacman": {
+		"change_power": [
+			"change_power"
+		],
+		"eject_fuel": [],
+		"toggle_power": []
+	},
+	"/obj/machinery/power/portagrav": {
+		"adjust_gravity": [
+			"adjustment"
+		],
+		"adjust_level": [
+			"adjustment"
+		],
+		"eject": [],
+		"power": [],
+		"wire_mode": []
+	},
+	"/obj/machinery/power/smes": {
+		"input": [
+			"target",
+			"adjust"
+		],
+		"output": [
+			"target",
+			"adjust"
+		],
+		"tryinput": [],
+		"tryoutput": []
+	},
+	"/obj/machinery/power/solar_control": {
+		"cdir": [
+			"cdir"
+		],
+		"refresh": [],
+		"tdir": [
+			"tdir"
+		],
+		"track": [
+			"track"
+		]
+	},
+	"/obj/machinery/power/turbine": {
+		"reconnect": [],
+		"toggle_power": []
+	},
+	"/obj/machinery/r_n_d/circuit_imprinter": {
+		"del_design": [
+			"designId"
+		],
+		"export": [
+			"designId"
+		],
+		"import": [
+			"import"
+		],
+		"print": [
+			"designId"
+		]
+	},
+	"/obj/machinery/r_n_d/experimentor": {
+		"eject": [],
+		"experiment": [
+			"id"
+		]
+	},
+	"/obj/machinery/radiation_scrubber": {
+		"detach": [],
+		"eject_beaker": [],
+		"eject_filter": [],
+		"set_flow": [
+			"value"
+		],
+		"toggle_injection": [],
+		"toggle_pump": [],
+		"toggle_safety": []
+	},
+	"/obj/machinery/requests_console": {
+		"department": [
+			"department"
+		],
+		"printLabel": [],
+		"sendAnnouncement": [],
+		"setScreen": [
+			"setScreen"
+		],
+		"shipSelect": [
+			"shipSelect"
+		],
+		"toggleSilent": [],
+		"writeAnnouncement": [],
+		"writeInput": [
+			"write",
+			"priority"
+		]
+	},
+	"/obj/machinery/seed_extractor": {
+		"set_vend_amount": [
+			"vend_amount"
+		],
+		"vend": [
+			"seed_id",
+			"seed_variant",
+			"vend_amount"
+		]
+	},
+	"/obj/machinery/shuttle_manipulator": {
+		"fast_travel": [
+			"id"
+		],
+		"jump_to": [
+			"type",
+			"id"
+		],
+		"load": [
+			"shuttle_id"
+		],
+		"preview": [
+			"shuttle_id"
+		],
+		"select_template": [
+			"shuttle_id"
+		],
+		"select_template_category": [
+			"cat"
+		]
+	},
+	"/obj/machinery/sleeper": {
+		"auto_eject_dead_off": [],
+		"auto_eject_dead_on": [],
+		"chemical": [
+			"chemid",
+			"amount"
+		],
+		"ejectify": [],
+		"removebeaker": [],
+		"togglefilter": []
+	},
+	"/obj/machinery/smartfridge": {
+		"vend": [
+			"index",
+			"amount"
+		]
+	},
+	"/obj/machinery/smartfridge/drying_rack": {
+		"drying": []
+	},
+	"/obj/machinery/suit_storage_unit": {
+		"cook": [],
+		"dispense_helmet": [],
+		"dispense_magboots": [],
+		"dispense_mask": [],
+		"dispense_storage": [],
+		"dispense_suit": [],
+		"eject_occupant": [],
+		"toggle_lock": [],
+		"toggle_open": []
+	},
+	"/obj/machinery/tcomms/core": {
+		"add_filter": [],
+		"change_password": [],
+		"export": [],
+		"import": [],
+		"network_id": [],
+		"nttc_job_indicator_type": [],
+		"nttc_setting_language": [],
+		"nttc_toggle_command_bold": [],
+		"nttc_toggle_job_color": [],
+		"nttc_toggle_jobs": [],
+		"nttc_toggle_name_color": [],
+		"remove_filter": [
+			"user"
+		],
+		"toggle_active": [],
+		"unlink": [
+			"addr"
+		]
+	},
+	"/obj/machinery/tcomms/relay": {
+		"link": [
+			"addr"
+		],
+		"network_id": [],
+		"toggle_active": [],
+		"toggle_hidden_link": [],
+		"unlink": []
+	},
+	"/obj/machinery/vending": {
+		"eject_item": [],
+		"select_colors": [
+			"ref"
+		],
+		"toggle_voice": [],
+		"vend": [
+			"ref"
+		]
+	},
+	"/obj/machinery/vox_shop": {
+		"add_to_cart": [
+			"item"
+		],
+		"empty_cart": [],
+		"purchase_cart": [],
+		"remove_from_cart": [
+			"item"
+		],
+		"set_cart_item_quantity": [
+			"quantity",
+			"item"
+		]
+	},
+	"/obj/mecha": {
+		"changename": [],
+		"clear_all": [],
+		"deny_region": [
+			"region"
+		],
+		"diagnostic": [],
+		"dna_lock": [],
+		"drop_from_cargo": [
+			"cargo_item"
+		],
+		"equip_act": [
+			"ref",
+			"gear_action",
+			"rolling_length",
+			"voteName",
+			"voteOption",
+			"ID",
+			"key",
+			"date",
+			"option",
+			"wanted",
+			"dest",
+			"source",
+			"selected_ritual",
+			"action_key",
+			"new_zone",
+			"surgery_name",
+			"interaction",
+			"json",
+			"container",
+			"parent",
+			"zone",
+			"slot",
+			"name",
+			"assignment",
+			"rank",
+			"sex",
+			"age",
+			"blood_type",
+			"dna_hash",
+			"fingerprint_hash",
+			"account",
+			"mining_points",
+			"untrackable",
+			"access",
+			"region",
+			"path",
+			"new_appearance",
+			"uid",
+			"station_traits",
+			"wire",
+			"value",
+			"block",
+			"subblock",
+			"amount",
+			"id",
+			"cat",
+			"category",
+			"ruleset_type",
+			"index",
+			"gland_id",
+			"school",
+			"screen",
+			"rcon",
+			"cmd",
+			"val",
+			"env",
+			"var",
+			"mode",
+			"preset",
+			"remove_from_queue",
+			"make",
+			"multiplier",
+			"species",
+			"auto_cashout",
+			"bet",
+			"color",
+			"item",
+			"Key",
+			"headcall",
+			"holopad",
+			"track",
+			"volume",
+			"looping",
+			"X",
+			"Y",
+			"selectedPda",
+			"temp",
+			"write",
+			"priority",
+			"department",
+			"setScreen",
+			"shipSelect",
+			"chemid",
+			"regime",
+			"x",
+			"y",
+			"z",
+			"organUid",
+			"global",
+			"camera",
+			"assign_target",
+			"job",
+			"remote_demote",
+			"skin_target",
+			"level",
+			"on",
+			"savetype",
+			"num",
+			"msgid",
+			"statdisp",
+			"alert",
+			"classified",
+			"text",
+			"subtitle",
+			"vir",
+			"view_record",
+			"del_comment",
+			"new",
+			"to_search",
+			"selected",
+			"page",
+			"uid_gen",
+			"uid_sec",
+			"multiple",
+			"crate",
+			"ordernum",
+			"unres_dir",
+			"prisoner_name",
+			"pipe_id",
+			"addr",
+			"user",
+			"mt",
+			"cargo_item",
+			"new_frequency",
+			"flag",
+			"from",
+			"to",
+			"decal",
+			"dir",
+			"style",
+			"offset",
+			"direction",
+			"side",
+			"url",
+			"quantity",
+			"obj_uid",
+			"freq",
+			"code",
+			"reset",
+			"tune",
+			"adjust",
+			"ichannel",
+			"channel",
+			"target",
+			"recipe_uid",
+			"target_x",
+			"target_y",
+			"target_z",
+			"dial_x",
+			"dial_y",
+			"tab",
+			"door_type",
+			"new_lock",
+			"iconrotation",
+			"whatpipe",
+			"whatdpipe",
+			"whatlpipe",
+			"whattpipe",
+			"pipe_category",
+			"newtag",
+			"digit",
+			"pressure",
+			"rotation_angle",
+			"goal",
+			"verb_type",
+			"args",
+			"ids",
+			"config_string",
+			"color_index",
+			"new_color",
+			"color_string",
+			"new_icon_state",
+			"tag",
+			"new_reason",
+			"new_choosen",
+			"regexSearch",
+			"searchNames",
+			"fancyTypes",
+			"includeAbstracts",
+			"type",
+			"selected_ckey",
+			"selected_preset",
+			"ckey",
+			"selected_flag",
+			"poll_to_edit",
+			"poll_to_delete",
+			"poll_to_result",
+			"startat",
+			"question",
+			"poll_type",
+			"options_allowed",
+			"admin_only",
+			"dont_show",
+			"allow_revoting",
+			"interval",
+			"duration",
+			"start_datetime",
+			"end_datetime",
+			"poll_votes",
+			"minimum_playtime",
+			"run_duration",
+			"run_start",
+			"clear_votes",
+			"option_to_edit",
+			"default_percentage_calc",
+			"min_val",
+			"max_val",
+			"desc_min_check",
+			"desc_mid_check",
+			"desc_max_check",
+			"desc_min_text",
+			"desc_mid_text",
+			"desc_max_text",
+			"new_state",
+			"size",
+			"newObj",
+			"atom_amount",
+			"atom_name",
+			"where_target_type",
+			"atom_icon_size",
+			"offset_type",
+			"selected_atom_icon",
+			"selected_atom_icon_state",
+			"newPreciseType",
+			"atom_dir",
+			"mind_uid",
+			"datum_uid",
+			"owner_uid",
+			"spawn_info",
+			"grenade_info",
+			"upgrade",
+			"module",
+			"slavetoai",
+			"updated_name",
+			"picked_sound",
+			"updated_announcement_color",
+			"new_subheader",
+			"report",
+			"damage",
+			"radius",
+			"delay",
+			"target_group",
+			"edit",
+			"alpha",
+			"reagentID",
+			"field",
+			"VUAP_selected_mob",
+			"selectedPlayerCkey",
+			"new_name",
+			"new_filter",
+			"new_priority",
+			"new_data",
+			"field_name",
+			"transform_key",
+			"transform_value",
+			"new_value",
+			"var_mod",
+			"var_name",
+			"var_value",
+			"angle",
+			"tier",
+			"power_path",
+			"button_num",
+			"suit_tgui_state",
+			"design_choice",
+			"scarf_design_choice",
+			"color_choice",
+			"preferred_clothes_gender",
+			"row",
+			"move",
+			"class",
+			"difficulty",
+			"command",
+			"transaction",
+			"rate",
+			"temperature",
+			"heating_conductor",
+			"magnetic_constrictor",
+			"fuel_injection_rate",
+			"moderator_injection_rate",
+			"current_damper",
+			"mod_filtering_rate",
+			"cooling_volume",
+			"gas_input",
+			"filter",
+			"node_name",
+			"concentration",
+			"outfit",
+			"gas_id",
+			"ratio",
+			"paths",
+			"payload",
+			"bayNumber",
+			"reverseOption",
+			"timer",
+			"reverse",
+			"tabIndex",
+			"material",
+			"preference",
+			"recipe",
+			"func",
+			"player",
+			"loadout",
+			"map",
+			"modpath",
+			"holder_name",
+			"starting_funds",
+			"salary_modifier_uid",
+			"funds_amount",
+			"target_acc_number",
+			"purpose",
+			"view_screen",
+			"new_security_level",
+			"new_insurance_type",
+			"account_num",
+			"account_pin",
+			"insurance_amount",
+			"cost",
+			"tech_name",
+			"emote_key",
+			"use_params",
+			"card",
+			"seed_id",
+			"seed_variant",
+			"vend_amount",
+			"import",
+			"line",
+			"language_name",
+			"emotion",
+			"software_key",
+			"toggle_key",
+			"newname",
+			"newrank",
+			"area",
+			"available_subscription_uid",
+			"autoReturnType",
+			"autoPickupType",
+			"plugin",
+			"program",
+			"selected_ringtone",
+			"service",
+			"reason",
+			"site_id",
+			"slug",
+			"renew",
+			"query",
+			"eqp",
+			"lgt",
+			"adjustment",
+			"change_power",
+			"cdir",
+			"tdir",
+			"throttle",
+			"type_path",
+			"request_id",
+			"new_val",
+			"lifespan",
+			"location",
+			"reagent",
+			"idx",
+			"beaker",
+			"production_mode",
+			"destination",
+			"designId",
+			"menu",
+			"submenu",
+			"tech_id",
+			"console_id",
+			"design_id",
+			"triggerevent",
+			"shuttle_id",
+			"set_level",
+			"choice",
+			"scanner_id",
+			"rift_id",
+			"race",
+			"gender",
+			"hair",
+			"facial_hair",
+			"head_accessory",
+			"head_marking",
+			"body_marking",
+			"tail_marking",
+			"body_accessory",
+			"alt_head",
+			"aref",
+			"tab_index",
+			"zoom",
+			"offset_x",
+			"offset_y",
+			"ert_type",
+			"set_sec",
+			"set_med",
+			"set_eng",
+			"set_jan",
+			"set_par",
+			"set_cyb",
+			"silent",
+			"hud_type",
+			"pixel_x",
+			"pixel_y",
+			"set_view",
+			"law_channel",
+			"state_law",
+			"edit_law",
+			"delete_law",
+			"state_law_set",
+			"transfer_laws",
+			"selectmonitor",
+			"focus_uid",
+			"phrase",
+			"seed",
+			"entry",
+			"port_id",
+			"is_input",
+			"port_type",
+			"port_name",
+			"circuit",
+			"input_component_id",
+			"output_component_id",
+			"input_port_id",
+			"output_port_id",
+			"component_id",
+			"rel_x",
+			"rel_y",
+			"set_null",
+			"marked_atom",
+			"input",
+			"display_name",
+			"variable_name",
+			"variable_datatype",
+			"is_list",
+			"is_assoc_list",
+			"is_setter",
+			"variable",
+			"screen_x",
+			"screen_y",
+			"action_name",
+			"component_to_print"
+		],
+		"grant_all": [],
+		"grant_region": [
+			"region"
+		],
+		"one_access": [],
+		"repair_int_damage": [
+			"flag"
+		],
+		"reset_dna": [],
+		"select_module": [
+			"index"
+		],
+		"set": [
+			"access"
+		],
+		"set_frequency": [
+			"new_frequency"
+		],
+		"toggle_internal_tank": [],
+		"toggle_lights": [],
+		"toggle_maint_access": [],
+		"toggle_microphone": [],
+		"toggle_speaker": []
+	},
+	"/obj/structure/clockwork/functional/workshop": {
+		"dispense": [],
+		"make": [
+			"cat",
+			"name"
+		]
+	},
+	"/obj/structure/dispenser": {
+		"oxygen": [],
+		"plasma": []
+	},
+	"/obj/structure/janitorialcart": {
+		"garbage": [],
+		"mop": [],
+		"replacer": [],
+		"sign": [],
+		"spray": []
+	},
+	"/obj/structure/mortar": {
+		"operate_cam": [],
+		"set_offset": [
+			"dial_x",
+			"dial_y"
+		],
+		"set_target": [
+			"target_x",
+			"target_y",
+			"target_z"
+		],
+		"unlink": []
+	},
+	"/obj/structure/reflector": {
+		"calculate": [
+			"rotation_angle"
+		],
+		"rotate": [
+			"rotation_angle"
+		]
+	},
+	"/obj/structure/safe": {
+		"open": [],
+		"retrieve": [
+			"index"
+		],
+		"turnleft": [
+			"num"
+		],
+		"turnright": [
+			"num"
+		]
+	}
+}

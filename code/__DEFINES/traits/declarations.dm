@@ -60,6 +60,7 @@
 #define TRAIT_JESTER "jester"
 #define TRAIT_ELITE_CHALLENGER "elite_challenger"
 #define TRAIT_MUTE "mute"
+#define TRAIT_LLM_NPC "llm_npc"
 #define TRAIT_DEAF "deaf"
 #define TRAIT_SECDEATH "secdeath"
 /// Immune to hallucinations entirely.

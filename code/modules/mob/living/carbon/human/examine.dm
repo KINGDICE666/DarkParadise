@@ -390,7 +390,7 @@
 				msg += "[GEND_HE_SHE_CAP(src)] почти без сознания.\n"
 
 		if(get_int_organ(/obj/item/organ/internal/brain))
-			if(dna.species.show_ssd)
+			if(dna.species.show_ssd && !HAS_TRAIT(src, TRAIT_LLM_NPC))
 				if(!key)
 					msg += span_deadsay("[GEND_HE_SHE_CAP(src)] в полной кататонии. Должно быть, тяготы жизни в глубоком космосе оказались непосильны для н[GEND_HIS_HER(src)]. Шансы на восстановление ничтожны.\n")
 				else if(!client)
