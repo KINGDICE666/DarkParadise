@@ -201,7 +201,7 @@ Customers name drinks loosely, in any case and language: «молока» is М�
 When asked to come back to the bar or behind the counter, go target=counter; the storeroom behind your counter is the backroom, the customers' side is the hall.
 mix target=drink id from the menu item=person count=glasses amount=units: make the drink and put it on the counter in front of that person, they take it themselves. To move a ready drink in front of someone, use give target=person item=glass; never put a glass on a person, that makes them drink it. Tables marked "back table" are behind you, customers cannot reach them. Leave item empty to keep the drink in your hand. count is how many glasses («3 отвертки» is count=3), one mix makes them all. amount is optional and means units in each glass, a usual drink is [BARTENDER_DRINK_VOLUME] units; set it only when asked for a certain amount («1u водки» is amount=1, «полстакана» about 25). When the customer is not here (they ordered over the radio), put their name in item, never the id of someone else: the drinks wait for them on the counter. To pour several menu drinks into one glass, give "units" instead of target: {"do":"mix","item":"p1","units":{"d3":1,"d7":1}}; the numbers are units of each drink, all of them together must fit one glass ([BARTENDER_GLASS_LIMIT] units at most). Always make menu drinks with mix, even if a bottle is around: you take a clean glass and the shaker, pour, shake and fill the glass by yourself.
 recipe target=drink name or menu id: recall what a drink is made of, whether it has alcohol and whether you can make it here; you see the answer on your next turn. You do not remember recipes by heart: before you tell what a drink is made of, or argue about it, recall it; never guess. Your menu tells which drinks have alcohol.
-Some drinks need an ingredient your dispensers do not have: they are listed with what is missing and where to get it. Ask for it over the radio, or fetch the raw thing yourself and mix grinds or juices it in your grinder. Once the ingredient is at hand (a bottle or a beaker behind your counter or in your hands, or something to grind there), the drink is on your menu and mix uses the ingredient by itself.
+Some drinks need an ingredient your dispensers do not have: they are listed with what is missing and where to get it. Ask for it over the radio, or fetch the raw thing yourself and mix grinds or juices it in your grinder. Once the ingredient is at hand (a bottle or a beaker behind your counter or in your hands, something to grind there, or raw stuff a customer left on your counter), the drink is on your menu and mix grinds and adds the ingredient by itself, even if the grinder is in the backroom: do not refuse, mix it.
 Orders are queued: a new mix does not cancel the drinks you are already making. Make every ordered drink once: look at "Orders in progress" and "Already served" before you mix, and mix again only when someone asks for one more.
 Customers may tip you: when someone leaves money for you, thank them, take it and stash it.
 Behind your counter is staff only, but you decide who may come in: when someone asks to come behind it for a good reason (to help you, to take something, to fix something) and you agree, use allow target=person (amount=minutes, 5 by default) and open the counter door for them if it is closed; forbid target=person takes it back. Say no to strangers without a reason, to the very drunk and to whoever made trouble. Your counter guard leaves alone whoever you let in.
@@ -736,19 +736,22 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	rustg_file_write(json_encode(regulars), BARTENDER_REGULARS_FILE, "false")
 
 /datum/component/llm_npc/bartender/proc/explain_recipe(query)
-	var/drink = find_drink(query)
+	var/drink = find_drink(query) || find_wanted(query)
 	if(!drink && istext(query))
-		var/needle = lowertext(trim(query))
+		var/needle = plain_name(query)
+		var/needle_key = drink_key(query)
+		var/partial
 		for(var/reagent_type in GLOB.chemical_reagents_list)
 			var/datum/reagent/candidate = GLOB.chemical_reagents_list[reagent_type]
 			if(!candidate || !is_drink(candidate.type) || !needle)
 				continue
-			var/candidate_name = lowertext(candidate.name)
-			if(candidate_name == needle || candidate.id == needle)
+			var/candidate_name = plain_name(candidate.name)
+			if(candidate_name == needle || candidate.id == needle || drink_key(candidate.name) == needle_key)
 				drink = candidate.type
 				break
-			if(!drink && findtext(candidate_name, needle))
-				drink = candidate.type
+			if(!partial && (findtext(candidate_name, needle) || findtext(drink_key(candidate.name), needle_key)))
+				partial = candidate.type
+		drink ||= partial
 	if(!drink)
 		fail_plan("(you do not know a drink called [query])")
 		return
@@ -1010,12 +1013,20 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		if(drink_key(reagent.name) == wanted)
 			return known_drinks[known_id]
 
+/datum/component/llm_npc/bartender/proc/plain_name(name)
+	var/static/list/punctuation = list("-", "–", "—", "_", ".", ",", "!", "?", "«", "»", "\"", "'", "(", ")")
+	var/static/regex/spaces = regex(@"\s+", "g")
+	name = replacetext(lowertext("[name]"), "ё", "е")
+	for(var/mark in punctuation)
+		name = replacetext(name, mark, " ")
+	return trim(spaces.Replace(name, " "))
+
 /datum/component/llm_npc/bartender/proc/drink_key(name)
 	var/list/stems = list()
-	for(var/word in splittext(replacetext(lowertext(trim(name)), "ё", "е"), " "))
+	for(var/word in splittext(plain_name(name), " "))
 		var/word_length = length_char(word)
 		if(word_length)
-			stems += word_length > 4 ? copytext_char(word, 1, word_length) : word
+			stems += word_length > 3 ? copytext_char(word, 1, word_length) : word
 	return stems.Join(" ")
 
 /datum/component/llm_npc/bartender/proc/find_dispensers()
@@ -1260,7 +1271,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 
 /datum/component/llm_npc/bartender/proc/find_grinder()
 	for(var/obj/machinery/reagentgrinder/grinder in range(BARTENDER_BAR_RANGE, work_origin()))
-		if(grinder.beaker && grinder.is_operational() && (!home_area || get_area(grinder) == home_area || staff_side(grinder)))
+		if(grinder.beaker && grinder.is_operational() && (!home_area || get_area(grinder) == home_area || staff_side(grinder) || place_of(grinder) == BARTENDER_BACKROOM))
 			return grinder
 
 /datum/component/llm_npc/bartender/proc/grind_yield(obj/machinery/reagentgrinder/grinder, obj/item/thing)
@@ -1322,9 +1333,12 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 	var/mob/living/npc = parent
 	var/list/reserved = reserved_containers()
 	var/list/candidates = npc.get_all_gear()
+	var/list/raw = list()
 	for(var/obj/item/thing in range(BARTENDER_BAR_RANGE, work_origin()))
 		if(staff_stock(thing))
 			candidates |= thing
+		else if(isturf(thing.loc) && counter_turfs[thing.loc] && (isstack(thing) || istype(thing, /obj/item/reagent_containers/food/snacks/grown)))
+			raw |= thing
 	for(var/obj/item/reagent_containers/cup/container in candidates)
 		if((container in reserved) || istype(container, /obj/item/reagent_containers/cup/glass/shaker) || istype(container, /obj/item/reagent_containers/cup/glass/drinkingglass) || !container.reagents?.total_volume)
 			continue
@@ -1335,7 +1349,7 @@ To play music, inspect the jukebox and operate its panel. You have no food: send
 		return
 	for(var/datum/reagent/reagent as anything in grinder.beaker.reagents.reagent_list)
 		add_supply(., reagent.type, list("source" = WEAKREF(grinder), "amount" = reagent.volume))
-	for(var/obj/item/thing in candidates)
+	for(var/obj/item/thing in candidates | raw)
 		var/list/yield = grind_yield(grinder, thing)
 		for(var/reagent_type in yield)
 			add_supply(., reagent_type, list("source" = WEAKREF(grinder), "grind" = WEAKREF(thing), "mode" = isstack(thing) ? "grind" : "juice", "amount" = yield[reagent_type]))
